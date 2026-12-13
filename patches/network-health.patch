@@ -1,0 +1,150 @@
+diff --git a/flutter/lib/common/widgets/overlay.dart b/flutter/lib/common/widgets/overlay.dart
+index 32af7bd..aaa8934 100644
+--- a/flutter/lib/common/widgets/overlay.dart
++++ b/flutter/lib/common/widgets/overlay.dart
+@@ -607,6 +607,11 @@ class QualityMonitor extends StatelessWidget {
+                       _row(translate('Network RTT'),
+                           (int.tryParse(qualityMonitorModel.data.delay ?? '') ?? 0) > 0
+                               ? '${qualityMonitorModel.data.delay} ms' : '—'),
++                      if (isWindows)
++                        if (qualityMonitorModel.data.network.stats case final stats?) ...[
++                          _row(translate('RTT P95 (30s)'), '${stats.p95} ms'),
++                          _row(translate('RTT variation'), '${stats.jitter} ms'),
++                        ],
+                       _row(translate('Receive rate'), qualityMonitorModel.data.speed ?? '—'),
+                       _row('FPS', qualityMonitorModel.data.fps ?? '—'),
+                       if (isWindows)
+diff --git a/flutter/lib/desktop/pages/remote_tab_page.dart b/flutter/lib/desktop/pages/remote_tab_page.dart
+index 3e2629d..06bbd1b 100644
+--- a/flutter/lib/desktop/pages/remote_tab_page.dart
++++ b/flutter/lib/desktop/pages/remote_tab_page.dart
+@@ -723,7 +723,12 @@ class _SessionCaptionState extends State<_SessionCaption> {
+           fps: q.fps,
+           codec: q.codecFormat,
+           elapsedText: elapsedText,
+-          tooltip: translate('Show quality monitor'),
++          tooltip: [
++            translate('Show quality monitor'),
++            if (q.network.stats case final stats?)
++              "${translate('RTT P95 (30s)')}  ${stats.p95} ms\n"
++              "${translate('RTT variation')}  ${stats.jitter} ms",
++          ].join('\n'),
+           onTap: () async {
+             widget.ffi.inputModel.enterOrLeave(false);
+             await bind.sessionToggleOption(
+diff --git a/flutter/lib/models/model.dart b/flutter/lib/models/model.dart
+index 6d88459..6471147 100644
+--- a/flutter/lib/models/model.dart
++++ b/flutter/lib/models/model.dart
+@@ -13,6 +13,7 @@ import 'package:flutter/scheduler.dart';
+ import 'package:flutter_hbb/common/widgets/peers_view.dart';
+ import 'package:flutter_hbb/consts.dart';
+ import 'package:flutter_hbb/models/ab_model.dart';
++import 'package:flutter_hbb/models/network_health.dart';
+ import 'package:flutter_hbb/models/chat_model.dart';
+ import 'package:flutter_hbb/models/cm_file_model.dart';
+ import 'package:flutter_hbb/models/file_model.dart';
+@@ -1107,6 +1108,10 @@ class FfiModel with ChangeNotifier {
+
+   void reconnect(OverlayDialogManager dialogManager, SessionID sessionId,
+       bool forceRelay) {
++    _timer?.cancel();
++    _timer = null;
++    if (parent.target?.closed != false) return;
++    parent.target?.qualityMonitorModel.resetSamples();
+     // Disable relative mouse mode before reconnecting to ensure cursor is released.
+     parent.target?.inputModel.setRelativeMouseMode(false);
+     _cancelPendingMonitorRestore();
+@@ -1465,6 +1470,8 @@ class FfiModel with ChangeNotifier {
+             () => parent.target?._applyPendingMonitorRestore());
+       }
+       if (displays.isNotEmpty) {
++        _timer?.cancel();
++        _timer = null;
+         _reconnects = 1;
+         _offlineReconnectStartTime = null;
+         resetRestartReconnectState();
+@@ -3915,7 +3922,8 @@ class QualityMonitorData {
+   String? peakQueue;
+   String? speed;
+   String? fps;
+-  String? delay;
++  final network = NetworkHealth();
++  String? get delay => network.current?.toString();
+   String? targetBitrate;
+   String? codecFormat;
+   String? chroma;
+@@ -3930,7 +3938,7 @@ class QualityMonitorModel with ChangeNotifier {
+
+   void resetSamples() {
+     _data = QualityMonitorData();
+-    if (_show) notifyListeners();
++    notifyListeners();
+   }
+
+   bool get show => _show;
+@@ -3988,8 +3996,9 @@ class QualityMonitorModel with ChangeNotifier {
+       if (peakQueue is String && peakQueue.isNotEmpty) {
+         _data.peakQueue = peakQueue;
+       }
+-      if (evt.containsKey('delay') && (evt['delay'] as String).isNotEmpty) {
+-        _data.delay = evt['delay'];
++      final delay = evt['delay'];
++      if (delay is String && delay.isNotEmpty) {
++        _data.network.add(int.tryParse(delay));
+       }
+       if (evt.containsKey('target_bitrate') &&
+           (evt['target_bitrate'] as String).isNotEmpty) {
+diff --git a/flutter/test/quality_monitor_transport_test.dart b/flutter/test/quality_monitor_transport_test.dart
+index dc38adc..5060a1c 100644
+--- a/flutter/test/quality_monitor_transport_test.dart
++++ b/flutter/test/quality_monitor_transport_test.dart
+@@ -17,6 +17,22 @@ class _FakeFFI implements FFI {
+ }
+
+ void main() {
++  test('a new connection clears RTT reports even with the overlay hidden', () {
++    final ffi = _FakeFFI();
++    final model = QualityMonitorModel(WeakReference(ffi));
++    for (final value in ['60', '80', '75', '100', '70', '', 'invalid', '0']) {
++      model.updateQualityStatus({'delay': value});
++    }
++    expect(model.data.delay, '70');
++    expect(model.data.network.stats?.p95, 100);
++    var changes = 0;
++    model.addListener(() => changes++);
++    model.resetSamples();
++    expect(changes, 1);
++    expect(model.data.delay, isNull);
++    expect(model.data.network.stats, isNull);
++  });
++
+   test('the quality monitor names the WebRTC transport only on web', () {
+     final ffi = _FakeFFI();
+     ffi.ffiModel.cachedPeerData.streamType = 'WebRTC';
+diff --git a/src/lang/cn.rs b/src/lang/cn.rs
+index 58e62c0..38e6482 100644
+--- a/src/lang/cn.rs
++++ b/src/lang/cn.rs
+@@ -177,6 +177,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+         ("Restart", "重启"),
+         ("Block input", "屏蔽输入"),
+         ("Network path", "连接方式"),
++        ("RTT P95 (30s)", "30 秒 P95"),
++        ("RTT variation", "延迟波动"),
+         ("Network RTT", "网络往返"),
+         ("Receive rate", "接收速度"),
+         ("Peak queued frames", "排队峰值（帧）"),
+diff --git a/src/lang/ja.rs b/src/lang/ja.rs
+index 55c3453..631f402 100644
+--- a/src/lang/ja.rs
++++ b/src/lang/ja.rs
+@@ -178,6 +178,8 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+         ("Restart", "再起動"),
+         ("Block input", "入力ブロック"),
+         ("Network path", "接続経路"),
++        ("RTT P95 (30s)", "30秒 P95"),
++        ("RTT variation", "遅延の揺れ"),
+         ("Network RTT", "往復時間"),
+         ("Receive rate", "受信速度"),
+         ("Peak queued frames", "待機フレーム最大数"),

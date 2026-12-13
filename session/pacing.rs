@@ -173,25 +173,42 @@ mod tests {
 #[derive(Default)]
 pub(crate) struct RouteProbe {
     slow: u8,
+    // A bit for each of the last eight valid direct RTT reports.
+    elevated: u8,
+    reports: u8,
     last: Option<Instant>,
     pub(crate) trial: bool,
 }
 
 impl RouteProbe {
     pub(crate) fn sample(&mut self, ms: u32, now: Instant) {
-        if self.last.is_some_and(|last| now.saturating_duration_since(last) > Duration::from_secs(8)) {
-            self.slow = 0;
+        if ms == 0 || ms > 60_000 { return; }
+        if self.last.is_some_and(|last| now.saturating_duration_since(last) >= Duration::from_secs(6)) {
+            self.clear_samples();
         }
+        self.elevated = (self.elevated << 1) | u8::from(ms >= 350);
+        self.reports = self.reports.saturating_add(1);
         self.last = Some(now);
         self.slow = if ms >= 450 { self.slow.saturating_add(1) } else { 0 };
     }
 
     pub(crate) fn next_attempt(&mut self, reset: bool, now: Instant) -> bool {
         let recent = self.last.is_some_and(|last| now.saturating_duration_since(last) < Duration::from_secs(30));
-        self.trial = !self.trial && (reset || (recent && self.slow >= 5));
-        self.slow = 0;
-        self.last = None;
+        // Permit a single trial on reconnect even if short dips kept breaking
+        // the consecutive streak. Both latest reports must still be slow.
+        let sustained = self.reports >= 8
+            && self.elevated.count_ones() >= 6
+            && self.elevated & 3 == 3;
+        self.trial = !self.trial && (reset || (recent && (self.slow >= 5 || sustained)));
+        self.clear_samples();
         self.trial
+    }
+
+    fn clear_samples(&mut self) {
+        self.slow = 0;
+        self.elevated = 0;
+        self.reports = 0;
+        self.last = None;
     }
 }
 
@@ -204,6 +221,28 @@ pub(crate) fn recovery_step(current: u32, target: u32) -> u32 {
 #[cfg(test)]
 mod route_tests {
     use super::*;
+    #[test]
+    fn intermittent_congestion_gets_only_one_relay_trial() {
+        let mut p = RouteProbe::default();
+        let t = Instant::now();
+        for ms in [480, 80, 390, 420, 110, 630, 405, 380] { p.sample(ms, t); }
+        assert!(p.next_attempt(false, t));
+        assert!(!p.next_attempt(false, t));
+        assert!(!p.next_attempt(false, t));
+    }
+
+    #[test]
+    fn recovering_or_interrupted_reports_keep_the_direct_route() {
+        let mut p = RouteProbe::default();
+        let t = Instant::now();
+        for ms in [380, 360, 370, 400, 360, 390, 110, 75] { p.sample(ms, t); }
+        assert!(!p.next_attempt(false, t));
+        for _ in 0..6 { p.sample(380, t); }
+        let later = t + Duration::from_secs(6);
+        for ms in [370, 410, 0, 60_001] { p.sample(ms, later); }
+        assert!(!p.next_attempt(false, later));
+    }
+
     #[test]
     fn transient_and_stale_samples_do_not_change_routes() {
         let t = Instant::now();

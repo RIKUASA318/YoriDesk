@@ -30,6 +30,7 @@ for patch_name in (
     "session-controls.patch",
     "windows-settings.patch",
     "desktop-regressions.patch",
+    "network-health.patch",
 ):
     subprocess.run(
         ["git", "apply", str(source_dir / "patches" / patch_name)],
@@ -98,6 +99,8 @@ copyfile(branding / "tray/windows_menu.rs", root / "src/tray/windows_menu.rs")
 # 4. Copy standalone YoriDesk Rust & Dart modules and unit tests.
 MODULE_COPIES = (
     ("session/pacing.rs", "src/reach_stream.rs"),
+    ("session/network_health.dart", "flutter/lib/models/network_health.dart"),
+    ("session/network_health_test.dart", "flutter/test/network_health_test.dart"),
     ("session/access.rs", "src/yori_access.rs"),
     ("session/reach_session.dart", "flutter/lib/common/widgets/reach_session.dart"),
     ("session/reach_session_test.dart", "flutter/test/reach_session_test.dart"),
