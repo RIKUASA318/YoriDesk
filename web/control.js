@@ -535,25 +535,23 @@ function updateFullscreenButton() {
 function updateStatsText(run) {
   const el = get('session-stats');
   if (!el || current !== run) return;
-  const parts = [t('relay')];
+  const video = [];
   const details = [`${t('requestedRate')}  ${run.rate.fps} fps`];
   if (run.videoStats) {
     details.push(`${t('decodeQueue')}  ${Math.round(run.queuePeakMs)} ms`);
     details.push(`${t('decodeTime')}  ${Math.round(run.videoStats.decodeMs)} ms`);
     if (run.videoStats.width && run.videoStats.height) {
-      parts.push(`${run.videoStats.width}×${run.videoStats.height}`);
+      video.push(`${run.videoStats.width}×${run.videoStats.height}`);
     }
     if (typeof run.videoStats.fps === 'number') {
-      parts.push(`${Math.round(run.videoStats.fps)} fps`);
+      video.push(`${Math.round(run.videoStats.fps)} fps`);
     }
     if (run.videoStats.codec) {
-      parts.push(String(run.videoStats.codec).toUpperCase());
+      video.push(String(run.videoStats.codec).toUpperCase());
     }
   }
   const rtt = run.live.network.current;
-  run.phone?.status(rtt);
   if (rtt) {
-    parts.push(`RTT ${rtt} ms`);
     details.push(`${t('roundTrip')}  ${rtt} ms`);
     const target = run.live.network.targetKbps;
     if (target) details.push(`${t('targetRate')}  ${target} kbps`);
@@ -562,7 +560,9 @@ function updateStatsText(run) {
       details.push(`${t('rttP95')}  ${stats.p95} ms`, `${t('rttJitter')}  ${stats.jitter} ms`);
     }
   }
-  el.textContent = parts.join(' · ');
+  const delay = rtt ? `RTT ${rtt} ms` : '';
+  if (run.phone) run.phone.status(rtt, video.join(' · '), delay);
+  else el.textContent = [t('relay'), ...video, delay].filter(Boolean).join(' · ');
   el.title = details.join('\n');
 }
 

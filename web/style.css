@@ -1311,6 +1311,8 @@ body.phone-session {
   line-height: 1.65;
   text-wrap: balance;
 }
+.phone-sheet .session-stats span:empty { display: none; }
+.phone-sheet .session-stats span::before { content: ' · '; white-space: pre; }
 .phone-zoom-panel {
   display: grid;
   grid-template-columns: repeat(6, minmax(0, 1fr));
@@ -1393,21 +1395,55 @@ body.phone-session {
   /* Follow the installed app's dock edge, including on reversed phones. */
   .phone-card {
     --panel-right: max(18px, var(--rail-edge, var(--safe-right)) + 8px);
-    width: min(100% - var(--safe-left), 360px + var(--panel-right));
+    width: min(100% - var(--safe-left), 300px + var(--panel-right));
     height: 100%;
     padding: clamp(4px, 20dvh - 68px, 18px) var(--panel-right) calc(8px + var(--safe-bottom)) 18px;
     border-radius: 20px 0 0 20px;
   }
   .phone-head { padding-block: 0 clamp(4px, 16dvh - 54px, 16px); }
-  .phone-main .session-center { gap: 8px; }
-  .phone-main .tb-btn { padding-block: 5px; min-height: clamp(58px, 18dvh, 82px); gap: 5px; }
-  .phone-main .phone-modes { margin-top: 10px; }
-  .phone-zoom-panel { gap: 12px 10px; }
-  .phone-zoom-panel button { min-height: clamp(44px, 15dvh, 68px); gap: 8px; }
-  .phone-zoom-panel :is([data-zoom="1"], [data-zoom="fill"]) { min-height: clamp(104px, 41dvh, 178px); }
+  /* Use the space left after the title and safe insets, including in Safari. */
+  .phone-content { flex: 1; container: phone-panel / size; }
+  .phone-main { display: flex; flex-direction: column; height: 100%; max-height: 410px; }
+  .phone-main .session-center {
+    flex: 1 0 auto;
+    align-items: stretch;
+    grid-template-columns: repeat(6, minmax(0, 1fr));
+    grid-auto-rows: minmax(44px, 1fr);
+    gap: 8px;
+  }
+  .phone-main .tb-btn {
+    grid-column: span var(--tile-span, 3);
+    min-width: 0;
+    min-height: 44px;
+    padding: 2px;
+    gap: 5px;
+  }
+  .phone-main .tb-select { height: auto; min-width: 0; text-overflow: ellipsis; }
+  /* The two optional actions share one row, leaving the six tools together. */
+  .phone-main .session-center:has(#fs-btn:not([hidden])) .tb-select {
+    grid-area: 1 / 1 / 2 / 5;
+    padding-inline: 7px 2px;
+    font-size: 14px;
+  }
+  .phone-main .session-center:has(.tb-select:not([hidden])) #fs-btn {
+    grid-area: 1 / 5 / 2 / 7;
+    font-size: 13px;
+  }
+  .phone-main .phone-modes { flex: none; margin-top: 10px; }
+  .phone-zoom-panel {
+    gap: 12px 10px;
+    height: 100%;
+    max-height: 326px;
+    grid-template-rows: 2fr 1fr;
+  }
+  .phone-zoom-panel button { min-height: 44px; gap: 8px; }
+  .phone-zoom-panel :is([data-zoom="1"], [data-zoom="fill"]) { min-height: 104px; }
   .phone-zoom-panel button > svg { width: clamp(72px, 23dvh, 99px); }
   .phone-sheet #quality-menu {
     display: grid;
+    height: 100%;
+    max-height: 352px;
+    align-content: space-between;
     grid-template-columns: repeat(2, minmax(0, 1fr));
     gap: 2px 8px;
   }
@@ -1415,19 +1451,85 @@ body.phone-session {
   .phone-sheet #quality-menu [data-fps] { justify-content: center; }
   .phone-sheet #quality-menu [data-fps]:not(.selected) { background: #ffffff0c; }
   .phone-sheet #quality-menu .tb-popover-title { padding-block: 2px; }
-  .phone-sheet #quality-menu .session-stats { margin-top: 6px; padding-top: 7px; }
+  .phone-sheet #quality-menu .session-stats {
+    display: flex;
+    flex-wrap: wrap;
+    margin-top: 6px;
+    padding-top: 7px;
+  }
+  .phone-sheet .session-stats span:first-child { order: 1; flex-basis: 100%; }
+  .phone-sheet .session-stats span:first-child::before { content: none; }
+  /* Leave the copy and send actions visible while the text fields adapt. */
+  .phone-sheet .side-drawer { height: 100%; max-height: 370px; }
+  .phone-sheet .drawer-pane { gap: 6px; padding-bottom: 0; }
+  .phone-sheet .drawer-row + label { margin-top: 6px; }
+  .phone-sheet .drawer-pane textarea { flex: 1 1 0; min-height: 44px; padding: 7px; }
+  .phone-sheet #keys-menu {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr)) 48px repeat(2, minmax(0, 1fr));
+    gap: 6px;
+    height: 100%;
+    max-height: 332px;
+    grid-template-rows: auto repeat(3, minmax(44px, 1fr)) auto minmax(44px, 1fr);
+  }
+  .phone-sheet #keys-menu .tb-popover-title {
+    grid-column: 1 / -1;
+    padding: 0 5px;
+  }
+  .phone-sheet #keys-menu hr + .tb-popover-title { padding-top: 8px; }
+  .phone-sheet #keys-menu hr { display: none; }
+  .phone-sheet .phone-shortcuts {
+    grid-column: 1 / -1;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    margin: 0;
+  }
+  .phone-sheet #keys-menu button {
+    padding-inline: 2px;
+    font-size: 14px;
+    justify-content: center;
+  }
+  .phone-sheet #keys-menu button:not(.selected) { background: #ffffff0d; }
+  .phone-sheet #keys-menu > button { grid-column: span 3; }
+  .phone-sheet #keys-menu > [data-key-action="win"] { grid-column: span 1; }
+  .phone-sheet #keys-menu > [data-key-action="alttab"] { grid-column: span 2; }
 }
-@media (orientation: landscape) and (max-height: 375px) {
+@media (orientation: landscape) and (max-height: 319px) {
+  .phone-card { padding-block: 0 max(4px, var(--safe-bottom)); }
+  .phone-head { padding-bottom: 0; }
+}
+@container phone-panel (max-height: 350px) {
+  .phone-main .session-center:has(:is(.tb-select, #fs-btn):not([hidden])) .tb-btn {
+    flex-direction: row;
+  }
+}
+@container phone-panel (max-height: 330px) {
   .phone-main .session-center { gap: 5px; }
-  .phone-main .tb-btn { min-height: 54px; padding-block: 3px; gap: 3px; font-size: 13px; }
+  .phone-main .tb-btn { gap: 3px; font-size: 13px; }
   .phone-main .tb-btn::before { width: 21px; height: 21px; }
   .phone-main .phone-modes { margin-top: 6px; }
 }
-@media (orientation: landscape) and (max-height: 360px) {
-  /* Keep the input switch and live stats in view on short screens. */
-  .phone-main .tb-btn { flex-direction: row; min-height: 44px; }
+@container phone-panel (max-height: 285px) {
+  /* Switch from two columns to three if an extra row limits the available height. */
+  .phone-main .session-center:has(:is(.tb-select, #fs-btn):not([hidden])) {
+    --tile-span: 2;
+  }
+  .phone-main .tb-btn { flex-direction: row; }
   .phone-main .tb-btn::before { flex: none; width: 18px; height: 18px; }
+  .phone-sheet #keys-menu { row-gap: 4px; }
+  .phone-sheet #keys-menu hr + .tb-popover-title { padding-top: 0; }
+  /* Short browser viewports have room for the actions beside each field. */
+  .phone-sheet .drawer-pane {
+    display: grid;
+    grid-template-columns: minmax(0, 1fr) 104px;
+    grid-template-rows: auto minmax(44px, 1fr) auto minmax(44px, 1fr);
+  }
+  .phone-sheet .drawer-pane label { grid-column: 1 / -1; }
+  .phone-sheet .drawer-pane textarea { height: 100%; }
+  .phone-sheet .drawer-row .btn { padding-inline: 4px !important; }
+}
+@container phone-panel (max-height: 310px) {
   .phone-sheet #quality-menu { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .phone-sheet #quality-menu .tb-menu-item { min-height: clamp(44px, 20cqh, 60px); }
   .phone-sheet #quality-menu > [data-quality] {
     grid-column: span 2;
     justify-content: center;
@@ -1438,6 +1540,11 @@ body.phone-session {
   .phone-sheet #quality-menu [data-quality] span + span { display: none; }
   .phone-sheet #quality-menu [data-quality]:not(.selected) { background: #ffffff0c; }
   .phone-sheet #quality-menu [data-fps] { grid-column: span 3; }
+}
+@container phone-panel (max-height: 230px) {
+  .phone-main .session-center { --tile-span: 2; row-gap: 3px; }
+  .phone-sheet #quality-menu hr, .phone-sheet #keys-menu .tb-popover-title:first-child { display: none; }
+  .phone-sheet #keys-menu { grid-template-rows: repeat(3, minmax(44px, 1fr)) auto minmax(44px, 1fr); }
 }
 
 .phone-type {

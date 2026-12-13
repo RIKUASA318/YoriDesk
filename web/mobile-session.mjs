@@ -246,6 +246,9 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     home.prepend(details);
   }
   move(stats, get('quality-menu'));
+  const stream = document.createElement('span');
+  const delay = document.createElement('span');
+  stats.replaceChildren(t('relay'), stream, delay);
   get('fit-btn').textContent = text.zoom;
   move(get('quality-menu'), content);
   move(get('keys-menu'), content);
@@ -401,7 +404,9 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
       showKeyboard(false);
       confirm.showModal();
     },
-    status(rtt) {
+    status(rtt, video, roundTrip) {
+      stream.textContent = video;
+      delay.textContent = roundTrip;
       route.textContent = rtt ? t('relay') + ' · ' : '';
       latency.data = rtt ? `${rtt} ms` : t('relay');
       if (details) details.textContent = get('session-peer-id').textContent + ' · ' + status.textContent;
