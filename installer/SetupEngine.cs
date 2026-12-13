@@ -509,7 +509,7 @@ internal static class SetupEngine {
         foreach (string protocol in new [] { "TCP", "UDP" }) {
             int result = RunTool(netsh, "advfirewall firewall add rule name=\"" + FirewallRuleName +
                 "\" dir=in action=allow program=" + Quote(exePath) +
-                " enable=yes profile=domain,private remoteip=localsubnet protocol=" + protocol, 10000);
+                " enable=yes profile=domain,private remoteip=localsubnet edge=no protocol=" + protocol, 10000);
             if (result != 0) Log(logPath, "Unable to configure LAN " + protocol + " rule, exit code " + result);
         }
     }

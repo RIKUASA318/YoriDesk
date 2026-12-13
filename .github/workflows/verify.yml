@@ -136,6 +136,23 @@ jobs:
             $probe = Start-Process $app.FullName -ArgumentList @('--reach-pairing-check','1234567',('a' * 64),'123456') -PassThru
             if (!$probe.WaitForExit(12000) -or $probe.ExitCode -ne 2) { throw 'Pairing must be disabled' }
           }
+          # Inspect the actual rules after setup, including migrations and custom directories.
+          if ([version]$version -ge [version]'1.8.6') {
+            $policy = New-Object -ComObject HNetCfg.FwPolicy2
+            $rules = @($policy.Rules | Where-Object { $_.Name -in 'YoriDesk Service','ReachRemote Service' })
+            if ($rules.Count -ne 2 -or 6 -notin $rules.Protocol -or 17 -notin $rules.Protocol) {
+              throw 'Expected only the TCP and UDP LAN rules'
+            }
+            foreach ($rule in $rules) {
+              # Domain + Private (1 + 2), inbound (1), allow (1).
+              if ($rule.Name -ne 'YoriDesk Service' -or !$rule.Enabled -or $rule.Profiles -ne 3 -or
+                  $rule.Direction -ne 1 -or $rule.Action -ne 1 -or $rule.EdgeTraversal -or
+                  $rule.RemoteAddresses -ne 'LocalSubnet' -or
+                  [Environment]::ExpandEnvironmentVariables($rule.ApplicationName) -ne $app.FullName) {
+                throw 'Unexpected firewall exception for YoriDesk'
+              }
+            }
+          }
           Write-Host "Installed $($app.FullName), version $version"
           Get-FileHash $package -Algorithm SHA256
   languages:

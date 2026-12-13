@@ -1,7 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { installedMobile, usableLogin } from './mobile-login.mjs';
-import { loginExpiry, loginRejected } from './account.mjs';
+import { currentLogin, loginExpiry, loginRejected, queryLogin } from './account.mjs';
 
 const identity = { id: 'sample-id', uuid: 'sample-uuid', token: 'test-only' };
 
@@ -71,4 +71,16 @@ test('keep a saved login on network errors, rate limits and server failures', as
   for (const rejected of [false, false, false, false, true, false]) {
     assert.equal(await loginRejected(identity, signal), rejected);
   }
+});
+
+test('temporary browser logins also expire before starting another connection', async t => {
+  const now = 1800000000000;
+  assert.ok(currentLogin(identity, now));
+  assert.ok(currentLogin({ ...identity, expiresAt: now + 1 }, now));
+  assert.ok(!currentLogin({ ...identity, expiresAt: now }, now));
+  assert.ok(!currentLogin({ ...identity, expiresAt: 'bad' }, now));
+  t.mock.method(globalThis, 'fetch', async () => Response.json({
+    type: 'access_token', access_token: 'temporary', expires_in: 0,
+  }));
+  await assert.rejects(queryLogin({ ...identity, code: 'test' }, new AbortController().signal), /expired/);
 });

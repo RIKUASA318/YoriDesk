@@ -3,7 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync, copyFileSync } from 'node:fs';
 
 const html = readFileSync('dist/index.html', 'utf8');
 const router = readFileSync('pwa/route.js', 'utf8');
-const route = '<script>' + router + '</script>';
+const route = '<script data-boot>' + router + '</script>';
 copyFileSync('pwa/route.js', 'dist/route.js');
 const entry = html.replace('<title>', route + '\n  <title>');
 writeFileSync('dist/index.html', entry);
@@ -34,7 +34,7 @@ const mobile = nested
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#f0efff">
-  <script>
+  <script data-boot>
     try {
       const look = localStorage.getItem('yoridesk-mobile-theme');
       const dark = look === 'dark' || (look !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);

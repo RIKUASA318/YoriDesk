@@ -47,3 +47,9 @@ bash web/build.sh --public-demo
 ```
 
 需要 Git、Node.js 22+ 与 npm。核心传输与解码复用 [Ferry](https://github.com/notryanfraser/ferry/tree/9aebdd25a1ce13be576b23e9e1095c2aad802ecb/core)，并通过 [`approval.patch`](approval.patch) 支持被控端人工确认连接。[视频传输补丁](streaming.patch) 取消逐帧网络回执，[解码队列](latency.mjs) 在积压时从新的关键帧恢复。构建时会运行本地加密回环测试。
+
+## 安全部署
+
+- 将构建后的整个 `web/dist/` 部署到可信的 HTTPS 站点，包含同源的 `audio-worklet.js` 和 `video-worker.js`。页面只在安全的顶层窗口中启用控制，禁止内嵌使用。能配置响应头时，建议再添加 `Content-Security-Policy: frame-ancestors 'none'` 和 `X-Content-Type-Options: nosniff`。不要在部署时改写已计算哈希的启动脚本。
+- 公共版的账号请求只发往官方账号服务。自建线路允许用户指定 HTTPS 网关，连接时只使用所选网关的 `/ws/id` 和 `/ws/relay`。请从可信渠道核对网关和公钥，配置损坏时重新选择线路。HTTP 仅供本机同源回环调试。
+- 运行 `bash web/build.sh` 生成仅自建版本。在页面同一目录提供 `config.json`，包含服务器的 `publicKey` 和可选的 `gatewayOrigin`（默认为当前站点）。配置必须直接返回，不跟随重定向、不携带 Cookie。请勿上传私钥。固定网关的部署还可以在服务器响应头中将 `connect-src` 限制为 `'self'` 和该网关的 WSS 地址。

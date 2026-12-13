@@ -37,3 +37,5 @@ rm -f dist/route.js
 if [ "$template" = public-demo.html ]; then
   node pwa/build.mjs
 fi
+"$esbuild" "$core/src/audio/worklet.ts" --format=esm --outfile=.build/worklet.mjs
+node protect-pages.mjs "$@"

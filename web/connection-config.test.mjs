@@ -2,7 +2,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { I18N } from './controller-i18n.mjs';
-import { buildCustomConnection, buildPublicConnection, serverPreferences } from './connection-config.mjs';
+import { buildCustomConnection, buildPublicConnection, loadGateway, serverPreferences } from './connection-config.mjs';
 
 const page = 'https://control.example';
 const gateway = 'https://desk.example:8443';
@@ -22,14 +22,14 @@ test('custom routes use only the selected gateway and key, never browser account
 
 test('an incomplete custom configuration needs repair before it can be used', () => {
   assert.equal(serverPreferences(null).mode, 'public');
-  assert.equal(serverPreferences('corrupt').mode, 'public');
+  assert.equal(serverPreferences('corrupt').mode, 'custom');
   const prefs = serverPreferences('{"mode":"custom","gatewayOrigin":4,"publicKey":{}}');
   assert.deepEqual(prefs, { mode: 'custom', gatewayOrigin: '', publicKey: '' });
   assert.throws(() => buildCustomConnection(prefs.gatewayOrigin, prefs.publicKey, page), /invalidGateway/);
   for (const bad of ['http://desk.example', 'https://user@desk.example', gateway + '/path', gateway + '?x=1']) {
     assert.throws(() => buildCustomConnection(bad, publicKey, page), /invalidGateway/);
   }
-  for (const key of [null, {}, 'invalid', undefined]) {
+  for (const key of [null, {}, 'invalid', undefined, 'A'.repeat(42) + 'B=']) {
     assert.throws(() => buildCustomConnection(gateway, key, page), /invalidKey/);
   }
 });
@@ -57,4 +57,46 @@ test('all three controller languages cover both connection forms and toolbar lab
       assert.ok(keys.includes(key), file + '/' + key);
     }
   }
+});
+
+test('invalid route data never silently selects the public service', () => {
+  for (const raw of ['', 'null', '{}', '{"mode":"invalid"}', '{"mode":"custom"']) {
+    const prefs = serverPreferences(raw);
+    assert.equal(prefs.mode, 'custom');
+    assert.throws(() => buildCustomConnection(prefs.gatewayOrigin, prefs.publicKey, page));
+  }
+  const broken = JSON.stringify({ mode: 'unknown', gatewayOrigin: gateway, publicKey });
+  assert.equal(serverPreferences(broken).gatewayOrigin, '');
+  assert.equal(serverPreferences('{"mode":"public"}').mode, 'public');
+});
+
+test('virtual service addresses cannot inject paths, credentials or another transport', () => {
+  const custom = buildCustomConnection(gateway, publicKey, page);
+  const hosted = buildPublicConnection({ id: 'sample', token: 'test' });
+  for (const address of ['https://rs.rustdesk.com:21119', 'wss://guest@rs.rustdesk.com:21119',
+    'wss://rs.rustdesk.com:21119/path', 'wss://rs.rustdesk.com:21119/?test', 'ws://rs.rustdesk.com:21119/#x']) {
+    for (const route of [custom, hosted]) assert.throws(() => route.endpoint(address));
+  }
+  assert.throws(() => hosted.endpoint('wss://bad..rustdesk.com:21119'));
+  assert.equal(hosted.endpoint('wss://rs-1.a.rustdesk.com:21119'), 'wss://rs-1.a.rustdesk.com/ws/relay');
+  const plain = 'http://desk.example';
+  assert.throws(() => buildCustomConnection(plain, publicKey, plain), /invalidGateway/);
+  const local = 'http://localhost:8080';
+  assert.equal(buildCustomConnection(local, publicKey, local).endpoint('ws://peer:21119'), 'ws://localhost:8080/ws/relay');
+});
+
+test('self-hosted configuration stays local and cannot follow redirects or carry cookies', async t => {
+  let init, path;
+  t.mock.method(globalThis, 'fetch', async (url, options) => {
+    path = url;
+    init = options;
+    return new Response(null, { status: 302 });
+  });
+  await assert.rejects(loadGateway(), /invalidGateway/);
+  assert.equal(path, './config.json');
+  assert.equal(init.mode, 'same-origin');
+  assert.equal(init.credentials, 'omit');
+  assert.equal(init.redirect, 'error');
+  assert.equal(init.cache, 'no-store');
+  assert.equal(init.referrerPolicy, 'no-referrer');
 });

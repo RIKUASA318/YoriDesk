@@ -15,7 +15,7 @@ import {
   textClipboardMessage,
   videoLoginOption,
 } from 'ferry-core';
-import { beginLogin, queryLogin, endLogin, needsPublicLogin, loginRejected } from './account.mjs';
+import { currentLogin, beginLogin, queryLogin, endLogin, needsPublicLogin, loginRejected } from './account.mjs';
 import { installedMobile, mobileLoginStore } from './mobile-login.mjs';
 import { FrameRate, LiveVideoSink, closeStatus } from './latency.mjs';
 import { desktopBar, fitDesktopMenu } from './session-bars.mjs';
@@ -23,8 +23,16 @@ import { connectionError } from './connection-errors.mjs';
 import { retireDesktopWorker, setupMobileInstall } from './install.mjs';
 import { isPhone, mountPhoneSession } from './mobile-session.mjs';
 import { I18N } from './controller-i18n.mjs';
-import { buildPublicConnection, buildCustomConnection, serverPreferences } from './connection-config.mjs';
+import { buildPublicConnection, buildCustomConnection, loadGateway, serverPreferences } from './connection-config.mjs';
 import { formatDeviceId, pastedDeviceId } from './device.mjs';
+
+// On static hosting the server cannot set frame-ancestors. The page starts
+// hidden and only a secure, top-level controller can activate its inputs.
+if (window.top !== window.self || !window.isSecureContext) {
+  document.body.replaceChildren('请在独立的 HTTPS 窗口打开网页控制。 / Open in a secure top-level window.');
+  throw Error('Controller requires a secure top-level window');
+}
+document.documentElement.dataset.controller = 'ready';
 
 const LANG_KEY = 'yoridesk-lang';
 const SITE_LANG_KEY = 'yoridesk_lang'; // Shared with the website in the hosted build.
@@ -139,22 +147,26 @@ function resetAccount(message = 'accountReady') {
   if (account?.saveId) loginStore.forget(account.saveId);
   pendingLogin?.controller.abort();
   pendingLogin = undefined;
-  if (account && (!account.saveId || message !== 'errPublicAuth')) endLogin(account).catch(() => {});
+  if (account && message !== 'errPublicAuth') endLogin(account).catch(() => {});
   account = undefined;
   accountMessage = message;
   clearCode();
   renderAccount();
 }
 
+function expiredLogin() {
+  return account && !(account.saveId ? loginStore.valid(account) : currentLogin(account));
+}
+
 // Restoring a login never initiates a remote connection. Only check the
 // official account endpoint, and ignore stale replies after logout or a switch.
 function checkSavedLogin(force = false) {
-  if (!account?.saveId || current || !onPublicRoute()) return;
-  if (!loginStore.valid(account)) {
+  if (!account || current || !onPublicRoute()) return;
+  if (expiredLogin()) {
     resetAccount('errPublicAuth');
     return;
   }
-  if (!navigator.onLine || document.hidden || (!force && Date.now() - lastCheck < 5 * 60 * 1000)) return;
+  if (!account.saveId || !navigator.onLine || document.hidden || (!force && Date.now() - lastCheck < 5 * 60 * 1000)) return;
   lastCheck = Date.now();
   validation?.abort();
   validation = new AbortController();
@@ -441,10 +453,7 @@ async function resolveConnection() {
     }
     return buildPublicConnection(account);
   }
-  const response = await fetch('./config.json', { cache: 'no-store' });
-  if (!response.ok) throw Error('连接服务未配置');
-  const { publicKey, gatewayOrigin = location.origin } = await response.json();
-  return buildCustomConnection(gatewayOrigin, publicKey);
+  return loadGateway();
 }
 
 function formatErrorMessage(error) {
@@ -627,7 +636,7 @@ function finish(run, message, tone = 'idle') {
   setFormBusy(false);
   get('start').textContent = t('connectBtn');
   if (isPublicDemo) {
-    if (account?.saveId && !loginStore.valid(account)) resetAccount('errPublicAuth');
+    if (expiredLogin()) resetAccount('errPublicAuth');
     else renderAccount();
   }
   dockEndButton(false);
@@ -938,7 +947,7 @@ form.onsubmit = async event => {
     get(get('server-custom-fields').hidden ? 'app-public' : 'save-server').focus();
     return;
   }
-  if (account?.saveId && !loginStore.valid(account)) resetAccount('errPublicAuth');
+  if (expiredLogin()) resetAccount('errPublicAuth');
   if (onPublicRoute() && !account) {
     if (phoneHome) return phoneHome.open('account');
     if (pendingLogin) return;
@@ -981,6 +990,7 @@ form.onsubmit = async event => {
   let audioPlayer;
   try {
     audioPlayer = new AudioPlayer({
+      workletUrl: new URL('./audio-worklet.js', import.meta.url).href,
       // Avoid carrying seconds of stale audio after a background pause.
       maxTargetMs: 500,
       onUnavailable() {

@@ -48,7 +48,13 @@ export async function queryLogin({ id, uuid, code }, signal) {
   const identity = { id, uuid, token: result.access_token };
   const expiresAt = loginExpiry(result);
   if (expiresAt != null) identity.expiresAt = expiresAt;
+  if (!currentLogin(identity)) throw Error('Sign-in expired');
   return identity;
+}
+
+export function currentLogin(identity, now = Date.now()) {
+  return (identity?.expiresAt == null || (Number.isFinite(identity.expiresAt) && identity.expiresAt > now)) &&
+    [identity?.id, identity?.uuid, identity?.token].every(v => typeof v === 'string' && v.trim().length > 0);
 }
 
 // Expiry hints can shorten local retention. The server still authenticates

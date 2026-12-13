@@ -1,3 +1,5 @@
+import { currentLogin } from './account.mjs';
+
 // The installed phone app owns this record. The browser and desktop controller
 // never open it. A local reference lets sign-out invalidate it synchronously,
 // even if the app closes before IndexedDB finishes deleting the encrypted data.
@@ -14,8 +16,7 @@ export function installedMobile(app, hosted, env = window) {
 
 export function usableLogin(identity, lastUsed, now = Date.now()) {
   return Number.isFinite(lastUsed) && lastUsed > now - IDLE && lastUsed <= now + 60000 &&
-    (identity?.expiresAt == null || (Number.isFinite(identity.expiresAt) && identity.expiresAt > now)) &&
-    [identity?.id, identity?.uuid, identity?.token].every(v => typeof v === 'string' && v.trim().length > 0);
+    currentLogin(identity, now);
 }
 
 function access(mode, action) {
@@ -77,14 +78,16 @@ export function mobileLoginStore() {
   }
   function valid(identity) {
     const { ref, used } = marker();
-    return !!ref && identity?.saveId === ref && usableLogin(identity, used);
+    return enabled() && !!ref && identity?.saveId === ref && usableLogin(identity, used);
+  }
+
+  function enabled() {
+    try { return localStorage.getItem(OPT_OUT) !== '1'; } catch { return false; }
   }
 
   return {
     referenceKey: REF, forget, valid,
-    get enabled() {
-      try { return localStorage.getItem(OPT_OUT) !== '1'; } catch { return false; }
-    },
+    get enabled() { return enabled(); },
     set enabled(value) {
       try {
         if (value) localStorage.removeItem(OPT_OUT);
@@ -96,7 +99,8 @@ export function mobileLoginStore() {
     async save(identity, signal) {
       const ref = crypto.randomUUID();
       try {
-        if (!usableLogin(identity, Date.now())) return false;
+        if (!enabled() || !currentLogin(identity) || signal.aborted) return false;
+        const previous = marker().ref;
         const { id, uuid, token, expiresAt } = identity;
         // Non-exportable key, fresh for each sign-in. Same-origin scripts are
         // still trusted. Never store OAuth challenges, user profiles or peer codes.
@@ -107,7 +111,12 @@ export function mobileLoginStore() {
         signal.throwIfAborted();
         await access('readwrite', store => store.put({ key, iv, sealed }, ref));
         signal.throwIfAborted();
-        const previous = marker().ref;
+        // Another window can opt out, sign out or replace the record while
+        // Web Crypto and IndexedDB are working. Do not undo that decision.
+        if (!enabled() || marker().ref !== previous || !currentLogin(identity)) {
+          forget(ref);
+          return false;
+        }
         localStorage.setItem(REF, ref + ':' + Date.now());
         identity.saveId = ref;
         forget(previous);
@@ -125,7 +134,7 @@ export function mobileLoginStore() {
         const clear = await crypto.subtle.decrypt(algorithm(ref, iv), key, sealed);
         const { id, uuid, token, expiresAt } = JSON.parse(new TextDecoder().decode(clear));
         const identity = { id, uuid, token, expiresAt, saveId: ref };
-        if (this.enabled && valid(identity)) return identity;
+        if (valid(identity)) return identity;
       } catch { /* missing, corrupt or inaccessible record */ }
       forget(ref);
     },
