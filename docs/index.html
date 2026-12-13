@@ -60,7 +60,7 @@
                 <span data-i18n="hero.download">Windows 下载</span>
               </a>
             </span>
-            <a class="btn btn-secondary" href="web-demo/" data-i18n="hero.webDemo">网页控制（公测）</a>
+            <a class="btn btn-secondary" href="web-demo/" data-i18n="hero.webDemo">网页控制</a>
           </div>
 
           <p class="hero-note" data-i18n="hero.note">支持 Windows 10 / 11 (x64) · 内置在线更新</p>
@@ -130,10 +130,10 @@
               </div>
             </div>
 
-            <!-- Complete 4-Sided Overlapping Browser Web Controller Card -->
+            <!-- Complete 4-Sided Overlapping Control from a browserler Card -->
             <div class="web-mini-window">
               <div class="web-mini-bar">
-                <span class="web-url-pill" data-i18n="mock.webPill">网页控制 · 公测</span>
+                <span class="web-url-pill" data-i18n="mock.webPill">网页控制</span>
                 <span>HTTPS</span>
               </div>
               <div class="web-mini-body">
@@ -395,8 +395,8 @@
                 <span class="cap-tab-desc" data-i18n="cap.d2">可单独使用临时验证码或自定义验证码，也可同时启用两种。</span>
               </button>
               <button class="cap-tab" type="button" data-panel="cap-web">
-                <span class="cap-tab-title" data-i18n="cap.t3">浏览器网页控制（公测）</span>
-                <span class="cap-tab-desc" data-i18n="cap.d3">身边没有装客户端时，用 Chrome 或 Edge 即可通过公共测试线路发起经对方批准的远程控制。</span>
+                <span class="cap-tab-title" data-i18n="cap.t3">浏览器远程控制</span>
+                <span class="cap-tab-desc" data-i18n="cap.d3">在 Chrome 或 Edge 中连接远程电脑，控制端无需安装软件。</span>
               </button>
               <button class="cap-tab" type="button" data-panel="cap-windows">
                 <span class="cap-tab-title" data-i18n="cap.t4">顺手的 Windows 桌面细节</span>
@@ -435,12 +435,12 @@
               <div class="cap-panel" id="cap-web">
                 <div class="mock-card">
                   <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k1">运行环境</span><span class="mock-v" data-i18n="cap.w.v1">桌面端 Chrome / Edge（无需安装客户端）</span></div>
-                  <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k2">授权方式</span><span class="mock-v mint" data-i18n="cap.w.v2">空密码发起请求，由 Windows 被控端人工点击允许</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k2">授权方式</span><span class="mock-v mint" data-i18n="cap.w.v2">输入验证码，或请求对方在电脑上允许连接</span></div>
                   <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k3">凭据驻留</span><span class="mock-v" data-i18n="cap.w.v3">登录令牌仅存于当前页面内存，刷新或关闭即清除</span></div>
                   <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k4">源码公开</span><span class="mock-v purple" data-i18n="cap.w.v4">基于 Ferry 协议核心，源码完整位于仓库 web/ 目录</span></div>
                 </div>
                 <div class="mock-pill-row">
-                  <a class="mock-pill highlight" href="web-demo/" style="color:#fff;" data-i18n="cap.w.p1">打开网页控制（公测）→</a>
+                  <a class="mock-pill highlight" href="web-demo/" style="color:#fff;" data-i18n="cap.w.p1">打开网页控制 →</a>
                   <a class="mock-pill" href="guide.html#web" style="color:#eef0fa;" data-i18n="cap.w.p2">查看使用步骤</a>
                 </div>
               </div>
@@ -488,7 +488,7 @@
           <div class="step-card">
             <div class="step-index">02</div>
             <h3 data-i18n="steps.s2.h3">输入伙伴的设备码</h3>
-            <p data-i18n="steps.s2.p">复制被控电脑的设备码，粘贴到控制端输入框后点击「连接」（也可打开网页控制公测版发起）。</p>
+            <p data-i18n="steps.s2.p">在客户端或网页控制端输入对方的设备码，发起连接。</p>
           </div>
           <div class="step-card">
             <div class="step-index">03</div>
@@ -558,7 +558,7 @@
           <h4 data-i18n="footer.col1">产品</h4>
           <ul>
             <li><a href="https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe" data-i18n="hero.download">Windows 下载</a></li>
-            <li><a href="web-demo/" data-i18n="hero.webDemo">网页控制（公测）</a></li>
+            <li><a href="web-demo/" data-i18n="hero.webDemo">网页控制</a></li>
             <li><a href="releases.html" data-i18n="nav.releases">更新日志</a></li>
           </ul>
         </div>
@@ -593,7 +593,7 @@
 
   <button class="back-top" id="backTop" type="button" aria-label="回到顶部">↑</button>
 
-  <script src="i18n.js"></script>
+  <script src="i18n.js?v=1.8.4-web"></script>
   <script>
     (function () {
       var reduceMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;

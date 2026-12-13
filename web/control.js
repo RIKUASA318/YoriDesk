@@ -22,6 +22,7 @@ import { formatDeviceId, pastedDeviceId } from './device.mjs';
 const PUBLIC_ID_SERVER = 'rs-ny.rustdesk.com';
 const PUBLIC_SERVER_KEY = 'OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=';
 const LANG_KEY = 'yoridesk-lang';
+const SITE_LANG_KEY = 'yoridesk_lang'; // Shared with the website in the hosted build.
 const RECENT_KEY = 'yoridesk-web-recent';
 const SERVER_KEY = 'yoridesk-web-server';
 
@@ -158,7 +159,7 @@ const I18N = {
     recentTitle: '最近の接続',
     clearRecent: '履歴をクリア',
     serverSummary: '接続回線と独自サーバー',
-    modePublic: '公開テスト回線',
+    modePublic: '標準の公開回線',
     modeCustom: '独自 WSS サーバー',
     pillPublic: '公開回線',
     pillCustom: '独自回線',
@@ -369,8 +370,13 @@ const I18N = {
 
 function detectLang() {
   try {
+    if (isPublicDemo) {
+      const selected = localStorage.getItem(SITE_LANG_KEY);
+      if (Object.hasOwn(I18N, selected)) return selected;
+    }
+    // Keep the previous controller preference for bookmarks and self-hosted pages.
     const saved = localStorage.getItem(LANG_KEY);
-    if (saved && I18N[saved]) return saved;
+    if (Object.hasOwn(I18N, saved)) return saved;
   } catch { /* ignore */ }
   const nav = (navigator.language || '').toLowerCase();
   if (nav.startsWith('ja')) return 'ja';
@@ -603,11 +609,13 @@ function renderCapabilities() {
 }
 
 /* Language switching */
-function applyLanguage(next) {
-  lang = I18N[next] ? next : 'zh-cn';
+function applyLanguage(next, persist = false) {
+  lang = Object.hasOwn(I18N, next) ? next : 'zh-cn';
   document.documentElement.lang = lang === 'zh-cn' ? 'zh-CN' : lang;
   document.title = t('pageTitle');
-  try { localStorage.setItem(LANG_KEY, lang); } catch { /* ignore */ }
+  if (persist) {
+    try { localStorage.setItem(isPublicDemo ? SITE_LANG_KEY : LANG_KEY, lang); } catch { /* ignore */ }
+  }
   document.querySelectorAll('[data-i18n]').forEach(el => {
     const key = el.getAttribute('data-i18n');
     if (key && I18N[lang][key]) el.textContent = I18N[lang][key];
@@ -895,7 +903,7 @@ window.addEventListener('pagehide', () => {
 });
 
 document.querySelectorAll('.lang-btn').forEach(btn => {
-  btn.onclick = () => applyLanguage(btn.getAttribute('data-set-lang'));
+  btn.onclick = () => applyLanguage(btn.getAttribute('data-set-lang'), true);
 });
 
 deviceInput.addEventListener('input', () => {

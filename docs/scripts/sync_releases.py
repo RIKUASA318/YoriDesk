@@ -50,6 +50,8 @@ def normalize_brand(text: str, *, is_title: bool = False) -> str:
 
 
 def normalize_url(url: str) -> str:
+    if url.rstrip("/") == "https://rikuasa318.github.io/YoriDesk/web-demo":
+        return "web-demo/"
     if url.startswith("https://reach-remote.dicedclef4.chatgpt.site/web-demo"):
         return "web-demo/"
     if url.startswith("https://reach-remote.dicedclef4.chatgpt.site"):
@@ -65,6 +67,9 @@ def render_inline(text: str) -> str:
     def stash_link(match: re.Match[str]) -> str:
         label = normalize_brand(match.group(1))
         url = normalize_url(match.group(2))
+        # Use the current navigation label without rewriting historical notes.
+        if url == "web-demo/" and label == "网页控制（公测）":
+            label = "网页控制"
         idx = len(links)
         links.append((label, url))
         return f"__MDLINK_{idx}__"
@@ -215,7 +220,7 @@ def render_releases_html(releases: list[dict]) -> str:
       </div>
     </div>
   </footer>
-  <script src="i18n.js"></script>
+  <script src="i18n.js?v=1.8.4-web"></script>
 </body>
 </html>
 """
