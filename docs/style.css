@@ -214,10 +214,9 @@ a:hover { text-decoration: underline; }
 .hero-sub .pipe { color: #d0cce0; }
 
 .cta-row {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: center;
-  align-items: center;
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  max-width: 100%;
   gap: 14px;
 }
 
@@ -256,20 +255,28 @@ a:hover { text-decoration: underline; }
   border: 1px solid transparent;
   transition: transform 0.18s var(--ease-out), background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
 }
+.btn svg { flex: none; }
 .btn:hover { text-decoration: none; transform: translateY(-1px); }
 
+.cta-row .btn:focus-visible {
+  outline: 3px solid var(--purple);
+  outline-offset: 4px;
+}
+
 .btn-primary {
+  width: 100%;
   background: #141322;
   color: #ffffff;
 }
 .btn-primary:hover { background: #25223d; }
 
-.btn-secondary {
-  background: rgba(255, 255, 255, 0.92);
-  color: var(--ink);
-  border-color: #dfdce9;
+.btn-web {
+  background: var(--purple);
+  color: #fff;
+  box-shadow: 0 6px 16px rgba(91, 63, 209, 0.22);
 }
-.btn-secondary:hover { border-color: var(--purple); color: var(--purple); }
+.btn-web:hover { background: #4c32bd; }
+.btn-web:active { background: #40299f; transform: none; }
 
 /* Plain non-clickable x64 annotation */
 .hero-note {
@@ -1605,6 +1612,7 @@ code {
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
   .float-inner { animation: none; }
+  .cta-row .btn, .cta-row .btn-glow-wrap::before { transition: none; transform: none; }
   .reveal, .stagger > * { opacity: 1 !important; transform: none !important; transition: none !important; }
   .hero-head-sticky { position: static !important; opacity: 1 !important; transform: none !important; }
   .theater-chapter { opacity: 1 !important; transform: none !important; }
@@ -1647,4 +1655,14 @@ code {
   .section { padding: 64px 0; }
   .trust-grid, .footer-grid { grid-template-columns: 1fr; }
   .scenario-visual { padding: 18px; }
+}
+
+/* Keep the two primary actions aligned when a longer translation needs a row. */
+@media (max-width: 42rem) {
+  .cta-row { grid-template-columns: 1fr; width: min(100%, 18rem); }
+  .cta-row .btn { padding-inline: 16px; }
+}
+@media (min-width: 22rem) and (max-width: 42rem) {
+  .cta-row:lang(zh) { grid-template-columns: repeat(2, 1fr); width: min(100%, 24.5rem); gap: 10px; }
+  .cta-row:lang(zh) .btn { padding-inline: 8px; gap: 7px; }
 }
