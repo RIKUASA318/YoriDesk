@@ -1,16 +1,16 @@
 const strings = {
   'zh-cn': {
-    mobile: '安装手机版', close: '知道了', dismiss: '关闭', install: '立即安装',
+    mobile: '安装手机版', tablet: '添加到主屏幕', close: '知道了', dismiss: '关闭', install: '立即安装',
     ios: ['在 Safari 中打开本页，轻点「分享」。', '选择「添加到主屏幕」。', '如有「作为网页 App 打开」，保持开启，再轻点「添加」。'],
     android: ['在 Chrome 中打开本页，轻点右上角 ⋮。', '选择「添加到主屏幕」或「安装应用」，按提示确认。'],
   },
   ja: {
-    mobile: 'スマホ版を追加', close: '閉じる', dismiss: '閉じる', install: 'インストール',
+    mobile: 'スマホ版を追加', tablet: 'ホーム画面に追加', close: '閉じる', dismiss: '閉じる', install: 'インストール',
     ios: ['Safari でこのページを開き「共有」をタップします。', '「ホーム画面に追加」を選択します。', '「Web アプリとして開く」があればオンにし、「追加」をタップします。'],
     android: ['Chrome で右上の ⋮ をタップします。', '「ホーム画面に追加」または「アプリをインストール」を選びます。'],
   },
   en: {
-    mobile: 'Install mobile app', close: 'Got it', dismiss: 'Close', install: 'Install now',
+    mobile: 'Install mobile app', tablet: 'Add to Home Screen', close: 'Got it', dismiss: 'Close', install: 'Install now',
     ios: ['Open this page in Safari and tap Share.', 'Choose Add to Home Screen.', 'Leave Open as Web App on if shown, then tap Add.'],
     android: ['Open this page in Chrome and tap ⋮.', 'Select Add to Home screen or Install app, then confirm.'],
   },
@@ -49,15 +49,19 @@ export function setupMobileInstall() {
   dialog.setAttribute('aria-labelledby', 'install-title');
   document.body.append(dialog);
   const copy = () => strings[document.documentElement.lang.toLowerCase()] || strings.en;
-  const update = () => { entry.lastElementChild.textContent = copy().mobile; };
-  new MutationObserver(update).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
-  update();
+  const title = document.documentElement.dataset.tablet ? 'tablet' : 'mobile';
   let prompt;
+  entry.lastElementChild.textContent = copy()[title];
+  new MutationObserver(() => {
+    entry.lastElementChild.textContent = copy()[title];
+    // The #install link may open before the controller applies its language.
+    if (dialog.open) show();
+  }).observe(document.documentElement, { attributes: true, attributeFilter: ['lang'] });
   function show() {
     const text = copy();
     dialog.innerHTML = `<div class="install-heading"><img src="./touch.png" width="48" height="48" alt="">
       <div><small>YoriDesk Mobile</small>
-      <h2 id="install-title">${text.mobile}</h2></div></div>
+      <h2 id="install-title">${text[title]}</h2></div></div>
       <ol>${text[platform].map(step => '<li>' + step + '</li>').join('')}</ol>
       <button class="btn btn-primary">${prompt ? text.install : text.close}</button>
       ${prompt ? '<button class="install-cancel" aria-label="' + text.dismiss + '">×</button>' : ''}`;

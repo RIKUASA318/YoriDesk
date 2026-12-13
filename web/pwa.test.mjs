@@ -26,7 +26,7 @@ test('desktop Web Control has no installer and only mobile ships a PWA', t => {
   assert.doesNotMatch(web, /Setup\.exe|client-download|install-entry/i);
   assert.match(web, /class="brand-link" href="\.\.\/\.\.\/index\.html"/);
   assert.match(web, /class="lang-switcher"/);
-  assert.doesNotMatch(web, /rel="manifest"|apple-touch-icon|mobile-web-app|home\.mjs|home\.css|app-loading|viewport-fit=cover/);
+  assert.doesNotMatch(web, /rel="manifest"|apple-touch-icon|mobile-web-app|home\.mjs|home\.css|tablet\.css|app-loading|viewport-fit=cover/);
 
   const dir = join(dist, 'mobile');
   const page = readFileSync(join(dir, 'index.html'), 'utf8');
@@ -38,9 +38,10 @@ test('desktop Web Control has no installer and only mobile ships a PWA', t => {
   assert.match(page, /viewport-fit=cover/);
   assert.match(page, /data-home href="\.\/home\.mjs\?/);
   assert.match(page, /data-theme href="\.\/home\.css\?/);
+  assert.match(page, /media="\(min-width: 600px\) and \(min-height: 561px\)" href="\.\/tablet\.css\?/);
   assert.ok(page.indexOf('data-theme href=') < page.indexOf('src="../control.js?'),
     'declare the mobile theme before the controller');
-  for (const file of ['home.mjs', 'mobile-ui.mjs', 'home.css', 'devices.svg']) {
+  for (const file of ['home.mjs', 'mobile-ui.mjs', 'home.css', 'tablet.css', 'devices.svg']) {
     assert.deepEqual(readFileSync(join(dir, file)), readFileSync(new URL('pwa/' + file, import.meta.url)));
   }
   assert.equal(manifest.display, 'standalone');
@@ -73,6 +74,41 @@ test('device routing handles an iPhone in landscape, iPad, Android and a narrow 
   assert.equal(redirect('mobile', 'Windows'), base + 'desktop/');
   assert.equal(redirect('desktop', 'Windows'), undefined);
   assert.equal(redirect('mobile', 'Windows', '', 0, true), undefined);
+});
+
+test('tablet install copy uses the mobile app even with a desktop browser identity', () => {
+  for (const [platform, hint, width, expected] of [
+    ['MacIntel', undefined, 834, 'tablet'],
+    ['Linux armv8l', 'Android', 800, 'tablet'],
+    ['iPhone', undefined, 440, 'mobile'],
+    ['Win32', 'Windows', 1024, 'desktop'],
+  ]) {
+    const label = { dataset: {}, closest: () => link };
+    const link = { querySelector: () => null };
+    const note = { dataset: {} };
+    const root = { dataset: {}, hasAttribute: () => false };
+    const context = {
+      document: { documentElement: root, querySelector: () => note,
+        querySelectorAll: selector => selector.startsWith('a[') ? [link] : [label] },
+      navigator: { platform, userAgent: platform === 'iPhone' ? 'iPhone' : 'Desktop',
+        maxTouchPoints: 5, userAgentData: { platform: hint } },
+      screen: { width, height: 1194 }, matchMedia: () => ({ matches: false }),
+      URL, location: { href: base + 'mobile/' },
+    };
+    runInNewContext(route, context);
+    if (expected === 'desktop') {
+      assert.equal(link.href, 'web-demo/desktop/');
+      assert.equal(label.dataset.i18n, undefined);
+      continue;
+    }
+    assert.equal(link.href, 'web-demo/mobile/#install');
+    assert.equal(label.dataset.i18n, 'hero.' + expected);
+    assert.equal(note.dataset.i18n, 'hero.' + expected + 'Note');
+    root.dataset.app = 'mobile';
+    root.hasAttribute = () => true;
+    runInNewContext(route, context);
+    assert.equal(!!root.dataset.tablet, expected === 'tablet');
+  }
 });
 
 test('legacy desktop install links drop the install fragment without navigating or downloading', () => {

@@ -104,10 +104,10 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   document.body.classList.add('phone-session');
   if (!originalViewport.includes('viewport-fit')) viewport.content = originalViewport + ', viewport-fit=cover';
   const visual = window.visualViewport;
-  function layoutRail() {
+  function layoutDisplay() {
     const { width, height } = run.geometry;
     if (width && height) stage.style.setProperty('--peer-ratio', String(width / height));
-    stage.classList.toggle('right-cutout', cutoutOnRight(window));
+    if (standalone) stage.classList.toggle('right-cutout', cutoutOnRight(window));
   }
   function size() {
     // Keep the form stationary when focus moves from its input to Send.
@@ -127,11 +127,11 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   on(window, 'resize', size);
   if (standalone) {
     on(window, 'pageshow', size);
-    on(window, 'resize', layoutRail);
-    on(window, 'orientationchange', layoutRail);
-    if (window.screen.orientation?.addEventListener) on(window.screen.orientation, 'change', layoutRail);
-    layoutRail();
+    on(window, 'resize', layoutDisplay);
+    on(window, 'orientationchange', layoutDisplay);
+    if (window.screen.orientation?.addEventListener) on(window.screen.orientation, 'change', layoutDisplay);
   }
+  layoutDisplay();
   size();
 
   const offline = document.createElement('div');
@@ -217,7 +217,11 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     disconnect();
   });
   const schedule = phoneBar(stage, get('phone-show'), signal);
-  on(confirm, 'close', schedule);
+  const focusScreen = () => run.canvas.focus({ preventScroll: true });
+  on(confirm, 'close', () => {
+    schedule();
+    focusScreen();
+  });
   const content = dialog.querySelector('.phone-content');
   const home = dialog.querySelector('.phone-main');
   const keyboard = controls.querySelector('form');
@@ -272,6 +276,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
 
   const resetKeyboard = attachKeyboard(keyboard, run.input, text, signal);
   function showKeyboard(open) {
+    const wasOpen = !keyboard.hidden;
     keyboard.hidden = !open;
     stage.classList.toggle('typing', open);
     get('phone-keyboard').setAttribute('aria-expanded', String(open));
@@ -279,6 +284,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     else {
       field.blur();
       resetKeyboard();
+      if (wasOpen) focusScreen();
     }
     if (standalone) size();
   }
@@ -313,7 +319,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     dialog.close();
     schedule();
     stage.after(toast);
-    run.canvas.focus({ preventScroll: true });
+    focusScreen();
     if (standalone) size();
   }
   attachGrip?.(dialog.querySelector('.phone-head'), dialog.querySelector('.phone-card'), dismiss);
@@ -384,7 +390,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   return {
     ...touch, panel,
     resize() {
-      if (standalone) layoutRail();
+      layoutDisplay();
       touch.resize();
     },
     networkOffline(value) {

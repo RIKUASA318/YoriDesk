@@ -1,6 +1,6 @@
 import { mobileWord, feedback, filterDevices, swipeRows, connectingView, homePinchGuard } from './mobile-ui.mjs?v=4';
 
-// Phone-only view. Account state, code validation and connections stay in control.js.
+// Mobile view. Account state, code validation and connections stay in control.js.
 const copy = {
   'zh-cn': {
     expired: '公共线路登录已过期，请重新登录。',
@@ -174,7 +174,7 @@ export function mountHome({ t, lang, installed, formatDeviceId, pastedDeviceId, 
     <section data-page="prefs" hidden>
       <div class="app-title"><h1>${text('prefs')}</h1></div>
       ${heading('home')}<div class="app-list">${row('route')}${row('account')}${row('operation')}</div>
-      ${heading('general')}<div class="app-list">${row('appearance')}${row('language')}${row('help')}${row('about')}</div>
+      ${heading('general')}<div class="app-list" id="app-general">${row('appearance')}${row('language')}${row('help')}${row('about')}</div>
       <div id="app-data">${heading('privacy')}<div class="app-list">${row('clear', 'clearRecent')}</div></div>
     </section>
     <nav class="app-nav">${tabs.map(id => `<button data-tab="${id}">${icon(id)}${text(id)}</button>`).join('')}</nav>`;
@@ -348,7 +348,7 @@ export function mountHome({ t, lang, installed, formatDeviceId, pastedDeviceId, 
   sheet.addEventListener('click', e => {
     if (e.target !== sheet) return;
     const box = sheet.getBoundingClientRect();
-    if (e.clientY < box.top || e.clientX < box.left || e.clientX > box.right) dismiss();
+    if (e.clientY < box.top || e.clientY > box.bottom || e.clientX < box.left || e.clientX > box.right) dismiss();
   });
   attachGrip(sheet.firstElementChild, sheet, dismiss);
   byId('app-more').onclick = () => {
@@ -576,6 +576,7 @@ export function mountHome({ t, lang, installed, formatDeviceId, pastedDeviceId, 
     const view = window.visualViewport;
     if (!view || !sheet.open) return;
     const inset = Math.max(0, window.innerHeight - view.height - view.offsetTop);
+    sheet.style.setProperty('--ime-top', Math.max(0, view.offsetTop) + 'px');
     sheet.style.setProperty('--ime-inset', inset + 'px');
     sheet.style.setProperty('--ime-height', view.height + 'px');
   }

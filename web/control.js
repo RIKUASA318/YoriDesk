@@ -1171,8 +1171,9 @@ form.onsubmit = async event => {
         disconnect: () => finish(run, t('statusEnded'), 'idle') });
     } else run.disposeBar = desktopBar(get('session-stage'));
     updateStatsText(run);
-    canvas.focus();
+    // The mobile connection dialog keeps the canvas inert until it closes.
     setStatus(t('statusApproved'), 'waiting');
+    canvas.focus({ preventScroll: true });
 
     session.closed.then(({ kind }) => {
       const [key, tone] = closeStatus(kind);

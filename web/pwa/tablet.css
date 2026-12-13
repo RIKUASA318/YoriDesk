@@ -1,0 +1,206 @@
+/* Only the mobile entry loads this layout, when both window dimensions
+   have room. Resizing in Split View keeps the same form, focus and session. */
+html.app-ready {
+  --workspace: 756px;
+  --edge: max(env(safe-area-inset-left), env(safe-area-inset-right), 4vw);
+  --column-gap: clamp(22px, 3vw, 36px);
+  scroll-padding-bottom: calc(112px + var(--bottom));
+}
+.app-ready .connect-shell { width: min(100%, var(--workspace)); }
+.app-ready .topbar { width: min(100%, var(--workspace) + var(--edge) * 2); }
+.app-ready body:not(.in-session) main { padding-bottom: calc(116px + var(--bottom)); }
+.app-ready .app-pages { margin-top: clamp(8px, 24dvh - 196px, 160px); }
+.app-ready .app-hero {
+  --hero-height: clamp(96px, 17dvh, 182px);
+  align-items: center;
+  min-height: var(--hero-height);
+  margin-bottom: clamp(12px, 2.3dvh, 28px);
+}
+.app-ready .app-hero img {
+  position: static;
+  width: auto;
+  max-width: 38%;
+  height: var(--hero-height);
+  max-height: none;
+  object-fit: contain;
+}
+.app-ready .app-title { min-height: 66px; margin-bottom: 22px; }
+.app-ready h1 { font-size: clamp(34px, 4.4vw, 44px); }
+.app-ready .app-route { font-size: 16px; }
+.app-ready #connect { padding: clamp(20px, 2.7vw, 30px); }
+#connect-form .field:nth-child(2) { padding-block: 20px 24px; }
+#connect-form .field:first-child { padding-bottom: 16px; }
+#connect-form .field label { font-size: 16px; }
+#connect-form .input-action { margin-right: 0; }
+.app-device button:first-child { padding-block: 18px; }
+.app-row { min-height: 68px; }
+
+/* Keep the three destinations close together on large touch screens. */
+.app-nav {
+  width: min(440px, 100% - var(--edge) * 2);
+  margin-inline: auto;
+  bottom: max(20px, var(--bottom));
+  padding: 7px;
+  gap: 4px;
+  border: 1px solid var(--border);
+  border-radius: 32px;
+  box-shadow: 0 8px 32px #16143912, 0 2px 6px #16143908;
+}
+.app-nav button {
+  flex-direction: row;
+  gap: 9px;
+  min-height: 48px;
+  border-radius: 25px;
+  font-size: 15px;
+  color: var(--ink-muted);
+}
+.app-nav svg { width: 22px; height: 22px; }
+.app-nav [aria-current] { color: var(--primary); background: var(--primary-soft); }
+
+@media (min-width: 744px) {
+  #app-quick button { min-height: 98px; padding-inline: 20px; gap: 15px; font-size: 16px; }
+  #app-quick i { width: 46px; height: 46px; border-radius: 15px; }
+  #app-saved, #app-history, #app-recent {
+    display: grid;
+    background: transparent;
+    border: 0;
+    overflow: visible;
+    box-shadow: none;
+  }
+  #app-saved, #app-history {
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 14px var(--column-gap);
+  }
+  .app-pages .device-row {
+    min-width: 0;
+    background: var(--surface);
+    border: 1px solid var(--border);
+    border-radius: 20px;
+    box-shadow: var(--shadow);
+  }
+  [data-page=prefs] {
+    display: grid;
+    column-gap: var(--column-gap);
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    align-items: start;
+  }
+  [data-page=prefs] .app-title { grid-column: 1 / -1; }
+  .app-ready .app-pages [data-page=prefs] > h2 { grid-row: 2; margin-top: 3px; }
+  [data-page=prefs] > .app-list { grid-row: 3; }
+  #app-general { grid-area: 3 / 2 / span 2; }
+}
+
+/* Wide and near-square windows fit the form and devices side by side. */
+@media (min-width: 744px) and (min-aspect-ratio: 4/5) {
+  html.app-ready { --workspace: 1024px; }
+  .app-ready .app-pages { margin-top: clamp(8px, 20dvh - 116px, 136px); }
+  .app-ready [data-page=home] {
+    display: grid;
+    column-gap: var(--column-gap);
+    grid-template-columns: minmax(0, 1.12fr) minmax(0, 1fr);
+    grid-template-areas:
+      "hero hero"
+      "form title"
+      "form devices"
+      "security .";
+    grid-template-rows: auto auto 1fr auto;
+    align-items: start;
+  }
+  .app-hero { grid-area: hero; }
+  #app-form { grid-area: form; }
+  .app-security { grid-area: security; }
+  .app-section { grid-area: title; margin: 0 3px 12px; }
+  #app-recent, #app-quick { grid-area: devices; }
+  #app-quick { grid-template-columns: 1fr; gap: 16px; align-self: stretch; }
+  #app-recent { gap: 10px; }
+  #app-recent:has(> :nth-child(3)) { align-self: stretch; }
+  #app-recent .app-device button:first-child { padding-block: 14px; }
+  #app-recent .app-device { height: 100%; }
+}
+
+/* In a tall window, keep the three most recent devices within thumb reach. */
+@media (min-width: 744px) and (aspect-ratio < 4/5) {
+  .app-ready #connect { padding: 30px; }
+  #connect-form .field { gap: 10px; }
+  #connect-form .field:first-child { padding-bottom: 22px; }
+  #connect-form .field:nth-child(2) { padding-block: 24px 30px; }
+  #connect-form #device:not(.long-code) { font-size: 34px; }
+  .app-section { margin-block: 30px 14px; }
+  #app-recent {
+    grid-auto-flow: column;
+    grid-auto-columns: minmax(0, 1fr);
+    gap: 16px;
+  }
+  #app-recent .device-row:not(:only-child) .app-device { padding: 0; height: 100%; overflow: hidden; }
+  #app-recent .device-row:not(:only-child) .app-device button:first-child {
+    flex-direction: column;
+    align-items: flex-start;
+    gap: 18px;
+    padding: 20px;
+    min-height: 146px;
+  }
+  #app-recent .app-device span { max-width: 100%; }
+  #app-recent .device-row:not(:only-child) .app-device button:last-child {
+    position: absolute;
+    top: 16px;
+    right: 10px;
+  }
+}
+
+/* Center account, device and settings dialogs in the visible area above the IME. */
+.app-ready :is(.app-sheet, .install-dialog)[open] {
+  margin: auto;
+  top: var(--ime-top, 0px);
+  bottom: var(--ime-inset, 0px);
+  width: min(488px, 100% - var(--edge) * 2);
+  max-height: min(86dvh, var(--ime-height, 100dvh) - 16px);
+  border-radius: 26px;
+  box-shadow: 0 22px 68px #0b0a252b;
+}
+.app-sheet-body, .app-ready .install-dialog { padding-bottom: 26px; }
+@media (prefers-reduced-motion: no-preference) {
+  .app-ready :is(.install-dialog, .app-sheet)[open] { animation: app-page .18s ease-out; }
+}
+@media (any-hover: hover) {
+  .app-row:hover, .app-device:hover, .app-nav button:not([aria-current]):hover,
+  #app-quick button:hover { background: var(--surface-soft); }
+  .app-device button:last-child:hover, .app-ready .app-route:hover,
+  #app-more:hover { color: var(--primary); }
+}
+
+/* Keep the canvas and pointer surface in sync through rotation and Split View.
+   These are the unzoomed dimensions. Pan and zoom stay on the canvas transform. */
+@supports (width: 1cqw) {
+  .app-ready .phone-session #screen { container-type: size; }
+  .app-ready .phone-session #screen canvas {
+    --fit-width: min(100cqw, 100cqh * var(--peer-ratio));
+    --fit-height: min(100cqh, 100cqw / var(--peer-ratio));
+  }
+}
+
+/* The backdrop still covers the remote desktop. Only the card is bounded. */
+.app-ready .phone-sheet[open] {
+  padding: max(18px, var(--safe-top)) max(18px, var(--safe-right))
+    max(18px, var(--safe-bottom)) max(18px, var(--safe-left));
+  justify-content: center;
+}
+.app-ready .phone-card {
+  width: min(100%, 492px);
+  border: 1px solid #ffffff1a;
+  border-radius: 26px;
+  padding: 8px 20px 20px;
+  box-shadow: 0 15px 55px #07051547;
+}
+@media (orientation: landscape) {
+  .app-ready .phone-sheet[open] {
+    align-items: center;
+    justify-content: flex-end;
+    padding-right: max(12px, var(--safe-right));
+  }
+  .app-ready .phone-card {
+    width: min(100%, 356px);
+    /* The inner size container lays out every tool in the same space. */
+    height: 448px;
+    padding-top: 16px;
+  }
+}

@@ -87,8 +87,9 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
   }
   function draw(scale, x, y) {
     image = fitImage(view, run.geometry, scale, x, y);
-    canvas.style.width = image.width + 'px';
-    canvas.style.height = image.height + 'px';
+    // Tablet CSS can fit the canvas during reflow, before ResizeObserver runs.
+    canvas.style.width = `var(--fit-width, ${image.width}px)`;
+    canvas.style.height = `var(--fit-height, ${image.height}px)`;
     canvas.style.transform = `translate(${image.x}px, ${image.y}px) scale(${image.scale})`;
     if (pad) pointer();
     onZoom(image.scale, (view.width - image.width * image.scale) / 2 - image.x, filling);
