@@ -62,7 +62,7 @@ test('pinching and lifting fingers separately does not click the peer', t => {
   assert.equal(zoom(), 2);
   view.width = 800;
   resize();
-  assert.equal(zoom(), 1);
+  assert.equal(zoom(), 2);
 });
 
 test('tap, long press and cancelled drag release their buttons exactly once', t => {
@@ -95,4 +95,31 @@ test('two-finger swipes scroll only over the fitted image and pan when enlarged'
   phone.toggleZoom();
   swipe(400);
   assert.deepEqual(sent, [['move', 200, 400], ['scroll', 0, 40]]);
+});
+
+test('trackpad moves without pressing and supports tap, hold, drag and zoomed scrolling', t => {
+  const { emit, sent, phone, zoom } = session(t);
+  phone.setTrackpad(true);
+  emit('start', [[10, 700]]);
+  emit('move', [[45, 710]], 40);
+  emit('end', [], 70);
+  assert.equal(sent.length, 1);
+  assert.ok(sent[0][0] === 'move' && sent[0][1] > 200);
+  emit('start', [[300, 300]]);
+  emit('end', [], 50);
+  emit('start', [[300, 300]]);
+  emit('end', [], 550);
+  emit('start', [[300, 300]]);
+  emit('move', [[350, 280]], 450);
+  emit('end', [], 500);
+  assert.deepEqual(sent.slice(1).map(x => x[0]), ['down','up','down','up','down','move','up']);
+  assert.deepEqual(sent[3], ['down', 2]);
+  phone.setZoom(2);
+  emit('start', [[100,300],[120,300]]);
+  emit('move', [[100,180],[120,180]], 70);
+  emit('end', [], 80);
+  assert.deepEqual(sent.at(-1), ['scroll',0,120]);
+  assert.equal(zoom(), 2);
+  phone.resize();
+  assert.equal(zoom(), 1);
 });

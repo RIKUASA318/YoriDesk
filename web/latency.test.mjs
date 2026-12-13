@@ -280,3 +280,40 @@ test('network interruption, timeout, local stop, peer stop and invalid data stay
   assert.deepEqual(closeStatus('local'), ['statusEnded', 'idle']);
   assert.deepEqual(closeStatus('error'), ['statusSessionError', 'error']);
 });
+
+test('a blocked decoder skips stale dependent frames on wake, but keeps an idle update', async () => {
+  const f = fixture();
+  await f.sink.submit([frame(1, true)]);
+  await f.sink.submit([frame(2), frame(3)]);
+  f.time = 400;
+  f.resolve();
+  await flush();
+  assert.deepEqual(f.received, [1]);
+  assert.equal(f.refresh, 1);
+  await f.sink.submit([frame(4), frame(5, true), frame(6)]);
+  f.time = 850;
+  f.resolve();
+  await flush();
+  assert.deepEqual(f.received, [1, 5, 6]);
+  f.sink.close();
+});
+
+test('three hours of simulated status reports keep RTT state bounded and reset on resume', () => {
+  let time = 0;
+  const network = new NetworkHealth(() => time);
+  const fps = new FrameRate(60, () => time);
+  for (let i = 0; i < 10800; i++) {
+    time += 1000;
+    network.add(i % 900 < 4 ? 600 : 75, 1800);
+    fps.sample({ peakMs: 0, resets: 0 }, fps.fps, network.takeDelay());
+    assert.ok(fps.fps >= 10 && fps.fps <= 60);
+  }
+  assert.equal(network.samples.length, 60);
+  assert.equal(network.stats.count, 30);
+  assert.equal(fps.delays.length, 20);
+  assert.equal(fps.fps, 60);
+  network.reset();
+  fps.resetPath();
+  assert.equal(network.stats, undefined);
+  assert.equal(fps.delays.length, 0);
+});

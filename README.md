@@ -6,6 +6,11 @@
 
 > 从 1.6.10 或更早版本升级时，请手动下载并运行一次 `YoriDesk-Setup.exe` 完成迁移。1.7.0 起支持客户端内更新。
 
+## 安装网页控制应用
+
+- [手机和平板](https://rikuasa318.github.io/YoriDesk/web-demo/mobile/#install)可添加到主屏幕。在 iPhone 上用 Safari 打开，点「分享」→「添加到主屏幕」。Android 可用 Chrome 安装。
+- [电脑网页版](https://rikuasa318.github.io/YoriDesk/web-demo/desktop/#install)可从浏览器安装为独立窗口。两款网页应用都用于发起连接，被控电脑仍需运行 Windows 客户端。
+
 ## 第一次连接
 
 1. **被控端**在「开始协助」查看本机设备码，打开「允许远程协助」。

@@ -31,3 +31,9 @@ if [ "${1:-}" = "--public-demo" ]; then
   template=public-demo.html
 fi
 sed "s/@VERSION@/$version/g" "$template" >dist/index.html
+# Never include the hosted install pages in a self-hosted build.
+rm -rf dist/mobile dist/desktop
+rm -f dist/route.js
+if [ "$template" = public-demo.html ]; then
+  node pwa/build.mjs
+fi

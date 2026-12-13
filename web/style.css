@@ -1370,3 +1370,164 @@ body.phone-session {
   .phone-type { display: flex; gap: 10px; padding-block: 5px; }
   .phone-compose { flex: 1; margin: 0; }
 }
+
+/* Scoped install entry. Mobile never competes with a Windows download. */
+.install-entry {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 10px 14px;
+  border-radius: 12px;
+  background: var(--primary-soft);
+  border: 1px solid #5b3fd120;
+  color: var(--primary);
+  font-size: 14px;
+  line-height: 1.45;
+  font-family: inherit;
+  font-weight: 600;
+  cursor: pointer;
+}
+.install-entry:hover { background: #e9e4ff; }
+[data-app=mobile] .install-entry { min-height: 44px; }
+[data-app=mobile] main { padding: 16px 12px; }
+[data-app=mobile] body.in-session main { padding: 0; }
+[data-app=mobile] .topbar { gap: 6px; padding: 10px 12px; }
+[data-app=mobile] .brand-badge { display: none; }
+[data-app=mobile] #connect { padding: 18px 16px; }
+[data-app=mobile] #password, [data-app=mobile] #server-panel input { font-size: 16px; }
+.install-dialog {
+  width: min(400px, 92vw);
+  border: 0;
+  padding: 24px;
+  color: var(--ink);
+  border-radius: 24px;
+  box-shadow: 0 24px 64px #1b164332;
+}
+.install-dialog::backdrop { background: #14112765; backdrop-filter: blur(4px); }
+.install-heading { display: flex; align-items: center; gap: 12px; }
+.install-heading img { border-radius: 14px; box-shadow: 0 2px 12px #2824631f; }
+.install-heading small { color: var(--ink-muted); }
+.install-heading h2 { margin: 0; font-size: 19px; }
+.install-dialog ol { padding: 0; margin-block: 22px; list-style: none; counter-reset: step; }
+.install-dialog li { display: flex; margin-block: 14px; gap: 10px; align-items: baseline; line-height: 1.65; }
+.install-dialog li::before {
+  counter-increment: step;
+  content: counter(step);
+  flex: 0 0 24px;
+  text-align: center;
+  font: 600 13px/24px system-ui;
+  color: var(--primary);
+  background: var(--primary-soft);
+  border-radius: 50%;
+}
+.install-dialog .btn { width: 100%; min-height: 46px; }
+
+/* Local controller chrome is outside the remote pointer surface. */
+body:not(.phone-session) #session-stage:fullscreen .session-bar {
+  position: absolute;
+  inset: 0 0 auto;
+  transition: transform .18s ease;
+}
+body:not(.phone-session) #session-stage:fullscreen.desktop-hidden .session-bar {
+  transform: translateY(calc(-100% + 4px));
+}
+.bar-hidden #phone-show { touch-action: none; user-select: none; }
+.bar-hidden #phone-show.moved {
+  transform: none;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+}
+.bar-hidden #phone-show.moved::before { display: none; }
+.phone-cursor {
+  position: absolute;
+  left: 0;
+  top: 0;
+  z-index: 1;
+  pointer-events: none;
+  filter: drop-shadow(0 2px 2px #17162588);
+}
+.phone-session .phone-wheel {
+  position: absolute;
+  z-index: 2;
+  right: 0;
+  top: 50%;
+  transform: translateY(-50%);
+  width: 44px;
+  height: 70px;
+  border-radius: 20px 0 0 20px;
+  color: white;
+  background: #1e1c35af;
+  border: 1px solid #ffffff3d;
+  touch-action: none;
+  user-select: none;
+}
+.phone-wheel:active { background: #5b3fd1; }
+.phone-zoom { width: min(318px, 92vw); }
+.phone-zoom div button { flex: 1; }
+.phone-modes {
+  display: flex;
+  background: #151524;
+  border-radius: 14px;
+  padding: 4px;
+  margin-bottom: 12px;
+}
+.phone-main .phone-modes { margin-top: 12px; }
+.phone-modes button, .phone-end button {
+  border: 0;
+  border-radius: 11px;
+  min-height: 44px;
+  background: transparent;
+  color: #cecee3;
+  font: inherit;
+  font-size: 14px;
+  flex: 1;
+}
+.phone-modes button[aria-pressed=true], .phone-type button[data-live][aria-pressed=true] {
+  background: #533eb4;
+  color: white;
+}
+.phone-zoom.short .phone-modes { display: none; }
+.phone-zoom.compact { width: min(288px, 92vw); }
+.phone-type button[data-live] { flex: 0 0 auto; padding-inline: 10px; font-size: 13px; }
+.phone-type button[data-live]:disabled { opacity: .5; }
+.phone-keys { overflow-x: auto; }
+.phone-end {
+  width: min(340px, 92vw);
+  border-radius: 20px;
+  padding: 22px;
+  color: #f3f2ff;
+  background: #201f33;
+  border: 1px solid #ffffff24;
+  text-align: center;
+}
+.phone-end::backdrop { background: #08071b99; }
+.phone-end strong { display: block; font-size: 18px; }
+.phone-end span { display: block; margin: 4px 0 20px; color: #b6b5cd; }
+.phone-end button { width: 100%; background: #ffffff10; margin-top: 8px; font-weight: 600; }
+#phone-end { color: #ffafb7; background: #492631; }
+@media (prefers-reduced-motion: reduce) {
+  body:not(.phone-session) #session-stage:fullscreen .session-bar { transition: none; }
+}
+.phone-shortcuts {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 5px;
+  margin-block: 4px;
+}
+.phone-shortcuts button { justify-content: center; background: #ffffff0d; }
+.install-dialog .btn:focus-visible { outline: 3px solid #ab9cff; outline-offset: 3px; }
+[data-app=mobile] .card-head p { text-wrap: pretty; }
+.install-cancel {
+  position: absolute;
+  inset: 8px 8px auto auto;
+  width: 44px;
+  height: 44px;
+  font-size: 24px;
+  color: var(--ink-muted);
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+.install-heading:has(~ .install-cancel) { padding-right: 28px; }

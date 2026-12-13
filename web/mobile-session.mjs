@@ -1,3 +1,5 @@
+import { attachKeyboard } from './phone-keyboard.mjs';
+import { phoneBar } from './session-bars.mjs';
 import { mountTouch } from './mobile-touch.mjs';
 
 export function isPhone() {
@@ -6,19 +8,28 @@ export function isPhone() {
 
 const labels = {
   'zh-cn': {
+    direct: '触摸', pad: '触控板', live: '实时输入', scroll: '上下滑动滚屏', confirm: '断开远程连接？', stay: '继续控制',
+    padHint: '单指移动鼠标，轻点单击，长按右键，按住再滑动可拖拽。双指滚屏，捏合缩放。',
+    padQuick: '单指移动鼠标 · 轻点单击 · 双指滚屏',
     tools: '控制工具', keyboard: '键盘', hide: '收起工具栏', show: '展开工具栏', end: '断开',
     back: '返回', close: '关闭', type: '输入要发送的文字', send: '发送', zoom: '放大画面',
-    hint: '轻点单击，长按右键。双指滑动滚屏，捏合缩放。放大后用双指移动画面。', quick: '双指缩放 · 长按右键 · 横屏看得更大', fit: '适应',
+    hint: '轻点单击，长按右键。双指滑动滚屏，捏合缩放。放大后双指移动画面，滑动右侧滚轮可滚屏。', quick: '双指缩放 · 长按右键 · 横屏看得更大', fit: '适应',
   },
   ja: {
+    direct: 'タッチ', pad: 'トラックパッド', live: '即時入力', scroll: '上下にスクロール', confirm: '接続を終了しますか？', stay: '続ける',
+    padHint: '1 本指で移動、タップでクリック、長押しで右クリック、長押し後に移動でドラッグ。2 本指でスクロール、ピンチで拡大。',
+    padQuick: '1 本指で移動 · タップでクリック · 2 本指でスクロール',
     tools: '操作ツール', keyboard: 'キーボード', hide: 'ツールバーを隠す', show: 'ツールバーを表示', end: '切断',
     back: '戻る', close: '閉じる', type: '送信するテキスト', send: '送信', zoom: '画面を拡大',
-    hint: 'タップでクリック、長押しで右クリック。2 本指でスクロール。ピンチで拡大後は 2 本指で画面を移動。', quick: 'ピンチで拡大 · 長押しで右クリック', fit: '全体',
+    hint: 'タップでクリック、長押しで右クリック。2 本指でスクロール。ピンチで拡大後は 2 本指で移動し、右のホイールでスクロール。', quick: 'ピンチで拡大 · 長押しで右クリック', fit: '全体',
   },
   en: {
+    direct: 'Touch', pad: 'Trackpad', live: 'Live typing', scroll: 'Slide to scroll', confirm: 'End this session?', stay: 'Keep connected',
+    padHint: 'Slide to move, tap to click, hold to right-click or hold then slide to drag. Scroll with two fingers, pinch to zoom.',
+    padQuick: 'Slide to move · Tap to click · Two fingers to scroll',
     tools: 'Controls', keyboard: 'Keyboard', hide: 'Hide toolbar', show: 'Show toolbar', end: 'End',
     back: 'Back', close: 'Close', type: 'Text to send', send: 'Send', zoom: 'Zoom in',
-    hint: 'Tap to click, hold to right-click. Scroll with two fingers. Pinch to zoom, then pan with two fingers.', quick: 'Pinch to zoom · Hold to right-click', fit: 'Fit',
+    hint: 'Tap to click, hold to right-click. Scroll with two fingers. Pinch to zoom, then pan with two fingers or use the wheel on the right to scroll.', quick: 'Pinch to zoom · Hold to right-click', fit: 'Fit',
   },
 };
 
@@ -42,7 +53,7 @@ function icon(name) {
   return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 }
 
-export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers }) {
+export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disconnect }) {
   const text = labels[lang] || labels.en;
   const get = id => document.getElementById(id);
   const stage = get('session-stage');
@@ -86,11 +97,16 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers }) {
   end.setAttribute('aria-label', t('disconnect'));
 
   // Only local UI strings and icons are interpolated here. Peer data stays in text nodes.
+  const modes = `<div class="phone-modes" role="group" aria-label="${text.tools}">
+    <button type="button" data-pad="false" aria-pressed="true">${text.direct}</button>
+    <button type="button" data-pad="true" aria-pressed="false">${text.pad}</button>
+  </div>`;
   const controls = document.createElement('div');
   controls.className = 'phone-controls';
   controls.innerHTML = `
     ${button('show')}
     <div class="phone-zoom" hidden>
+      ${modes}
       <div role="group" aria-label="${text.zoom}">
         <button type="button" data-zoom="1">${text.fit}</button>
         <button type="button" data-zoom="1.5">1.5×</button>
@@ -101,10 +117,11 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers }) {
     </div>
     <form class="phone-type" hidden>
       <div class="phone-keys">
+        <button type="button" data-live aria-pressed="false">${text.live}</button>
         <button type="button" data-code="Escape">Esc</button>
         <button type="button" data-code="Tab">Tab</button>
         <button type="button" data-code="Backspace">⌫</button>
-        <button type="button" data-code="Enter">Enter ↵</button>
+        <button type="button" data-code="Enter">↵</button>
         ${button('close')}
       </div>
       <div class="phone-compose">
@@ -112,22 +129,37 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers }) {
         <button type="submit">${text.send}</button>
       </div>
     </form>
+    <dialog class="phone-end" aria-labelledby="phone-confirm-title">
+      <strong id="phone-confirm-title">${text.confirm}</strong>
+      <span></span>
+      <button type="button" id="phone-stay" autofocus>${text.stay}</button>
+      <button type="button" id="phone-end">${t('disconnect')}</button>
+    </dialog>
     <dialog class="phone-sheet" aria-labelledby="phone-title">
       <div class="phone-card">
         <div class="phone-head">${button('back')}<strong id="phone-title" tabindex="-1"></strong>${button('close', 'dismiss')}</div>
         <div class="phone-content">
-          <div class="phone-main"><p>${text.hint}</p></div>
+          <div class="phone-main">${modes}<p>${text.hint}</p></div>
         </div>
       </div>
     </dialog>`;
   stage.append(controls);
-  const dialog = controls.querySelector('dialog');
+  const dialog = controls.querySelector('.phone-sheet');
+  const confirm = controls.querySelector('.phone-end');
+  confirm.querySelector('span').textContent = get('session-peer-id').textContent;
+  on(get('phone-stay'), 'click', () => confirm.close());
+  on(get('phone-end'), 'click', () => {
+    confirm.close();
+    disconnect();
+  });
+  const schedule = phoneBar(stage, get('phone-show'), signal);
+  on(confirm, 'close', schedule);
   const content = dialog.querySelector('.phone-content');
   const home = dialog.querySelector('.phone-main');
   const keyboard = controls.querySelector('form');
   const field = keyboard.querySelector('input');
   const zoom = controls.querySelector('.phone-zoom');
-  const presets = zoom.querySelectorAll('button');
+  const presets = zoom.querySelectorAll('[data-zoom]');
   const toast = get('session-toast');
   const restore = [];
   // Reuse the real session actions, their selected states and available displays.
@@ -142,6 +174,17 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers }) {
   move(stats, home);
   move(get('quality-menu'), content);
   move(get('keys-menu'), content);
+  const shortcuts = document.createElement('div');
+  shortcuts.className = 'phone-shortcuts';
+  for (const key of ['A', 'C', 'V', 'Z']) {
+    const shortcut = document.createElement('button');
+    shortcut.className = 'tb-menu-item';
+    shortcut.dataset.keyAction = 'Key' + key;
+    shortcut.textContent = 'Ctrl + ' + key;
+    shortcuts.append(shortcut);
+  }
+  get('keys-menu').querySelector('.tb-popover-title').after(shortcuts);
+  restore.push(() => shortcuts.remove());
   move(get('side-drawer'), content);
   for (const el of menu.querySelectorAll('.tb-btn')) {
     const name = el.id.split('-')[0];
@@ -149,6 +192,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers }) {
   }
   get('fs-btn').hidden = !document.fullscreenEnabled || !stage.requestFullscreen;
 
+  const resetKeyboard = attachKeyboard(keyboard, run.input, text, signal);
   function showKeyboard(open) {
     keyboard.hidden = !open;
     stage.classList.toggle('typing', open);
@@ -156,35 +200,21 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers }) {
     if (open) field.focus({ preventScroll: true });
     else {
       field.blur();
-      field.value = '';
+      resetKeyboard();
     }
   }
   on(get('phone-keyboard'), 'click', () => showKeyboard(keyboard.hidden));
   on(get('phone-close'), 'click', () => showKeyboard(false));
-  on(keyboard, 'submit', event => {
-    event.preventDefault();
-    run.input.sendText(field.value);
-    field.value = '';
-    field.focus({ preventScroll: true });
-  });
-  on(keyboard, 'click', event => {
-    const code = event.target.closest('button')?.dataset.code;
-    if (code) {
-      run.input.sendKeys([code]);
-      field.focus({ preventScroll: true });
-    }
-  });
-
   on(get('phone-hide'), 'click', () => {
     showKeyboard(false);
     stage.classList.add('bar-hidden');
   });
-  on(get('phone-show'), 'click', () => stage.classList.remove('bar-hidden'));
+
 
   function panel(view) {
     const titles = { tools: text.tools, quality: t('tbQuality'), keys: t('tbKeys'), clip: t('tbClip') };
     home.hidden = view !== 'tools';
-    get('phone-back').hidden = !home.hidden;
+    get('phone-back').hidden = view === 'tools';
     get('phone-title').textContent = titles[view];
     closePopovers();
     setDrawer(view === 'clip' ? 'clip' : null);
@@ -201,6 +231,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers }) {
     closePopovers();
     setDrawer(null);
     dialog.close();
+    schedule();
     stage.after(toast);
     run.canvas.focus({ preventScroll: true });
   }
@@ -214,14 +245,53 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers }) {
   });
   on(get('display-select'), 'change', dismiss);
 
-  const touch = mountTouch(run, get('screen'), signal, (scale, margin, rightMargin) => {
+  const screen = get('screen');
+  const cursor = document.createElement('div');
+  cursor.className = 'phone-cursor';
+  cursor.innerHTML = '<svg width="23" height="27" viewBox="0 0 23 27"><path d="M2 2l18 13-8 .7 4 8-4 1.8-4-8L2 23Z" fill="#171625" stroke="white" stroke-width="1.7" stroke-linejoin="round"/></svg>';
+  cursor.hidden = true;
+  const wheel = document.createElement('button');
+  wheel.type = 'button';
+  wheel.className = 'phone-wheel';
+  wheel.setAttribute('aria-label', text.scroll);
+  wheel.innerHTML = '<svg width="18" height="28" viewBox="0 0 18 28" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="m4 8 5-5 5 5M4 20l5 5 5-5M9 12v4"/></svg>';
+  screen.before(wheel, cursor);
+  let pad = false;
+  let zoomed = false;
+  const touch = mountTouch(run, screen, signal, (scale, margin, rightMargin) => {
     // Only use spare space below the picture. Never cover the remote taskbar.
     get('phone-show').classList.toggle('in-gutter', rightMargin >= 43);
+    zoomed = scale > 1;
+    wheel.hidden = pad || !zoomed;
     zoom.hidden = margin < 68;
+    zoom.classList.toggle('short', margin < 168);
     zoom.classList.toggle('compact', margin < 110);
     for (const btn of presets) btn.setAttribute('aria-pressed', String(Number(btn.dataset.zoom) === scale));
     const action = scale > 1 ? t('tbFit') : text.zoom;
     if (get('fit-btn').textContent !== action) get('fit-btn').textContent = action;
+  }, (visible, x, y) => {
+    cursor.hidden = !visible;
+    cursor.style.transform = `translate(${x - 2}px, ${y - 2}px)`;
+  });
+  let lastY;
+  on(wheel, 'pointerdown', event => {
+    lastY = event.clientY;
+    wheel.setPointerCapture(event.pointerId);
+  });
+  on(wheel, 'pointermove', event => {
+    if (!wheel.hasPointerCapture(event.pointerId)) return;
+    touch.wheel((lastY - event.clientY) * 3);
+    lastY = event.clientY;
+  });
+  const modeButtons = controls.querySelectorAll('[data-pad]');
+  for (const btn of modeButtons) on(btn, 'click', () => {
+    pad = btn.dataset.pad === 'true';
+    for (const item of modeButtons) item.setAttribute('aria-pressed', String(item.dataset.pad === String(pad)));
+    home.querySelector('p').textContent = pad ? text.padHint : text.hint;
+    zoom.querySelector('span').textContent = pad ? text.padQuick : text.quick;
+    wheel.hidden = pad || !zoomed;
+    touch.setTrackpad(pad);
+    if (dialog.open) dismiss();
   });
   on(zoom, 'click', event => {
     const scale = event.target.dataset.zoom;
@@ -229,10 +299,17 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers }) {
   });
   return {
     ...touch, panel,
+    confirmEnd() {
+      showKeyboard(false);
+      confirm.showModal();
+    },
     status(rtt) { status.textContent = t('relay') + (rtt ? ` · ${rtt} ms` : ''); },
     dispose() {
-      lifetime.abort();
       if (dialog.open) dismiss();
+      if (confirm.open) confirm.close();
+      lifetime.abort();
+      wheel.remove();
+      cursor.remove();
       for (const undo of restore.reverse()) undo();
       for (const el of menu.querySelectorAll('.tb-btn')) el.style.removeProperty('--phone-icon');
       get('fs-btn').hidden = false;

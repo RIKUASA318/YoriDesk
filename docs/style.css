@@ -1673,3 +1673,12 @@ code {
   .cta-row:lang(zh) { grid-template-columns: repeat(2, 1fr); width: min(100%, 24.5rem); gap: 10px; }
   .cta-row:lang(zh) .btn { padding-inline: 8px; gap: 7px; }
 }
+
+@media (max-width: 600px) {
+  .hero-centered h1 { text-wrap: balance; }
+  .hero-centered h1:lang(zh) .accent-text { display: block; }
+  .hero-centered h1:lang(zh) { line-height: 1.22; }
+  .hero-sub { gap: 4px 8px; font-size: 15px; }
+  .hero-sub .pipe:nth-child(4) { display: none; }
+  .hero-sub span:last-child { flex-basis: 100%; }
+}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { beginLogin, queryLogin, endLogin, needsPublicLogin } from './account.mjs';
+import { connectionError } from './connection-errors.mjs';
 import { formatDeviceId, pastedDeviceId } from './device.mjs';
 
 test('IDs match the native client, including older 10-digit machines', () => {
@@ -70,4 +71,15 @@ test('only explicit public rendezvous login failures should trigger reauthentica
   for (const msg of ['Connection not allowed', 'Login timeout', 'Wrong Password', 'Peer offline']) {
     assert.equal(needsPublicLogin({ layer: 'rendezvous', message: msg }), false);
   }
+});
+
+
+test('connection errors give a local action without displaying arbitrary relay text', () => {
+  for (const [code, expected] of Object.entries({
+    WRONG_PASSWORD: 'errWrongCode', NO_DISPLAY: 'errScreen', TOO_MANY_ATTEMPTS: 'errRateLimit',
+    DIRECT_ONLY: 'errUnsupported', TIMEOUT: 'errTimeout', PASSWORD_REQUIRED: 'errApproval',
+    WRONG_TWO_FACTOR: 'errTwoFactor', ID_NOT_EXIST: 'errOffline', UNKNOWN: 'errTransport',
+  })) assert.equal(connectionError({ code, message: 'do not show this' }), expected);
+  assert.equal(connectionError({ code: 'BAD_SIGNATURE', layer: 'secure' }), 'errIdentity');
+  assert.equal(connectionError({ code: 'REFUSED', layer: 'rendezvous' }), 'errTransport');
 });

@@ -17,6 +17,9 @@ import {
 } from 'ferry-core';
 import { beginLogin, queryLogin, endLogin, needsPublicLogin } from './account.mjs';
 import { FrameRate, LiveVideoSink, closeStatus } from './latency.mjs';
+import { desktopBar } from './session-bars.mjs';
+import { connectionError } from './connection-errors.mjs';
+import { setupInstall } from './install.mjs';
 import { isPhone, mountPhoneSession } from './mobile-session.mjs';
 import { formatDeviceId, pastedDeviceId } from './device.mjs';
 
@@ -24,8 +27,11 @@ const PUBLIC_ID_SERVER = 'rs-ny.rustdesk.com';
 const PUBLIC_SERVER_KEY = 'OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=';
 const LANG_KEY = 'yoridesk-lang';
 const SITE_LANG_KEY = 'yoridesk_lang'; // Shared with the website in the hosted build.
-const RECENT_KEY = 'yoridesk-web-recent';
-const SERVER_KEY = 'yoridesk-web-server';
+const app = document.documentElement.dataset.app;
+// Keep the original desktop preferences. Separate the phone's device list and gateway.
+const storagePrefix = app === 'mobile' ? 'yoridesk-mobile-' : 'yoridesk-web-';
+const RECENT_KEY = storagePrefix + 'recent';
+const SERVER_KEY = storagePrefix + 'server';
 
 const isPublicDemo = document.documentElement.hasAttribute('data-public-demo');
 const get = id => document.getElementById(id);
@@ -36,7 +42,7 @@ const I18N = {
     brand: 'Yori 远程',
     badge: '网页控制',
     title: '连接远程电脑',
-    subtitle: '输入对方在「开始协助」页面显示的完整设备码。',
+    subtitle: '输入对方「开始协助」页面的完整设备码。',
     subtitleSelf: '在对方电脑的 YoriDesk 中打开「开始协助」，输入本机设备码即可发起端到端加密协助。',
     deviceLabel: '对方设备码',
     deviceHint: '9 位数字，兼容旧码',
@@ -101,7 +107,13 @@ const I18N = {
     capVideoWarn: '浏览器不支持 WebCodecs 视频解码',
     capEncryption: '端到端加密',
     errInvalidId: '请输入完整的数字设备码（6–16 位）。',
-    errNoVideo: '请使用支持视频解码的桌面浏览器（Chrome / Edge），并通过 HTTPS 打开网页。',
+    errNoVideo: '请用最新版 Safari、Chrome 或 Edge 通过 HTTPS 打开此页。当前浏览器无法解码画面。',
+    errTransport: '无法连接中继，请检查网络和连接线路后重试。',
+    errIdentity: '身份验证未通过。请核对设备码和服务器公钥，确认无误后再连接。',
+    errRateLimit: '尝试次数过多，请稍后再试。',
+    errApproval: '请向对方索取有效验证码，或请对方在电脑上允许连接。',
+    errScreen: '远端暂无可用画面，请对方检查显示器和屏幕访问权限。',
+    errUnsupported: '对方暂不支持网页中继，请更新被控端或使用电脑客户端。',
     statusRequesting: '正在请求连接…',
     statusWaiting: '等待对方允许本次连接…',
     statusApproved: '对方已允许，正在接收画面…',
@@ -213,7 +225,13 @@ const I18N = {
     capVideoWarn: 'WebCodecs 非対応ブラウザ',
     capEncryption: 'エンドツーエンド暗号化',
     errInvalidId: '6〜16 桁の数字デバイス ID を入力してください。',
-    errNoVideo: 'WebCodecs 対応のデスクトップブラウザ（Chrome / Edge）で HTTPS 経由で開いてください。',
+    errNoVideo: '最新の Safari、Chrome、Edge で HTTPS 経由で開いてください。映像をデコードできません。',
+    errTransport: '中継に接続できません。ネットワークと接続先を確認してください。',
+    errIdentity: '認証に失敗しました。デバイス ID とサーバーの公開鍵を確認してください。',
+    errRateLimit: '試行回数が多すぎます。しばらく待ってから再試行してください。',
+    errApproval: '有効な確認コードを取得するか、相手に接続の許可を依頼してください。',
+    errScreen: '相手側の画面と画面共有権限を確認してください。',
+    errUnsupported: '相手側を更新するか、PC 版をご利用ください。',
     statusRequesting: '接続をリクエストしています…',
     statusWaiting: '相手側で「許可」が押されるのを待っています…',
     statusApproved: '許可されました。映像を受信しています…',
@@ -325,7 +343,13 @@ const I18N = {
     capVideoWarn: 'WebCodecs VideoDecoder unsupported',
     capEncryption: 'End-to-end encryption',
     errInvalidId: 'Please enter a valid 6–16 digit Device ID.',
-    errNoVideo: 'Please open this page over HTTPS in a desktop browser supporting WebCodecs (Chrome / Edge).',
+    errNoVideo: 'Video decoding is unavailable. Open this page over HTTPS in a recent Safari, Chrome or Edge browser.',
+    errTransport: 'Cannot reach the relay. Check your network and connection route, then try again.',
+    errIdentity: 'Identity verification failed. Verify the device ID and server public key before reconnecting.',
+    errRateLimit: 'Too many attempts. Please wait before trying again.',
+    errApproval: 'Ask for a valid code or ask the other person to approve the connection.',
+    errScreen: 'No remote screen is available. Check the display and screen sharing permissions on the other PC.',
+    errUnsupported: 'This device cannot use web relay. Update the remote app or use the desktop client.',
     statusRequesting: 'Requesting connection…',
     statusWaiting: 'Waiting for host approval…',
     statusApproved: 'Approved, receiving remote desktop…',
@@ -708,21 +732,8 @@ async function resolveConnection() {
 }
 
 function formatErrorMessage(error) {
-  const raw = String(error?.message || '');
-  const code = String(error?.code || '');
-  const lower = raw.toLowerCase();
-  if (code === 'ID_NOT_EXIST' || code === 'OFFLINE' || lower.includes('offline') || lower.includes('does not exist')) {
-    return t('errOffline');
-  }
-  if (code === 'WRONG_PASSWORD') return t('errWrongCode');
-  if (code === 'TWO_FACTOR_REQUIRED' || code === 'WRONG_TWO_FACTOR') return t('errTwoFactor');
-  if (['NOT_ALLOWED', 'REJECTED', 'PASSWORD_REQUIRED', 'REFUSED'].includes(code)) {
-    return t('errRejected');
-  }
-  if (['TIMEOUT', 'CONNECT_TIMEOUT', 'NO_PASSWORD_ACCESS'].includes(code) || lower.includes('timeout')) {
-    return t('errTimeout');
-  }
-  return raw || t('errTimeout');
+  if ([t('invalidKey'), t('invalidGateway')].includes(error?.message)) return error.message;
+  return t(connectionError(error));
 }
 
 /* Session toolbar & drawer helpers */
@@ -842,6 +853,7 @@ function dockEndButton(inSession) {
 function finish(run, message, tone = 'idle') {
   if (current !== run) return;
   run.phone?.dispose();
+  run.disposeBar?.();
   current = undefined;
   clearTimeout(toastTimer);
   get('session-toast').hidden = true;
@@ -882,7 +894,10 @@ function finish(run, message, tone = 'idle') {
 }
 
 /* Wire static UI events */
-endBtn.onclick = () => current && finish(current, t('statusEnded'), 'idle');
+endBtn.onclick = () => {
+  if (current?.phone) current.phone.confirmEnd();
+  else if (current) finish(current, t('statusEnded'), 'idle');
+};
 window.addEventListener('offline', () => {
   const run = current;
   if (!run?.session || run.offline) return;
@@ -900,6 +915,29 @@ window.addEventListener('online', () => {
   updateStatsText(run);
   showToast(t('statusResuming'));
 });
+// Restore only the existing authenticated session. A dead socket still goes
+// through finish() and a new connection requires explicit user action.
+document.addEventListener('visibilitychange', () => {
+  const run = current;
+  if (!run?.session) return;
+  if (document.hidden) {
+    run.hiddenAt = performance.now();
+    if (run.phone && !run.muted) run.audio?.setMuted(true);
+  } else if (run.hiddenAt !== undefined) {
+    const elapsed = performance.now() - run.hiddenAt;
+    run.hiddenAt = undefined;
+    if (!run.muted) {
+      if (run.phone) run.audio?.setMuted(false);
+      run.audioPlayer?.resume();
+    }
+    if (!run.offline && elapsed >= 1000) {
+      run.rate.resetPath();
+      run.live.resume();
+      updateStatsText(run);
+    }
+  }
+});
+
 window.addEventListener('pagehide', () => {
   if (current) finish(current, t('statusEnded'), 'idle');
   resetAccount();
@@ -1027,6 +1065,7 @@ get('audio-btn')?.addEventListener('click', () => {
   if (!current?.audio) return;
   current.muted = !current.muted;
   current.audio.setMuted(current.muted);
+  if (!current.muted) current.audioPlayer?.resume();
   updateAudioButton();
   current.canvas?.focus();
 });
@@ -1051,6 +1090,7 @@ get('keys-menu')?.addEventListener('click', event => {
     else if (action === 'alttab') current.input.sendKeys(['AltLeft', 'Tab']);
     else if (action === 'taskmgr') current.input.sendKeys(['ControlLeft', 'ShiftLeft', 'Escape']);
     else if (action === 'lock') current.input.sendKeys(['MetaLeft', 'KeyL']);
+    else if (['KeyA', 'KeyC', 'KeyV', 'KeyZ'].includes(action)) current.input.sendKeys(['ControlLeft', action]);
     showToast(t('toastKeySent'));
   }
   if (mode) {
@@ -1175,6 +1215,8 @@ form.onsubmit = async event => {
   let audioPlayer;
   try {
     audioPlayer = new AudioPlayer({
+      // Avoid carrying seconds of stale audio after a background pause.
+      maxTargetMs: 500,
       onUnavailable() {
         if (current !== run) return;
         run.muted = run.audioUnavailable = true;
@@ -1207,7 +1249,7 @@ form.onsubmit = async event => {
     run.canvas = canvas;
 
     run.rate = new FrameRate(qualitySetting.fps);
-    const worker = new WorkerVideoSink(new Worker('./video-worker.js', { type: 'module' }), canvas, {
+    const worker = new WorkerVideoSink(new Worker(new URL('./video-worker.js', import.meta.url), { type: 'module' }), canvas, {
       decoders,
       onStats(stats) {
         if (current !== run || !run.session) return;
@@ -1260,6 +1302,7 @@ form.onsubmit = async event => {
     });
 
     if (audioPlayer) {
+      run.audioPlayer = audioPlayer;
       run.audio = new AudioStream(audioPlayer);
     }
 
@@ -1345,7 +1388,7 @@ form.onsubmit = async event => {
     dockEndButton(true);
     screenEl.replaceChildren(canvas);
 
-    const phone = isPhone();
+    const phone = app ? app === 'mobile' : isPhone();
     run.input = new InputController({
       touch: phone ? 'app' : 'mouse',
       element: canvas,
@@ -1357,7 +1400,10 @@ form.onsubmit = async event => {
 
     updateFitButton();
     updateAudioButton();
-    if (phone) run.phone = mountPhoneSession(run, { lang, t, setDrawer, closePopovers });
+    if (phone) {
+      run.phone = mountPhoneSession(run, { lang, t, setDrawer, closePopovers,
+        disconnect: () => finish(run, t('statusEnded'), 'idle') });
+    } else run.disposeBar = desktopBar(get('session-stage'));
     updateStatsText(run);
     canvas.focus();
     setStatus(t('statusApproved'), 'waiting');
@@ -1383,3 +1429,4 @@ form.onsubmit = async event => {
 renderRecent();
 applyLanguage(lang);
 updateClearButton();
+setupInstall(app);

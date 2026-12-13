@@ -122,6 +122,17 @@ export class LiveVideoSink {
     if (this.busy) return;
     this.busy = true;
     while (!this.closed && this.queue.length) {
+      // Check again when a blocked decoder wakes up. There may be no new
+      // packet to trigger the age check in submit(). Keep a usable key or the
+      // last single update on an otherwise idle desktop.
+      if (this.queue.length > 1 && !this.queue[0].chunk.key &&
+          this.now() - this.queue[0].time > MAX_AGE_MS * 2) {
+        this.queue.length = 0;
+        this.waitForKey = true;
+        this.resets++;
+        this.requestKey();
+        break;
+      }
       const generation = this.generation;
       const { chunk, time } = this.queue.shift();
       // Never delay a lone frame to fill a batch. For a burst, the decoder
