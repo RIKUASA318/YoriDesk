@@ -45,7 +45,48 @@ export async function queryLogin({ id, uuid, code }, signal) {
       typeof result.access_token !== 'string' || !result.access_token.trim()) {
     throw Error('Sign-in not completed');
   }
-  return { id, uuid, token: result.access_token };
+  const identity = { id, uuid, token: result.access_token };
+  const expiresAt = loginExpiry(result);
+  if (expiresAt != null) identity.expiresAt = expiresAt;
+  return identity;
+}
+
+// Expiry hints can shorten local retention. The server still authenticates
+// every connection, including when its access token is opaque.
+export function loginExpiry(result, now = Date.now()) {
+  const limits = [];
+  const add = value => {
+    if (value == null || value === '') return;
+    const n = Number(value);
+    const ms = Number.isFinite(n) ? (n < 1e12 ? n * 1000 : n) : Date.parse(value);
+    if (Number.isFinite(ms)) limits.push(ms);
+  };
+  add(result.expires_at);
+  if (result.expires_in != null && result.expires_in !== '' && Number.isFinite(Number(result.expires_in))) {
+    limits.push(now + Number(result.expires_in) * 1000);
+  }
+  const parts = result.access_token?.split('.');
+  if (parts?.length === 3) {
+    try { add(JSON.parse(atob(parts[1].replaceAll('-', '+').replaceAll('_', '/'))).exp); }
+    catch { /* not a JWT */ }
+  }
+  return limits.length ? Math.min(...limits) : undefined;
+}
+
+// Only an explicit rejection revokes a remembered login. Temporary outages,
+// unsupported account APIs and browser CORS restrictions are not sign-outs.
+export async function loginRejected({ id, uuid, token }, signal) {
+  const init = post({ id, uuid });
+  init.headers.Authorization = 'Bearer ' + token;
+  try {
+    const response = await fetch(API + '/api/currentUser', {
+      ...options, ...init, signal: AbortSignal.any([signal, AbortSignal.timeout(5000)]),
+    });
+    if (response.status === 401) return true;
+    if (response.status >= 500 || response.status === 429) return false;
+    const data = await response.json();
+    return typeof data?.error === 'string' && needsPublicLogin({ layer: 'rendezvous', message: data.error });
+  } catch { return false; }
 }
 
 export async function endLogin({ id, uuid, token }) {

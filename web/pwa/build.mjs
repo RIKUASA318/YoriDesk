@@ -26,7 +26,7 @@ mkdirSync(dir, { recursive: true });
 const mobile = nested
   .replace('data-public-demo>', 'data-public-demo data-app="mobile" class="app-loading">')
   .replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"')
-  .replace('control.js?v=', 'control.js?v=mobile3-')
+  .replace('control.js?v=', 'control.js?v=mobile4-')
   .replace('</head>', `  <link rel="manifest" href="./app.webmanifest">
   <link rel="apple-touch-icon" href="./touch.png">
   <meta name="apple-mobile-web-app-title" content="${name}">
@@ -40,7 +40,7 @@ const mobile = nested
       document.documentElement.dataset.look = dark ? 'dark' : 'light';
     } catch {}
   </script>
-  <link rel="stylesheet" data-theme href="./home.css?v=3">
+  <link rel="stylesheet" data-theme href="./home.css?v=4">
   <link rel="modulepreload" data-home href="./home.mjs?v=3">
 </head>`);
 writeFileSync(dir + '/index.html', mobile);

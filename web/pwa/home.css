@@ -320,13 +320,26 @@ html.app-ready {
 .app-sheet .account-head button { min-height: 44px; }
 .app-sheet #authorize { display: block; padding: 12px; border-radius: 12px; text-align: center; background: var(--primary-soft); }
 .app-sheet #account-status { font-size: 15px; margin: 0 0 20px; text-align: center; }
+#account .keep-login {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 44px;
+  gap: 9px;
+  margin-top: 10px;
+  font-size: 15px;
+  color: var(--ink);
+  cursor: pointer;
+}
+.keep-login input { width: 18px; height: 18px; margin: 0; accent-color: var(--primary); }
 .app-sheet #providers, .app-sheet .server-custom-actions, .app-sheet .lang-switcher {
   display: grid;
   grid-template-columns: minmax(0, 1fr);
   gap: 10px;
 }
 .app-sheet .mode-tab { min-height: 44px; }
-.app-sheet #providers .btn, .app-sheet #save-server {
+.app-sheet #sign-out.btn { width: 100%; }
+.app-sheet #sign-out.btn, .app-sheet #providers .btn, .app-sheet #save-server {
   font-size: 16px;
   border: none;
   background: var(--surface-soft);

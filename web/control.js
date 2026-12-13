@@ -15,7 +15,8 @@ import {
   textClipboardMessage,
   videoLoginOption,
 } from 'ferry-core';
-import { beginLogin, queryLogin, endLogin, needsPublicLogin } from './account.mjs';
+import { beginLogin, queryLogin, endLogin, needsPublicLogin, loginRejected } from './account.mjs';
+import { installedMobile, mobileLoginStore } from './mobile-login.mjs';
 import { FrameRate, LiveVideoSink, closeStatus } from './latency.mjs';
 import { desktopBar } from './session-bars.mjs';
 import { connectionError } from './connection-errors.mjs';
@@ -136,6 +137,10 @@ const I18N = {
     errPublicAuth: '公共服务器要求重新登录。请在上方选择登录方式，授权后再连接。',
     signInFirst: '请先登录公共线路',
     accountTitle: 'RustDesk 公共线路',
+    keepLogin: '在此设备上保持登录',
+    accountPersonal: '请选择登录方式。共用设备请取消勾选。',
+    accountRemembered: '已在此设备上保持登录。每次远控仍需验证。',
+    accountTemporary: '此设备无法保存登录，仅本次有效。',
     accountReady: '连接前，请选择一种方式登录。登录仅在本页有效。',
     accountStarting: '正在获取授权链接…',
     accountWaiting: '请在新窗口完成授权，然后返回本页。',
@@ -254,6 +259,10 @@ const I18N = {
     errPublicAuth: '公開サーバーへの再ログインが必要です。上で認証してから再接続してください。',
     signInFirst: '先にログインしてください',
     accountTitle: 'RustDesk 公開サーバー',
+    keepLogin: 'この端末でログイン状態を保持',
+    accountPersonal: 'ログイン方法を選んでください。共用端末ではチェックを外してください。',
+    accountRemembered: 'この端末でログイン状態を保持しています。接続には相手の承認または確認コードが必要です。',
+    accountTemporary: 'この端末ではログイン状態を保存できません。今回のみ有効です。',
     accountReady: '接続前にログインしてください。このページでのみ有効です。',
     accountStarting: '認証リンクを取得中…',
     accountWaiting: '新しいウィンドウで認証し、このページに戻ってください。',
@@ -372,6 +381,10 @@ const I18N = {
     errPublicAuth: 'Sign in to the public service above and try connecting again.',
     signInFirst: 'Sign in to connect',
     accountTitle: 'RustDesk public service',
+    keepLogin: 'Stay signed in on this device',
+    accountPersonal: 'Choose how to sign in. Uncheck the box on a shared device.',
+    accountRemembered: 'Signed in on this device. Connections still require approval or a code.',
+    accountTemporary: 'This device cannot save your sign-in. It will last only for this session.',
     accountReady: 'Sign in before connecting. You stay signed in only on this page.',
     accountStarting: 'Requesting a sign-in link…',
     accountWaiting: 'Finish signing in in the new window, then return here.',
@@ -459,7 +472,13 @@ function loadServerPrefs() {
 
 let serverPrefs = loadServerPrefs();
 
-// No account token in persistent storage, a URL, a relay request or a custom endpoint.
+// Only the installed phone app can remember a public login. A browser tab
+// always owns a separate, memory-only login, including on the same phone.
+const phoneApp = installedMobile(app, isPublicDemo);
+const loginStore = phoneApp ? mobileLoginStore() : null;
+let keepLogin;
+let validation;
+let lastCheck = 0;
 let account;
 let pendingLogin;
 let accountMessage = 'accountReady';
@@ -469,7 +488,10 @@ function renderAccount() {
   if (!isPublicDemo) return;
   const visible = onPublicRoute();
   get('account').hidden = !visible;
-  get('account-status').textContent = t(accountMessage);
+  if (keepLogin) keepLogin.parentElement.hidden = !!(account || pendingLogin);
+  const message = accountMessage === 'accountReady' && phoneApp
+    ? (keepLogin ? 'accountPersonal' : 'accountTemporary') : accountMessage;
+  get('account-status').textContent = t(message);
   get('account-status').className = account ? 'success' :
     ['accountFailed', 'accountExpired', 'errPublicAuth'].includes(accountMessage) ? 'error' : '';
   get('providers').hidden = !!(account || pendingLogin);
@@ -491,9 +513,11 @@ function renderAccount() {
 }
 
 function resetAccount(message = 'accountReady') {
+  validation?.abort();
+  if (account?.saveId) loginStore.forget(account.saveId);
   pendingLogin?.controller.abort();
   pendingLogin = undefined;
-  if (account) endLogin(account).catch(() => {});
+  if (account && (!account.saveId || message !== 'errPublicAuth')) endLogin(account).catch(() => {});
   account = undefined;
   accountMessage = message;
   passwordInput.value = '';
@@ -501,9 +525,28 @@ function resetAccount(message = 'accountReady') {
   renderAccount();
 }
 
+// Restoring a login never initiates a remote connection. Only check the
+// official account endpoint, and ignore stale replies after logout or a switch.
+function checkSavedLogin(force = false) {
+  if (!account?.saveId || current || !onPublicRoute()) return;
+  if (!loginStore.valid(account)) {
+    resetAccount('errPublicAuth');
+    return;
+  }
+  if (!navigator.onLine || document.hidden || (!force && Date.now() - lastCheck < 5 * 60 * 1000)) return;
+  lastCheck = Date.now();
+  validation?.abort();
+  validation = new AbortController();
+  const { signal } = validation;
+  const identity = account;
+  loginRejected(identity, signal).then(rejected => {
+    if (rejected && !signal.aborted && account === identity && !current) resetAccount('errPublicAuth');
+  });
+}
+
 async function signIn(provider) {
   if (!onPublicRoute() || pendingLogin || current || account) return;
-  const attempt = { controller: new AbortController() };
+  const attempt = { controller: new AbortController(), remember: keepLogin?.checked };
   const { signal } = attempt.controller;
   pendingLogin = attempt;
   accountMessage = 'accountStarting';
@@ -532,9 +575,17 @@ async function signIn(provider) {
       const identity = await queryLogin(challenge, signal);
       signal.throwIfAborted();
       if (!identity) continue;
+      const saved = attempt.remember && await loginStore.save(identity, signal);
+      if (signal.aborted) {
+        if (saved) loginStore.forget(identity.saveId);
+        endLogin(identity).catch(() => {});
+        return;
+      }
       account = identity;
+      lastCheck = Date.now();
       pendingLogin = undefined;
-      accountMessage = 'accountSuccess';
+      accountMessage = saved ? 'accountRemembered' : attempt.remember ? 'accountTemporary' : 'accountSuccess';
+      if (attempt.remember && !saved) showToast(t('accountTemporary'));
       renderAccount();
       if (phoneHome) phoneHome.afterLogin();
       else (deviceInput.value ? passwordInput : deviceInput).focus();
@@ -549,6 +600,25 @@ async function signIn(provider) {
 }
 
 if (isPublicDemo) {
+  if (loginStore) {
+    const label = document.createElement('label');
+    label.className = 'keep-login';
+    label.innerHTML = '<input type="checkbox" id="keep-login"><span data-i18n="keepLogin"></span>';
+    keepLogin = label.firstElementChild;
+    keepLogin.checked = loginStore.enabled;
+    keepLogin.onchange = () => { loginStore.enabled = keepLogin.checked; };
+    const signOut = get('sign-out');
+    signOut.className = 'btn btn-soft';
+    get('account').append(label, signOut);
+    window.addEventListener('storage', event => {
+      if (event.key === loginStore.referenceKey || event.key === null) checkSavedLogin();
+    });
+    window.addEventListener('pageshow', event => { if (event.persisted) checkSavedLogin(true); });
+    window.addEventListener('online', () => checkSavedLogin(true));
+    document.addEventListener('visibilitychange', () => {
+      if (!document.hidden) checkSavedLogin();
+    });
+  }
   for (const button of document.querySelectorAll('[data-provider]')) {
     button.onclick = () => signIn(button.dataset.provider);
   }
@@ -890,7 +960,8 @@ function finish(run, message, tone = 'idle') {
   if (isPublicDemo) {
     get('server-panel').inert = false;
     get('account').inert = false;
-    renderAccount();
+    if (account?.saveId && !loginStore.valid(account)) resetAccount('errPublicAuth');
+    else renderAccount();
   }
   dockEndButton(false);
   setStatus(message, tone);
@@ -983,7 +1054,11 @@ document.addEventListener('visibilitychange', () => {
 
 window.addEventListener('pagehide', () => {
   if (current) finish(current, t('statusEnded'), 'idle');
-  resetAccount();
+  validation?.abort();
+  if (!account?.saveId) return resetAccount();
+  // Do not revoke a remembered login on close, even when iOS caches this page.
+  passwordInput.value = '';
+  passwordInput.type = 'password';
 });
 
 document.querySelectorAll('.lang-btn').forEach(btn => {
@@ -1216,6 +1291,7 @@ document.addEventListener('click', closePopovers);
 form.onsubmit = async event => {
   event.preventDefault();
   if (current) return;
+  if (account?.saveId && !loginStore.valid(account)) resetAccount('errPublicAuth');
   if (onPublicRoute() && !account) {
     if (phoneHome) return phoneHome.open('account');
     if (pendingLogin) return;
@@ -1419,6 +1495,7 @@ form.onsubmit = async event => {
     }
 
     run.session = session;
+    if (run.publicRoute && account?.saveId) loginStore.touch(account);
     run.video.attach(session);
     run.audio?.attach(session);
 
@@ -1482,6 +1559,16 @@ form.onsubmit = async event => {
 /* Initial hydration */
 if (app === 'mobile') {
   setupMobileInstall();
+  if (loginStore) {
+    if (onPublicRoute()) {
+      const saved = await loginStore.restore();
+      if (saved && onPublicRoute() && !pendingLogin && !account && !current) {
+        account = saved;
+        accountMessage = 'accountRemembered';
+        checkSavedLogin(true);
+      }
+    } else loginStore.clear();
+  }
   const entry = document.querySelector('link[data-home]');
   if (entry && document.querySelector('link[data-theme]')?.sheet) {
     const module = await import(entry.href).catch(() => null);
