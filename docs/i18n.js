@@ -56,9 +56,12 @@
       'hero.note': '支持 Windows 10 / 11 (x64) · 内置在线更新',
 
       'hero.maxFps': '最高 120 FPS',
-      'hero.desktopPreview': 'Yori 远程 Windows 客户端的开始协助页，显示本机设备码、临时验证码和最近与收藏设备',
-      'hero.mobilePreview': 'Yori 远程手机端的远程控制页，已填入电脑的示例设备码',
-      'mock.homePc': '家里电脑',
+      'preview.desktop': 'Yori 远程 Windows 客户端的开始协助页，显示本机设备码、临时验证码和最近与收藏设备',
+      'preview.mobile': 'Yori 远程手机端的远程控制页，已填入电脑的示例设备码',
+      'preview.session': '远程桌面上打开的控制中心，可查看画质、声音与实时连接信息',
+      'preview.transfer': 'Windows 文件传输窗口，正在从本地电脑向远程电脑发送 Concert.zip',
+      'preview.access': '新的协助请求，显示对方设备、请求权限和本次授权选项',
+      'scene.label': '切换产品功能',
 
       // Index Features & Scroll Theater
       'feat.eyebrow': '产品功能',
@@ -67,17 +70,6 @@
       'scene.dot0': '01 画面与声音',
       'scene.dot1': '02 跨设备传文件',
       'scene.dot2': '03 安全授权',
-      'scene0.bar': '家里电脑 · 00:18:42',
-      'scene0.pill': '● 控制中心',
-      'scene0.docTitle': '远端工作区 · 显示器 1',
-      'scene0.hudAuto': '自动码率',
-      'scene0.hudAudio': '声音同步',
-      'scene0.cc0': '显示设置',
-      'scene0.cc1': '控制操作',
-      'scene0.cc2': '键盘设置',
-      'scene0.cc3': '质量监测',
-      'scene0.cc4': '全屏显示',
-      'scene0.cc5': '断开会话',
       'scene0.tag': '同步画面与声音',
       'scene0.h3': '流畅操控，像坐在远端电脑前',
       'scene0.li1': '右上角控制中心随时调整画质、真彩模式与多显示器切换',
@@ -85,29 +77,13 @@
       'scene0.li3': '支持远端声音同步传输，也可切换为仅观看模式',
       'scene0.li4': '内置显示质量监测，实时查看往返延迟、帧率与编码格式',
       'scene0.link': '查看显示与声音设置 →',
-      'scene1.bar': '文件传输 · 已授权',
-      'scene1.pill': '双端直传',
-      'scene1.localPc': '本机电脑',
-      'scene1.folder': '文件夹',
-      'scene1.receiving': '接收中…',
-      'scene1.sending': '正在发送 项目方案.zip',
       'scene1.tag': '跨设备传文件',
       'scene1.h3': '文档与素材，双端直观收发',
-      'scene1.li1': '独立文件传输窗口，左右清晰对照本机与远端目录',
+      'scene1.li1': 'Windows 客户端并排显示本机和远端文件夹',
       'scene1.li2': '先经对方明确授权再访问文件，保护个人隐私',
       'scene1.li3': '无需借助第三方网盘或聊天工具，大文件直达目标文件夹',
       'scene1.li4': '可从设备列表或连接菜单一键发起，与桌面会话互不干扰',
       'scene1.link': '查看文件传输步骤 →',
-      'scene2.bar': '新的协助请求',
-      'scene2.pill': '等待本机确认',
-      'scene2.peer': '工作室电脑',
-      'scene2.meta': '设备码 123 456 789',
-      'scene2.p1': '✓ 键鼠',
-      'scene2.p2': '✓ 声音',
-      'scene2.p3': '✓ 剪贴板',
-      'scene2.p4': '− 文件',
-      'scene2.reject': '拒绝请求',
-      'scene2.allow': '允许本次连接',
       'scene2.tag': '决定谁能连接',
       'scene2.h3': '临时协助或无人值守，都由你掌控',
       'scene2.li1': '仅提供设备码时，可由你在本机确认每次连接。',
@@ -333,9 +309,12 @@
       'hero.note': 'Windows 10 / 11 (x64) 対応 · オンライン更新内蔵',
 
       'hero.maxFps': '最大 120 FPS',
-      'hero.desktopPreview': 'YoriDesk Windows 版のサポート開始画面。デバイス ID、一時コード、最近のデバイスとお気に入りを表示',
-      'hero.mobilePreview': 'YoriDesk モバイル版で、パソコンのサンプル ID を入力したリモート操作画面',
-      'mock.homePc': '自宅 PC',
+      'preview.desktop': 'YoriDesk Windows 版のサポート開始画面。デバイス ID、一時コード、最近のデバイスとお気に入りを表示',
+      'preview.mobile': 'YoriDesk モバイル版で、パソコンのサンプル ID を入力したリモート操作画面',
+      'preview.session': '遠隔操作中のコントロールセンターと画質、音声、接続情報',
+      'preview.transfer': 'Windows 版のファイル転送画面で Concert.zip を手元のパソコンから接続先に送信中',
+      'preview.access': '接続要求元の端末、権限、今回の接続を許可または拒否するボタン',
+      'scene.label': '製品機能の切り替え',
 
       'feat.eyebrow': '主な機能',
       'feat.title': '普段使いから、リモートサポートまで',
@@ -343,17 +322,6 @@
       'scene.dot0': '01 画面と音声',
       'scene.dot1': '02 ファイル転送',
       'scene.dot2': '03 安全な承認',
-      'scene0.bar': '自宅 PC · 00:18:42',
-      'scene0.pill': '● コントロールセンター',
-      'scene0.docTitle': 'リモート作業画面 · ディスプレイ 1',
-      'scene0.hudAuto': '自動ビットレート',
-      'scene0.hudAudio': '音声同期',
-      'scene0.cc0': '画面設定',
-      'scene0.cc1': '操作設定',
-      'scene0.cc2': 'キーボード',
-      'scene0.cc3': '品質モニター',
-      'scene0.cc4': '全画面表示',
-      'scene0.cc5': '接続を終了',
       'scene0.tag': '画面・音声を同期',
       'scene0.h3': '目の前にあるような滑らかな操作感',
       'scene0.li1': '右上のコントロールセンターから画質・トゥルーカラー・マルチディスプレイを切替',
@@ -361,29 +329,13 @@
       'scene0.li3': 'リモート音声の同期再生や、操作を無効にする閲覧モードに対応',
       'scene0.li4': '品質モニター内蔵で RTT・FPS・コーデックをリアルタイム確認',
       'scene0.link': '画面と音声の設定を見る →',
-      'scene1.bar': 'ファイル転送 · 承認済み',
-      'scene1.pill': '双方向転送',
-      'scene1.localPc': '手元の PC',
-      'scene1.folder': 'フォルダー',
-      'scene1.receiving': '受信中…',
-      'scene1.sending': '送信中 企画書.zip',
       'scene1.tag': 'ファイル転送',
       'scene1.h3': 'ドキュメントも大容量素材もそのまま送受信',
-      'scene1.li1': '左右 2 ペインの専用ウィンドウでローカルとリモートのフォルダーを一目比較',
+      'scene1.li1': 'Windows 版では手元と接続先のフォルダーを左右に並べて確認できます',
       'scene1.li2': '相手の明示的な許可後にのみファイルへアクセスしプライバシーを保護',
       'scene1.li3': 'クラウド経由不要で大容量ファイルを目的フォルダーへ直接転送',
       'scene1.li4': 'デバイス一覧や接続メニューからワンクリック起動、画面操作と独立動作',
       'scene1.link': 'ファイル転送の手順を見る →',
-      'scene2.bar': '接続リクエスト',
-      'scene2.pill': '本機での確認待ち',
-      'scene2.peer': 'スタジオ PC',
-      'scene2.meta': 'デバイスID 123 456 789',
-      'scene2.p1': '✓ キー・マウス',
-      'scene2.p2': '✓ 音声',
-      'scene2.p3': '✓ クリップボード',
-      'scene2.p4': '− ファイル',
-      'scene2.reject': '拒否',
-      'scene2.allow': '今回のみ許可',
       'scene2.tag': 'アクセスを完全管理',
       'scene2.h3': '一時サポートも無人接続も、すべて自分で制御',
       'scene2.li1': 'IDのみの接続は、接続先で毎回承認できます。',
@@ -602,9 +554,12 @@
       'hero.note': 'Windows 10 / 11 (x64) · Built-in online updates',
 
       'hero.maxFps': 'Up to 120 FPS',
-      'hero.desktopPreview': 'YoriDesk for Windows showing the device ID, masked temporary code, and recent and favorite devices',
-      'hero.mobilePreview': 'YoriDesk mobile remote control with the sample Windows device ID entered',
-      'mock.homePc': 'Home PC',
+      'preview.desktop': 'YoriDesk for Windows showing the device ID, masked temporary code, and recent and favorite devices',
+      'preview.mobile': 'YoriDesk mobile remote control with the sample Windows device ID entered',
+      'preview.session': 'A remote desktop with the Control Center open, showing picture quality, audio controls and connection statistics',
+      'preview.transfer': 'The Windows client sending Concert.zip from the local computer to the remote computer',
+      'preview.access': 'A request showing the connecting device, its permissions and the choice to reject or allow this session',
+      'scene.label': 'Choose a product feature',
 
       'feat.eyebrow': 'Features',
       'feat.title': 'From daily work to instant remote support',
@@ -612,17 +567,6 @@
       'scene.dot0': '01 Display & Audio',
       'scene.dot1': '02 File Transfer',
       'scene.dot2': '03 Host Approval',
-      'scene0.bar': 'Home PC · 00:18:42',
-      'scene0.pill': '● Control Center',
-      'scene0.docTitle': 'Remote Workspace · Display 1',
-      'scene0.hudAuto': 'Auto Bitrate',
-      'scene0.hudAudio': 'Audio Sync',
-      'scene0.cc0': 'Display',
-      'scene0.cc1': 'Controls',
-      'scene0.cc2': 'Keyboard',
-      'scene0.cc3': 'Quality HUD',
-      'scene0.cc4': 'Fullscreen',
-      'scene0.cc5': 'Disconnect',
       'scene0.tag': 'Display & Audio',
       'scene0.h3': 'Fluid control that feels local',
       'scene0.li1': 'Switch picture quality, 4:4:4 true color, and multiple monitors from the top-right Control Center',
@@ -630,29 +574,13 @@
       'scene0.li3': 'Stream remote audio in sync or switch to view-only mode anytime',
       'scene0.li4': 'Built-in quality monitor shows live RTT, frame rate, and active video codec',
       'scene0.link': 'Explore display & audio settings →',
-      'scene1.bar': 'File Transfer · Approved',
-      'scene1.pill': 'Direct Transfer',
-      'scene1.localPc': 'Local PC',
-      'scene1.folder': 'Folder',
-      'scene1.receiving': 'Receiving…',
-      'scene1.sending': 'Sending Project.zip',
       'scene1.tag': 'File Transfer',
       'scene1.h3': 'Move documents & assets side by side',
-      'scene1.li1': 'Dedicated dual-pane window compares local and remote folders clearly',
+      'scene1.li1': 'Compare local and remote folders side by side in the Windows client',
       'scene1.li2': 'Requires explicit approval from the remote host before any file access',
       'scene1.li3': 'Send large files directly to the destination folder without third-party cloud drives',
       'scene1.li4': 'Launch from the device list or connect menu independently of desktop sessions',
       'scene1.link': 'See file transfer steps →',
-      'scene2.bar': 'Incoming Request',
-      'scene2.pill': 'Awaiting local approval',
-      'scene2.peer': 'Studio PC',
-      'scene2.meta': 'Device ID 123 456 789',
-      'scene2.p1': '✓ Input',
-      'scene2.p2': '✓ Audio',
-      'scene2.p3': '✓ Clipboard',
-      'scene2.p4': '− Files',
-      'scene2.reject': 'Reject',
-      'scene2.allow': 'Allow this connection',
       'scene2.tag': 'Full Host Control',
       'scene2.h3': 'One-time help or unattended access, on your terms',
       'scene2.li1': 'With just an ID, the host can approve each request.',
@@ -841,6 +769,22 @@
 
   var currentLang = detectLang();
 
+  // Pick one language and one layout before downloading each preview.
+  var narrow = window.matchMedia('(max-width: 600px)');
+  function updatePreviews() {
+    document.querySelectorAll('[data-preview]').forEach(function (link) {
+      var name = link.dataset.preview;
+      var responsive = link.hasAttribute('data-narrow');
+      var variant = responsive && narrow.matches ? '-narrow' : '';
+      var image = link.querySelector('img') || link.appendChild(new Image());
+      if (responsive) image.loading = 'lazy';
+      image.alt = TEXT[currentLang]['preview.' + name];
+      link.href = 'media/' + name + variant + '-' + currentLang + '.webp' + link.search;
+      if (image.src !== link.href) image.src = link.href;
+    });
+  }
+  narrow.addEventListener('change', updatePreviews);
+
   function formatLatestVersion(raw, lang) {
     var m = (raw || '').match(/v?([0-9]+\.[0-9]+\.[0-9]+)/);
     var ver = m ? 'v' + m[1] : raw;
@@ -884,14 +828,9 @@
       if (dict[pkey] !== undefined) phEls[k].setAttribute('placeholder', dict[pkey]);
     }
 
-    // Select the locale before fetching either full-size product preview.
-    document.querySelectorAll('[data-preview]').forEach(function (link) {
-      var device = link.dataset.preview;
-      var image = link.querySelector('img') || link.appendChild(new Image());
-      image.alt = dict['hero.' + device + 'Preview'];
-      link.href = 'media/' + device + '-' + lang + '.webp' + link.search;
-      if (image.src !== link.href) image.src = link.href;
-    });
+    updatePreviews();
+    var scenes = document.querySelector('.theater-dots');
+    if (scenes) scenes.setAttribute('aria-label', dict['scene.label']);
 
     var backTop = document.getElementById('backTop');
     if (backTop) backTop.setAttribute('aria-label', dict['common.backTop']);

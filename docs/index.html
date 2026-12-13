@@ -18,7 +18,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image:alt" content="YoriDesk 手机和平板网页控制界面，使用示例设备码">
   <link rel="icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="style.css?v=1.8.5-hero1">
+  <link rel="stylesheet" href="style.css?v=1.8.5-scenes1">
 </head>
 <body data-page="index">
   <header class="site-header">
@@ -115,7 +115,7 @@
       </div>
     </section>
 
-    <!-- UU-Style Sticky-Pinned 3-Scenario Scroll Theater -->
+    <!-- Product previews -->
     <section class="section" id="features">
       <div class="container">
         <div class="section-head reveal">
@@ -127,134 +127,25 @@
         </div>
 
         <div class="theater-grid">
-          <!-- Left Sticky Visual Stage (Desktop) -->
           <div class="theater-sticky">
-            <div class="theater-stage" id="theaterStage">
-              <!-- Slide 0: Session & Control Center -->
-              <div class="theater-slide active" data-slide="0">
-                <div class="scenario-visual tone-indigo">
-                  <div class="ui-canvas">
-                    <div class="ui-bar">
-                      <span data-i18n="scene0.bar">家里电脑 · 00:18:42</span>
-                      <span class="ui-pill-live" data-i18n="scene0.pill">● 控制中心</span>
-                    </div>
-                    <div class="session-stage">
-                      <div class="session-doc">
-                        <div class="session-doc-title" data-i18n="scene0.docTitle">远端工作区 · 显示器 1</div>
-                        <div class="doc-line accent"></div>
-                        <div class="doc-line"></div>
-                        <div class="doc-line short"></div>
-                        <div class="doc-line"></div>
-                        <div class="session-hud">
-                          <span class="hud-chip ok">18 ms</span>
-                          <span class="hud-chip">60 FPS</span>
-                          <span class="hud-chip" data-i18n="scene0.hudAuto">自动码率</span>
-                          <span class="hud-chip" data-i18n="scene0.hudAudio">声音同步</span>
-                        </div>
-                      </div>
-                      <div class="cc-menu">
-                        <div class="cc-item active"><span data-i18n="scene0.cc0">显示设置</span><span>›</span></div>
-                        <div class="cc-item"><span data-i18n="scene0.cc1">控制操作</span><span>›</span></div>
-                        <div class="cc-item"><span data-i18n="scene0.cc2">键盘设置</span><span>›</span></div>
-                        <div class="cc-item"><span data-i18n="scene0.cc3">质量监测</span><span>›</span></div>
-                        <div class="cc-item"><span data-i18n="scene0.cc4">全屏显示</span><span></span></div>
-                        <div class="cc-item danger"><span data-i18n="scene0.cc5">断开会话</span><span></span></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Slide 1: Dual-Pane File Transfer -->
-              <div class="theater-slide" data-slide="1">
-                <div class="scenario-visual tone-mint">
-                  <div class="ui-canvas">
-                    <div class="ui-bar">
-                      <span data-i18n="scene1.bar">文件传输 · 已授权</span>
-                      <span class="ui-pill-live" data-i18n="scene1.pill">双端直传</span>
-                    </div>
-                    <div class="ft-grid">
-                      <div class="ft-pane">
-                        <div class="ft-head"><span data-i18n="scene1.localPc">本机电脑</span><span>D:\Work</span></div>
-                        <div class="ft-row selected"><span>Project.zip</span><small>128 MB</small></div>
-                        <div class="ft-row"><span>Design.pdf</span><small>14.2 MB</small></div>
-                        <div class="ft-row"><span>Assets</span><small data-i18n="scene1.folder">文件夹</small></div>
-                      </div>
-                      <div class="ft-pane">
-                        <div class="ft-head"><span data-i18n="mock.homePc">家里电脑</span><span>Desktop</span></div>
-                        <div class="ft-row selected"><span>Project.zip</span><small data-i18n="scene1.receiving">接收中…</small></div>
-                        <div class="ft-row"><span>Report.xlsx</span><small>3.6 MB</small></div>
-                        <div class="ft-row"><span>Backup</span><small data-i18n="scene1.folder">文件夹</small></div>
-                      </div>
-                    </div>
-                    <div class="ft-progress-bar">
-                      <div class="ft-progress-meta"><span data-i18n="scene1.sending">正在发送 项目方案.zip</span><span>84% · 16.4 MB/s</span></div>
-                      <div class="ft-track"><div class="ft-fill"></div></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-
-              <!-- Slide 2: Host Authorization & Pairing -->
-              <div class="theater-slide" data-slide="2">
-                <div class="scenario-visual tone-violet">
-                  <div class="ui-canvas">
-                    <div class="ui-bar">
-                      <span data-i18n="scene2.bar">新的协助请求</span>
-                      <span class="ui-pill-live" data-i18n="scene2.pill">等待本机确认</span>
-                    </div>
-                    <div class="auth-body">
-                      <div class="auth-top">
-                        <div class="auth-peer">
-                          <strong data-i18n="scene2.peer">工作室电脑</strong>
-                          <span data-i18n="scene2.meta">设备码 123 456 789</span>
-                        </div>
-                      </div>
-                      <div class="perm-grid">
-                        <div class="perm-tile" data-i18n="scene2.p1">✓ 键鼠</div>
-                        <div class="perm-tile" data-i18n="scene2.p2">✓ 声音</div>
-                        <div class="perm-tile" data-i18n="scene2.p3">✓ 剪贴板</div>
-                        <div class="perm-tile off" data-i18n="scene2.p4">− 文件</div>
-                      </div>
-                      <div class="auth-btns">
-                        <div class="auth-btn reject" data-i18n="scene2.reject">拒绝请求</div>
-                        <div class="auth-btn allow" data-i18n="scene2.allow">允许本次连接</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <div class="theater-dots" role="group" aria-label="场景切换指示">
+            <div class="theater-stage" id="theaterStage"></div>
+            <div class="theater-dots" role="group" aria-label="切换产品功能">
               <button class="theater-dot active" type="button" data-jump="0" data-i18n="scene.dot0">01 画面与声音</button>
               <button class="theater-dot" type="button" data-jump="1" data-i18n="scene.dot1">02 跨设备传文件</button>
               <button class="theater-dot" type="button" data-jump="2" data-i18n="scene.dot2">03 安全授权</button>
             </div>
           </div>
 
-          <!-- Right Scrolling Chapters -->
           <div class="theater-chapters">
             <article class="theater-chapter active" data-chapter="0" id="scene-0">
-              <div class="mobile-visual">
-                <div class="scenario-visual tone-indigo">
-                  <div class="ui-canvas">
-                    <div class="ui-bar"><span data-i18n="scene0.bar">家里电脑 · 00:18:42</span><span class="ui-pill-live" data-i18n="scene0.pill">● 控制中心</span></div>
-                    <div class="session-stage">
-                      <div class="session-doc">
-                        <div class="session-doc-title" data-i18n="scene0.docTitle">远端工作区 · 显示器 1</div>
-                        <div class="doc-line accent"></div><div class="doc-line"></div><div class="doc-line short"></div>
-                        <div class="session-hud"><span class="hud-chip ok">18 ms</span><span class="hud-chip">60 FPS</span></div>
-                      </div>
-                      <div class="cc-menu">
-                        <div class="cc-item active"><span data-i18n="scene0.cc0">显示设置</span><span>›</span></div>
-                        <div class="cc-item"><span data-i18n="scene0.cc1">控制操作</span><span>›</span></div>
-                        <div class="cc-item"><span data-i18n="scene0.cc3">质量监测</span><span>›</span></div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <a class="theater-slide" data-preview="session" data-narrow href="media/session-zh-cn.webp">
+                <noscript>
+                  <picture>
+                    <source media="(max-width: 600px)" srcset="media/session-narrow-zh-cn.webp">
+                    <img loading="lazy" src="media/session-zh-cn.webp" alt="远程桌面上打开的控制中心，可查看画质、声音与实时连接信息">
+                  </picture>
+                </noscript>
+              </a>
               <div class="scenario-copy">
                 <div class="scenario-tag tag-indigo" data-i18n="scene0.tag">同步画面与声音</div>
                 <h3 data-i18n="scene0.h3">流畅操控，像坐在远端电脑前</h3>
@@ -269,22 +160,19 @@
             </article>
 
             <article class="theater-chapter" data-chapter="1" id="scene-1">
-              <div class="mobile-visual">
-                <div class="scenario-visual tone-mint">
-                  <div class="ui-canvas">
-                    <div class="ui-bar"><span data-i18n="scene1.bar">文件传输 · 已授权</span><span class="ui-pill-live" data-i18n="scene1.pill">双端直传</span></div>
-                    <div class="ft-progress-bar">
-                      <div class="ft-progress-meta"><span data-i18n="scene1.sending">正在发送 项目方案.zip</span><span>84% · 16.4 MB/s</span></div>
-                      <div class="ft-track"><div class="ft-fill"></div></div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <a class="theater-slide" data-preview="transfer" data-narrow href="media/transfer-zh-cn.webp">
+                <noscript>
+                  <picture>
+                    <source media="(max-width: 600px)" srcset="media/transfer-narrow-zh-cn.webp">
+                    <img loading="lazy" src="media/transfer-zh-cn.webp" alt="Windows 文件传输窗口，正在从本地电脑向远程电脑发送 Concert.zip">
+                  </picture>
+                </noscript>
+              </a>
               <div class="scenario-copy">
                 <div class="scenario-tag tag-mint" data-i18n="scene1.tag">跨设备传文件</div>
                 <h3 data-i18n="scene1.h3">文档与素材，双端直观收发</h3>
                 <ul class="check-list">
-                  <li><span class="check-icon tone-mint-check">✓</span><span data-i18n="scene1.li1">独立文件传输窗口，左右清晰对照本机与远端目录</span></li>
+                  <li><span class="check-icon tone-mint-check">✓</span><span data-i18n="scene1.li1">Windows 客户端并排显示本机和远端文件夹</span></li>
                   <li><span class="check-icon tone-mint-check">✓</span><span data-i18n="scene1.li2">先经对方明确授权再访问文件，保护个人隐私</span></li>
                   <li><span class="check-icon tone-mint-check">✓</span><span data-i18n="scene1.li3">无需借助第三方网盘或聊天工具，大文件直达目标文件夹</span></li>
                   <li><span class="check-icon tone-mint-check">✓</span><span data-i18n="scene1.li4">可从设备列表或连接菜单一键发起，与桌面会话互不干扰</span></li>
@@ -294,19 +182,14 @@
             </article>
 
             <article class="theater-chapter" data-chapter="2" id="scene-2">
-              <div class="mobile-visual">
-                <div class="scenario-visual tone-violet">
-                  <div class="ui-canvas">
-                    <div class="ui-bar"><span data-i18n="scene2.bar">新的协助请求</span><span class="ui-pill-live" data-i18n="scene2.pill">等待本机确认</span></div>
-                    <div class="auth-body">
-                      <div class="auth-btns">
-                        <div class="auth-btn reject" data-i18n="scene2.reject">拒绝请求</div>
-                        <div class="auth-btn allow" data-i18n="scene2.allow">允许本次连接</div>
-                      </div>
-                    </div>
-                  </div>
-                </div>
-              </div>
+              <a class="theater-slide" data-preview="access" data-narrow href="media/access-zh-cn.webp">
+                <noscript>
+                  <picture>
+                    <source media="(max-width: 600px)" srcset="media/access-narrow-zh-cn.webp">
+                    <img loading="lazy" src="media/access-zh-cn.webp" alt="新的协助请求，显示对方设备、请求权限和本次授权选项">
+                  </picture>
+                </noscript>
+              </a>
               <div class="scenario-copy">
                 <div class="scenario-tag tag-violet" data-i18n="scene2.tag">决定谁能连接</div>
                 <h3 data-i18n="scene2.h3">临时协助或无人值守，都由你掌控</h3>
@@ -545,7 +428,7 @@
   <button class="back-top" id="backTop" type="button" aria-label="回到顶部">↑</button>
 
   <script src="web-demo/route.js?v=1.8.4-web3"></script>
-  <script src="i18n.js?v=1.8.5-hero2"></script>
-  <script src="home.js?v=1.8.4-web6"></script>
+  <script src="i18n.js?v=1.8.5-scenes1"></script>
+  <script src="home.js?v=1.8.5-scenes1"></script>
 </body>
 </html>

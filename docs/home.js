@@ -39,6 +39,8 @@
   var slides = document.querySelectorAll('.theater-slide');
   var chapters = document.querySelectorAll('.theater-chapter');
   var dots = document.querySelectorAll('.theater-dot');
+  var stage = document.getElementById('theaterStage');
+  var pinned = window.matchMedia('(min-width: 981px) and (min-height: 560px)');
   var activeScene = -1;
 
   function setScene(index) {
@@ -52,11 +54,19 @@
     });
   }
 
-  setScene(0);
+  // The same links sit next to their descriptions on small screens.
+  function layoutScenes() {
+    stage.closest('.theater-grid').classList.toggle('is-pinned', pinned.matches);
+    slides.forEach(function (slide, index) {
+      if (pinned.matches) stage.appendChild(slide);
+      else chapters[index].prepend(slide);
+    });
+    updateOnScroll();
+  }
+
   dots.forEach(function (dot) {
     dot.addEventListener('click', function () {
       var idx = parseInt(dot.getAttribute('data-jump'), 10);
-      setScene(idx);
       var targetChapter = document.getElementById('scene-' + idx);
       if (targetChapter) targetChapter.scrollIntoView({ behavior: motion.matches ? 'auto' : 'smooth', block: 'center' });
     });
@@ -112,7 +122,7 @@
     }
 
     // Update active sticky theater slide based on viewport midpoint
-    if (chapters.length && window.innerWidth > 980) {
+    if (pinned.matches) {
       var mid = window.innerHeight * 0.48;
       var bestIdx = activeScene;
       var bestDist = Infinity;
@@ -136,8 +146,10 @@
     }
   }, { passive: true });
   motion.addEventListener('change', updateOnScroll);
+  window.addEventListener('yori:langchange', updateOnScroll);
   window.addEventListener('resize', updateOnScroll, { passive: true });
-  updateOnScroll();
+  pinned.addEventListener('change', layoutScenes);
+  layoutScenes();
 
   backTop.addEventListener('click', function () { window.scrollTo({ top: 0, behavior: motion.matches ? 'instant' : 'smooth' }); });
 })();
