@@ -18,7 +18,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image:alt" content="YoriDesk 手机和平板网页控制界面，使用示例设备码">
   <link rel="icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="style.css?v=1.8.4-web6">
+  <link rel="stylesheet" href="style.css?v=1.8.5-hero1">
 </head>
 <body data-page="index">
   <header class="site-header">
@@ -84,7 +84,7 @@
           <p class="hero-note" data-i18n="hero.note">支持 Windows 10 / 11 (x64) · 内置在线更新</p>
         </div>
 
-        <!-- Floating Parallax Badges + Complete 4-Sided Dual-Device Composite -->
+        <!-- Windows and mobile previews -->
         <div class="hero-stage" id="heroStage">
           <div class="float-badge fb-star" data-speed="-0.65" aria-hidden="true">
             <span class="float-inner">
@@ -97,87 +97,19 @@
             </span>
           </div>
           <div class="float-badge fb-hd" data-speed="-0.4" aria-hidden="true">
-            <span class="float-inner">60 FPS</span>
+            <span class="float-inner" data-i18n="hero.maxFps">最高 120 FPS</span>
           </div>
           <div class="float-badge fb-safe" data-speed="-0.55" aria-hidden="true">
             <span class="float-inner">Safe</span>
           </div>
 
-          <div class="hero-device-composite" aria-label="YoriDesk 客户端与网页控制完整双窗口示意图">
-            <!-- Complete 4-Sided YoriDesk Desktop Client -->
-            <div class="desk-window">
-              <div class="desk-titlebar">
-                <span class="desk-brand">
-                  <img src="assets/icon.png" alt="">
-                  <span data-i18n="brand.name">Yori 远程</span>
-                </span>
-                <span class="desk-win-dots" aria-hidden="true"><span>—</span><span>□</span><span>×</span></span>
-              </div>
-              <div class="desk-body">
-                <div class="desk-sidebar">
-                  <div class="side-group" data-i18n="mock.myDevices">我的设备</div>
-                  <div class="side-item active"><span><i class="status-dot"></i><span data-i18n="mock.homePc">家里电脑</span></span><span>Win11</span></div>
-                  <div class="side-item"><span><i class="status-dot"></i><span data-i18n="mock.studioPc">工作室主机</span></span><span>Win11</span></div>
-                  <div class="side-item"><span><i class="status-dot off"></i><span data-i18n="mock.laptop">笔记本</span></span><span data-i18n="mock.offline">离线</span></div>
-                  <div class="side-group" data-i18n="mock.remoteAssist">远程协助</div>
-                  <div class="side-item"><span data-i18n="mock.startAssist">开始协助</span></div>
-                  <div class="side-item"><span data-i18n="mock.history">连接历史</span></div>
-                  <div class="side-footer">
-                    <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 1 1-2.83 2.83l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 1 1-4 0v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 1 1-2.83-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 1 1 0-4h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 1 1 2.83-2.83l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 1 1 4 0v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 1 1 2.83 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9c.26.6.85 1 1.51 1H21a2 2 0 1 1 0 4h-.09c-.66 0-1.25.4-1.51 1z"/></svg>
-                    <span data-i18n="mock.settings">设置</span>
-                  </div>
-                </div>
-                <div class="desk-main">
-                  <div class="desk-peer-head">
-                    <div>
-                      <span class="peer-badge"><i class="status-dot" style="margin:0;"></i><span data-i18n="mock.online">在线</span></span>
-                      <span class="peer-name" data-i18n="mock.homePc">家里电脑</span>
-                    </div>
-                    <span style="font-size:0.75rem;color:#848099;" data-i18n="mock.paired">已收藏</span>
-                  </div>
-                  <div class="desk-wallpaper">
-                    <span class="enter-pill" data-i18n="mock.connectBtn">进入桌面 →</span>
-                  </div>
-                  <div class="desk-actions">
-                    <div class="desk-act" data-i18n="mock.fileTransfer">文件传输</div>
-                    <div class="desk-act" data-i18n="mock.viewOnly">仅观看</div>
-                    <div class="desk-act" data-i18n="mock.controlCenter">控制中心</div>
-                    <div class="desk-act" data-i18n="mock.relay">中继线路</div>
-                  </div>
-                </div>
-              </div>
-            </div>
-
-            <!-- Complete 4-Sided Overlapping Control from a browserler Card -->
-            <div class="web-mini-window">
-              <div class="web-mini-bar">
-                <span class="web-url-pill" data-i18n="mock.webPill">网页控制</span>
-                <span>HTTPS</span>
-              </div>
-              <div class="web-mini-body">
-                <div class="web-mini-status">
-                  <span><i class="status-dot"></i><span data-i18n="mock.homePc">家里电脑</span></span>
-                  <span class="web-mini-rtt">18 ms</span>
-                </div>
-                <div class="web-mini-canvas">
-                  <span data-i18n="mock.controlling">桌面控制中</span>
-                  <span data-i18n="mock.autoBitrate">VP9 · 自动码率</span>
-                </div>
-                <div class="web-mini-pills">
-                  <span data-i18n="mock.kmOn">键鼠已开启</span>
-                  <span data-i18n="mock.syncAudio">同步声音</span>
-                  <span data-i18n="mock.fileTransfer">文件传输</span>
-                  <span data-i18n="mock.fullscreen">全屏显示</span>
-                </div>
-                <div class="web-mini-apps">
-                  <span class="mini-app-dot ico-blue">VS</span>
-                  <span class="mini-app-dot ico-teal">E</span>
-                  <span class="mini-app-dot ico-dark">&gt;_</span>
-                  <span class="mini-app-dot ico-purple">N</span>
-                </div>
-                <div class="web-mini-homebar" aria-hidden="true"></div>
-              </div>
-            </div>
+          <div class="hero-device-composite">
+            <a data-preview="desktop" href="media/desktop-zh-cn.webp">
+              <noscript><img src="media/desktop-zh-cn.webp" alt="Yori 远程 Windows 客户端的开始协助页"></noscript>
+            </a>
+            <a data-preview="mobile" href="media/mobile-zh-cn.webp">
+              <noscript><img src="media/mobile-zh-cn.webp" alt="Yori 远程手机端的远程控制页"></noscript>
+            </a>
           </div>
         </div>
       </div>
@@ -613,7 +545,7 @@
   <button class="back-top" id="backTop" type="button" aria-label="回到顶部">↑</button>
 
   <script src="web-demo/route.js?v=1.8.4-web3"></script>
-  <script src="i18n.js?v=1.8.5-share1"></script>
+  <script src="i18n.js?v=1.8.5-hero1"></script>
   <script src="home.js?v=1.8.4-web6"></script>
 </body>
 </html>
