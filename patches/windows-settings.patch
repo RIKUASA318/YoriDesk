@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
-index a83f4f0..058f364 100644
+index 15a4279..1d93710 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
 @@ -3,7 +3,6 @@ import 'dart:convert';
@@ -10,7 +10,7 @@ index a83f4f0..058f364 100644
  import 'package:flutter/material.dart';
  import 'package:flutter/services.dart';
  import 'package:flutter_hbb/common.dart';
-@@ -22,7 +21,6 @@ import 'package:flutter_hbb/models/shortcut_model.dart';
+@@ -23,7 +22,6 @@ import 'package:flutter_hbb/models/shortcut_model.dart';
  import 'package:flutter_hbb/models/state_model.dart';
  import 'package:get/get.dart';
  import 'package:provider/provider.dart';
@@ -18,7 +18,7 @@ index a83f4f0..058f364 100644
  import 'package:url_launcher/url_launcher_string.dart';
 
  import '../../common/widgets/dialog.dart';
-@@ -30,6 +28,7 @@ import '../../common/widgets/login.dart';
+@@ -31,6 +29,7 @@ import '../../common/widgets/login.dart';
 
  import 'package:flutter_hbb/common/widgets/reach_setting_icon.dart';
  part 'reach_settings.dart';
@@ -26,7 +26,7 @@ index a83f4f0..058f364 100644
 
  const double _kTabWidth = 200;
  const double _kTabHeight = 42;
-@@ -57,7 +56,6 @@ class _TabInfo {
+@@ -58,7 +57,6 @@ class _TabInfo {
  enum SettingsTabKey {
    general,
    safety,
@@ -34,7 +34,7 @@ index a83f4f0..058f364 100644
    keyboard,
    network,
    display,
-@@ -82,7 +80,6 @@ class DesktopSettingPage extends StatefulWidget {
+@@ -83,7 +81,6 @@ class DesktopSettingPage extends StatefulWidget {
          bind.mainGetBuildinOption(key: kOptionHideNetworkSetting) != 'Y')
        SettingsTabKey.network,
      if (!isWindows && !bind.isIncomingOnly()) SettingsTabKey.display,
@@ -42,7 +42,7 @@ index a83f4f0..058f364 100644
      if (!isWindows && !bind.isDisableAccount()) SettingsTabKey.account,
      SettingsTabKey.about,
    ];
-@@ -219,9 +216,6 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -220,9 +217,6 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
            settingTabs
                .add(_TabInfo(tab, 'Network', Icons.link_outlined, Icons.link));
            break;
@@ -52,7 +52,7 @@ index a83f4f0..058f364 100644
          case SettingsTabKey.display:
            settingTabs.add(_TabInfo(tab, isWindows ? 'Screen settings' : 'Display',
                Icons.desktop_windows_outlined, Icons.desktop_windows));
-@@ -255,9 +249,6 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+@@ -256,9 +250,6 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
          case SettingsTabKey.network:
            children.add(const _Network());
            break;
@@ -62,7 +62,16 @@ index a83f4f0..058f364 100644
          case SettingsTabKey.display:
            children.add(const _Display());
            break;
-@@ -657,8 +648,7 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
+@@ -335,7 +326,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+       ]);
+     }
+     return Scaffold(
+-      backgroundColor: Theme.of(context).colorScheme.background,
++      backgroundColor: MyTheme.pageBackground(context),
+       body: _buildBlock(
+         children: <Widget>[
+           SizedBox(
+@@ -642,8 +633,7 @@ class _ReachUpdateSettingsState extends State<ReachUpdateSettings> {
 
  class _General extends StatefulWidget {
    final bool keyboardOnly;
@@ -72,7 +81,7 @@ index a83f4f0..058f364 100644
 
    @override
    State<_General> createState() => _GeneralState();
-@@ -678,9 +668,6 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+@@ -663,9 +653,6 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
          trackpadSpeed(context),
        ]);
      }
@@ -82,7 +91,7 @@ index a83f4f0..058f364 100644
      return ListView(
        padding: _settingsPadding,
        children: [
-@@ -1234,7 +1221,7 @@ class _Safety extends StatefulWidget {
+@@ -1219,7 +1206,7 @@ class _Safety extends StatefulWidget {
    const _Safety({Key? key}) : super(key: key);
 
    @override
@@ -91,7 +100,7 @@ index a83f4f0..058f364 100644
  }
 
  class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
-@@ -1243,92 +1230,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1228,92 +1215,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
    bool locked = bind.mainIsInstalled();
    final scrollController = ScrollController();
 
@@ -184,7 +193,7 @@ index a83f4f0..058f364 100644
    @override
    void dispose() {
      scrollController.dispose();
-@@ -1338,7 +1239,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
+@@ -1323,7 +1224,6 @@ class _SafetyState extends State<_Safety> with AutomaticKeepAliveClientMixin {
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -192,7 +201,7 @@ index a83f4f0..058f364 100644
      return SingleChildScrollView(controller: scrollController, child: Column(children: [
        _lock(locked, 'Unlock Security Settings', () => setState(() => locked = false)),
        permissions(context),
-@@ -2098,7 +1998,7 @@ class _Network extends StatefulWidget {
+@@ -2083,7 +1983,7 @@ class _Network extends StatefulWidget {
    const _Network({Key? key}) : super(key: key);
 
    @override
@@ -201,7 +210,7 @@ index a83f4f0..058f364 100644
  }
 
  class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
-@@ -2111,19 +2011,6 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
+@@ -2096,19 +1996,6 @@ class _NetworkState extends State<_Network> with AutomaticKeepAliveClientMixin {
    @override
    Widget build(BuildContext context) {
      super.build(context);
@@ -221,7 +230,7 @@ index a83f4f0..058f364 100644
      return ListView(controller: scrollController, children: [
        _lock(locked, 'Unlock Network Settings', () {
          locked = false;
-@@ -2375,11 +2262,9 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
+@@ -2360,11 +2247,9 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
    Widget build(BuildContext context) {
      if (isWindows) {
        return ListView(padding: _settingsPadding, children: [
@@ -236,7 +245,7 @@ index a83f4f0..058f364 100644
        ]);
      }
      return ListView(padding: _settingsPadding, children: [
-@@ -2398,7 +2283,7 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
+@@ -2383,7 +2268,7 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
      final isOptFixed = isOptionFixed(kOptionViewStyle);
      onChanged(String value) async {
        await bind.mainSetUserDefaultOption(key: kOptionViewStyle, value: value);
@@ -245,7 +254,7 @@ index a83f4f0..058f364 100644
      }
 
      final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
-@@ -2473,7 +2358,7 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
+@@ -2458,7 +2343,7 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
      onChanged(String value) async {
        await bind.mainSetUserDefaultOption(
            key: kOptionImageQuality, value: value);
@@ -254,6 +263,76 @@ index a83f4f0..058f364 100644
      }
 
      final isOptFixed = isOptionFixed(kOptionImageQuality);
+@@ -3177,7 +3062,7 @@ class _WaylandCardState extends State<WaylandCard> {
+       showConfirmMsgBox,
+       tip: 'clear_Wayland_screen_selection_tip',
+       style: ButtonStyle(
+-        backgroundColor: MaterialStateProperty.all<Color>(
++        backgroundColor: WidgetStateProperty.all<Color>(
+             Theme.of(context).colorScheme.error.withOpacity(0.75)),
+       ),
+     );
+@@ -3220,7 +3105,7 @@ class _WaylandCardState extends State<WaylandCard> {
+         showConfirmMsgBox,
+         tip: 'clear-shortcuts-inhibitor-permission-tip',
+         style: ButtonStyle(
+-          backgroundColor: MaterialStateProperty.all<Color>(
++          backgroundColor: WidgetStateProperty.all<Color>(
+               Theme.of(context).colorScheme.error.withOpacity(0.75)),
+         ),
+       ),
+@@ -3327,51 +3212,6 @@ Widget _lock(
+       ));
+ }
+
+-_LabeledTextField(
+-    BuildContext context,
+-    String label,
+-    TextEditingController controller,
+-    String errorText,
+-    bool enabled,
+-    bool secure) {
+-  return Table(
+-    columnWidths: const {
+-      0: FixedColumnWidth(150),
+-      1: FlexColumnWidth(),
+-    },
+-    defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+-    children: [
+-      TableRow(
+-        children: [
+-          Padding(
+-            padding: const EdgeInsets.only(right: 10),
+-            child: Text(
+-              '${translate(label)}:',
+-              textAlign: TextAlign.right,
+-              style: TextStyle(
+-                fontSize: 16,
+-                color: disabledTextColor(context, enabled),
+-              ),
+-            ),
+-          ),
+-          TextField(
+-            controller: controller,
+-            enabled: enabled,
+-            obscureText: secure,
+-            autocorrect: false,
+-            decoration: InputDecoration(
+-              errorText: errorText.isNotEmpty ? errorText : null,
+-            ),
+-            style: TextStyle(
+-              color: disabledTextColor(context, enabled),
+-            ),
+-          ).workaroundFreezeLinuxMint(),
+-        ],
+-      ),
+-    ],
+-  ).marginOnly(bottom: 8);
+-}
+-
+ class _CountDownButton extends StatefulWidget {
+   _CountDownButton({
+     Key? key,
 diff --git a/src/lang/cn.rs b/src/lang/cn.rs
 index fa3953b..7dcbfe8 100644
 --- a/src/lang/cn.rs

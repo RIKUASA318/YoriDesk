@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/models/reach_device_ownership.dart';
+import 'package:flutter_hbb/models/reach_device_ownership.dart';
 
 void main() {
   final rows = [

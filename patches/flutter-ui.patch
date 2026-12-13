@@ -1,5 +1,5 @@
 diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
-index ec7ab98..e7d5635 100644
+index ec7ab98..8a22040 100644
 --- a/flutter/lib/common.dart
 +++ b/flutter/lib/common.dart
 @@ -1,4 +1,6 @@
@@ -8,10 +8,10 @@ index ec7ab98..e7d5635 100644
 +
  import 'dart:convert';
  import 'dart:math';
- 
+
 @@ -167,31 +169,31 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
    final Color? divider;
- 
+
    static final light = ColorThemeExtension(
 -    border: Color(0xFFCCCCCC),
 -    border2: Color(0xFFBBBBBB),
@@ -34,7 +34,7 @@ index ec7ab98..e7d5635 100644
 -    divider: Colors.black38,
 +    divider: Color(0xFFE8E7F2),
    );
- 
+
    static final dark = ColorThemeExtension(
 -    border: Color(0xFF555555),
 -    border2: Color(0xFFE5E5E5),
@@ -59,7 +59,7 @@ index ec7ab98..e7d5635 100644
 +    toastText: Colors.white,
 +    divider: Color(0xFF2E2D42),
    );
- 
+
    @override
 @@ -236,11 +238,11 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
        highlight: Color.lerp(highlight, other.highlight, t),
@@ -78,10 +78,10 @@ index ec7ab98..e7d5635 100644
      );
    }
  }
-@@ -248,47 +250,70 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
+@@ -248,47 +250,74 @@ class ColorThemeExtension extends ThemeExtension<ColorThemeExtension> {
  class MyTheme {
    MyTheme._();
- 
+
 -  static const Color grayBg = Color(0xFFEFEFF2);
 -  static const Color accent = Color(0xFF0071FF);
 -  static const Color accent50 = Color(0x770071FF);
@@ -106,7 +106,11 @@ index ec7ab98..e7d5635 100644
 +  static const Color dark = Color(0xFF141322);
 +  static const Color button = Color(0xFF5B3FD1);
 +  static const Color hoverBorder = Color(0xFFC5C2DC);
- 
++
++  // Match the existing page colors, distinct from the card surface.
++  static Color pageBackground(BuildContext context) =>
++      Theme.of(context).brightness == Brightness.dark ? canvasColor : grayBg;
+
    // ListTile
    static const ListTileThemeData listTileTheme = ListTileThemeData(
      shape: RoundedRectangleBorder(
@@ -116,7 +120,7 @@ index ec7ab98..e7d5635 100644
        ),
      ),
    );
- 
+
 -  static SwitchThemeData switchTheme() {
 +  static SwitchThemeData switchTheme({bool dark = false}) {
 +    final active = dark ? const Color(0xFF8B74FF) : accent;
@@ -133,7 +137,7 @@ index ec7ab98..e7d5635 100644
 +      }),
 +    );
    }
- 
+
 -  static RadioThemeData radioTheme() {
 +  static RadioThemeData radioTheme({bool dark = false}) {
 +    final active = dark ? const Color(0xFF8B74FF) : accent;
@@ -144,7 +148,7 @@ index ec7ab98..e7d5635 100644
 +          states.contains(MaterialState.selected) ? active : null),
 +    );
    }
- 
+
    // Checkbox
 -  static const CheckboxThemeData checkboxTheme = CheckboxThemeData(
 -    splashRadius: 0,
@@ -170,10 +174,10 @@ index ec7ab98..e7d5635 100644
 -  );
 +    );
 +  }
- 
+
    // TextButton
    // Value is used to calculate "dialog.actionsPadding"
-@@ -300,7 +325,7 @@ class MyTheme {
+@@ -300,7 +329,7 @@ class MyTheme {
      style: TextButton.styleFrom(
        padding: EdgeInsets.symmetric(horizontal: mobileTextButtonPaddingLR),
        shape: RoundedRectangleBorder(
@@ -182,7 +186,7 @@ index ec7ab98..e7d5635 100644
        ),
      ),
    );
-@@ -309,6 +334,11 @@ class MyTheme {
+@@ -309,6 +338,11 @@ class MyTheme {
    static TooltipThemeData tooltipTheme() {
      return TooltipThemeData(
        waitDuration: Duration(seconds: 1, milliseconds: 500),
@@ -193,9 +197,9 @@ index ec7ab98..e7d5635 100644
 +      textStyle: const TextStyle(color: Colors.white, fontSize: 12),
      );
    }
- 
-@@ -345,13 +375,14 @@ class MyTheme {
- 
+
+@@ -345,13 +379,14 @@ class MyTheme {
+
    static ScrollbarThemeData scrollbarTheme = ScrollbarThemeData(
      thickness: MaterialStateProperty.all(6),
 +    radius: const Radius.circular(6),
@@ -212,7 +216,7 @@ index ec7ab98..e7d5635 100644
        }
      }),
      crossAxisMargin: 4,
-@@ -360,11 +391,11 @@ class MyTheme {
+@@ -360,11 +395,11 @@ class MyTheme {
    static ScrollbarThemeData scrollbarThemeDark = scrollbarTheme.copyWith(
      thumbColor: MaterialStateProperty.resolveWith<Color?>((states) {
        if (states.contains(MaterialState.dragged)) {
@@ -227,7 +231,7 @@ index ec7ab98..e7d5635 100644
        }
      }),
    );
-@@ -373,45 +404,60 @@ class MyTheme {
+@@ -373,45 +408,60 @@ class MyTheme {
      // https://stackoverflow.com/questions/77537315/after-upgrading-to-flutter-3-16-the-app-bar-background-color-button-size-and
      useMaterial3: false,
      brightness: Brightness.light,
@@ -304,7 +308,7 @@ index ec7ab98..e7d5635 100644
      ),
      tooltipTheme: tooltipTheme(),
      splashColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
-@@ -420,47 +466,65 @@ class MyTheme {
+@@ -420,47 +470,65 @@ class MyTheme {
      textButtonTheme: (isDesktop || isWebDesktop)
          ? TextButtonThemeData(
              style: TextButton.styleFrom(
@@ -364,7 +368,7 @@ index ec7ab98..e7d5635 100644
 +      primaryContainer: Color(0xFFEEEBFC),
 +      onPrimaryContainer: Color(0xFF3E26A6),
 +      surface: Colors.white,
-+      background: Color(0xFFF3F4FA),
++      background: MyTheme.grayBg,
 +      onSurface: Color(0xFF141322),
 +      onSurfaceVariant: Color(0xFF6C6880),
 +    ),
@@ -383,7 +387,7 @@ index ec7ab98..e7d5635 100644
          )),
    ).copyWith(
      extensions: <ThemeExtension<dynamic>>[
-@@ -471,48 +535,64 @@ class MyTheme {
+@@ -471,48 +539,64 @@ class MyTheme {
    static ThemeData darkTheme = ThemeData(
      useMaterial3: false,
      brightness: Brightness.dark,
@@ -466,7 +470,7 @@ index ec7ab98..e7d5635 100644
      ),
      tooltipTheme: tooltipTheme(),
      splashColor: (isDesktop || isWebDesktop) ? Colors.transparent : null,
-@@ -522,53 +602,64 @@ class MyTheme {
+@@ -522,53 +606,64 @@ class MyTheme {
          ? TextButtonThemeData(
              style: TextButton.styleFrom(
                splashFactory: NoSplash.splashFactory,
@@ -538,7 +542,7 @@ index ec7ab98..e7d5635 100644
 +      primaryContainer: Color(0xFF2D274A),
 +      onPrimaryContainer: Color(0xFFE7E2FF),
 +      surface: Color(0xFF232234),
-+      background: Color(0xFF191826),
++      background: MyTheme.canvasColor,
 +      onSurface: Color(0xFFF3F4F8),
 +      onSurfaceVariant: Color(0xFFA1A0B5),
      ),
@@ -557,10 +561,10 @@ index ec7ab98..e7d5635 100644
    ).copyWith(
      extensions: <ThemeExtension<dynamic>>[
        ColorThemeExtension.dark,
-@@ -888,8 +979,19 @@ class OverlayDialogManager {
+@@ -888,8 +983,19 @@ class OverlayDialogManager {
      return dialog.completer.future;
    }
- 
+
 +  CustomAlertDialog reachProgressDialog(String title, String peer, VoidCallback onCancel,
 +      {String? detail}) {
 +    return CustomAlertDialog(
@@ -578,17 +582,17 @@ index ec7ab98..e7d5635 100644
        bool showCancel = true,
        VoidCallback? onCancel,
        String? tag}) {
-@@ -905,6 +1007,9 @@ class OverlayDialogManager {
+@@ -905,6 +1011,9 @@ class OverlayDialogManager {
          }
        }
- 
+
 +      if (isWindows && reachPeer != null && showCancel) {
 +        return reachProgressDialog('Connecting to device', reachPeer, cancel);
 +      }
        return CustomAlertDialog(
          content: Container(
              constraints: const BoxConstraints(maxWidth: 240),
-@@ -1049,7 +1154,8 @@ void showToast(String text,
+@@ -1049,7 +1158,8 @@ void showToast(String text,
              )));
    });
    overlayState.insert(entry);
@@ -598,7 +602,7 @@ index ec7ab98..e7d5635 100644
      entry.remove();
    });
  }
-@@ -1175,6 +1281,16 @@ Widget createDialogContent(String text) {
+@@ -1175,6 +1285,16 @@ Widget createDialogContent(String text) {
    );
  }
 
@@ -615,7 +619,7 @@ index ec7ab98..e7d5635 100644
  void msgBox(SessionID sessionId, String type, String title, String text,
      String link, OverlayDialogManager dialogManager,
      {bool? hasCancel,
-@@ -1249,6 +1365,40 @@ void msgBox(SessionID sessionId, String type, String title, String text,
+@@ -1249,6 +1369,40 @@ void msgBox(SessionID sessionId, String type, String title, String text,
      }
    }
 
@@ -656,7 +660,7 @@ index ec7ab98..e7d5635 100644
    if (type != "connecting" && type != "success" && !type.contains("nook")) {
      hasOk = true;
      late final Widget btn;
-@@ -2057,6 +2207,24 @@ Future<bool> restoreWindowPosition(WindowType type,
+@@ -2057,6 +2211,24 @@ Future<bool> restoreWindowPosition(WindowType type,
      debugPrint("No window position saved, trying to center the window.");
      switch (type) {
        case WindowType.Main:
@@ -681,9 +685,9 @@ index ec7ab98..e7d5635 100644
          // Center the main window only if no position is saved (on first run).
          if (isWindows || isLinux) {
            await windowManager.center();
-@@ -2547,7 +2715,8 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
+@@ -2547,7 +2719,8 @@ List<String>? urlLinkToCmdArgs(Uri uri) {
  }
- 
+
  connectMainDesktop(String id,
 -    {required bool isFileTransfer,
 +    {bool? viewOnly,
@@ -691,7 +695,7 @@ index ec7ab98..e7d5635 100644
      required bool isViewCamera,
      required bool isTerminal,
      required bool isTcpTunneling,
-@@ -2587,6 +2756,7 @@ connectMainDesktop(String id,
+@@ -2587,6 +2760,7 @@ connectMainDesktop(String id,
          forceRelay: forceRelay);
    } else {
      await rustDeskWinManager.newRemoteDesktop(id,
@@ -699,7 +703,7 @@ index ec7ab98..e7d5635 100644
          loginMethod: loginMethod,
          password: password,
          isSharedPassword: isSharedPassword,
-@@ -2600,7 +2770,8 @@ connectMainDesktop(String id,
+@@ -2600,7 +2774,8 @@ connectMainDesktop(String id,
  /// If [isTcpTunneling], starts a session only for tcp tunneling.
  /// If [isRDP], starts a session only for rdp.
  connect(BuildContext context, String id,
@@ -709,7 +713,7 @@ index ec7ab98..e7d5635 100644
      bool isViewCamera = false,
      bool isTerminal = false,
      bool isTcpTunneling = false,
-@@ -2611,6 +2782,49 @@ connect(BuildContext context, String id,
+@@ -2611,6 +2786,49 @@ connect(BuildContext context, String id,
      bool? isSharedPassword,
      String loginMethod = ''}) async {
    if (id == '') return;
@@ -759,7 +763,7 @@ index ec7ab98..e7d5635 100644
    if (!isDesktop || desktopType == DesktopType.main) {
      try {
        if (Get.isRegistered<IDTextEditingController>()) {
-@@ -2634,6 +2848,7 @@ connect(BuildContext context, String id,
+@@ -2634,6 +2852,7 @@ connect(BuildContext context, String id,
      if (desktopType == DesktopType.main) {
        await connectMainDesktop(
          id,
@@ -767,18 +771,18 @@ index ec7ab98..e7d5635 100644
          loginMethod: loginMethod,
          isFileTransfer: isFileTransfer,
          isViewCamera: isViewCamera,
-@@ -3061,7 +3276,7 @@ int versionCmp(String v1, String v2) {
+@@ -3061,7 +3280,7 @@ int versionCmp(String v1, String v2) {
  }
- 
+
  String getWindowName({WindowType? overrideType}) {
 -  final name = bind.mainGetAppNameSync();
 +  final name = isWindows ? 'YoriDesk' : bind.mainGetAppNameSync();
    switch (overrideType ?? kWindowType) {
      case WindowType.Main:
        return name;
-@@ -3217,6 +3432,23 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
+@@ -3217,6 +3436,23 @@ Future<void> shouldBeBlocked(RxBool block, WhetherUseRemoteBlock? use) async {
  }
- 
+
  typedef WhetherUseRemoteBlock = Future<bool> Function();
 +class ReachReadOnlyNotice extends StatelessWidget {
 +  const ReachReadOnlyNotice({super.key});
@@ -800,7 +804,7 @@ index ec7ab98..e7d5635 100644
  Widget buildRemoteBlock(
      {required Widget child,
      required RxBool block,
-@@ -3231,7 +3463,9 @@ Widget buildRemoteBlock(
+@@ -3231,7 +3467,9 @@ Widget buildRemoteBlock(
            // scope block tab
            preventMouseKeyBuilder(child: child, block: block.value),
            // mask block click, cm not block click and still use check_click_time to avoid block local click
@@ -811,7 +815,7 @@ index ec7ab98..e7d5635 100644
              Offstage(
                  offstage: !block.value,
                  child: Container(
-@@ -3778,7 +4012,7 @@ Widget loadPowered(BuildContext context) {
+@@ -3778,7 +4016,7 @@ Widget loadPowered(BuildContext context) {
      cursor: SystemMouseCursors.click,
      child: GestureDetector(
        onTap: () {
@@ -2487,13 +2491,13 @@ index d5facfa..109bec3 100644
    }
  }
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 71e3ede..19fe044 100644
+index 71e3ede..6c8e725 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
 @@ -1,4 +1,6 @@
  import 'dart:async';
 +import 'package:flutter_hbb/native/win32.dart'
-+    if (dart.library.html) 'package:flutter_hbb/web/win32.dart' as reachWindows;
++    if (dart.library.html) 'package:flutter_hbb/web/win32.dart' as reach_windows;
  import 'dart:io';
  import 'dart:convert';
 
@@ -2536,12 +2540,12 @@ index 71e3ede..19fe044 100644
 +  Future<void> _copySecret(String value) async {
 +    await Clipboard.setData(ClipboardData(text: value));
 +    if (!isWindows) return;
-+    final version = reachWindows.clipboardVersion();
++    final version = reach_windows.clipboardVersion();
 +    Timer(const Duration(seconds: 60), () async {
 +      try {
-+        if (version == 0 || version != reachWindows.clipboardVersion()) return;
++        if (version == 0 || version != reach_windows.clipboardVersion()) return;
 +        final data = await Clipboard.getData(Clipboard.kTextPlain);
-+        if (data?.text == value) reachWindows.clearClipboardVersion(version);
++        if (data?.text == value) reach_windows.clearClipboardVersion(version);
 +      } catch (_) { /* Clipboard may be in use by another application. */ }
 +    });
 +  }
@@ -2794,6 +2798,24 @@ index 71e3ede..19fe044 100644
    Widget buildLeftPane(BuildContext context) {
      final isIncomingOnly = bind.isIncomingOnly();
      final isOutgoingOnly = bind.isOutgoingOnly();
+@@ -130,7 +399,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+       value: gFFI.serverModel,
+       child: Container(
+         width: isIncomingOnly ? 280.0 : 200.0,
+-        color: Theme.of(context).colorScheme.background,
++        color: MyTheme.pageBackground(context),
+         child: Stack(
+           children: [
+             Column(
+@@ -265,7 +534,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+             radius: 15,
+             backgroundColor: hover.value
+                 ? Theme.of(context).scaffoldBackgroundColor
+-                : Theme.of(context).colorScheme.background,
++                : MyTheme.pageBackground(context),
+             child: Icon(
+               Icons.more_vert_outlined,
+               size: 20,
 @@ -342,7 +611,7 @@ class _DesktopHomePageState extends State<DesktopHomePage>
                        ),
                        if (showOneTime)
@@ -2907,7 +2929,7 @@ index 71e3ede..19fe044 100644
                          errorText: errMsg0.isNotEmpty ? errMsg0 : null),
                      controller: p0,
                      autofocus: true,
-@@ -1100,6 +1381,10 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
+@@ -1100,10 +1381,14 @@ void setPasswordDialog({VoidCallback? notEmptyCallback}) async {
                });
                return;
              }
@@ -2918,6 +2940,11 @@ index 71e3ede..19fe044 100644
              close();
            },
            buttonStyle: ButtonStyle(
+-              backgroundColor: MaterialStatePropertyAll(Colors.red)),
++              backgroundColor: WidgetStatePropertyAll(Colors.red)),
+         );
+         final okButton = dialogButton(
+           "OK",
 diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
 index 77d445f..15a4279 100644
 --- a/flutter/lib/desktop/pages/desktop_setting_page.dart

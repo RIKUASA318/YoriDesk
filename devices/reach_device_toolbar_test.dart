@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import '../lib/desktop/widgets/reach_device_toolbar.dart';
+import 'package:flutter_hbb/desktop/widgets/reach_device_toolbar.dart';
 
 void main() {
   testWidgets('clear action is confined to history at large text scale', (tester) async {
