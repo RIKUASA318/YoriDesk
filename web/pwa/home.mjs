@@ -140,7 +140,7 @@ export function mountHome({ t, lang, installed, formatDeviceId, pastedDeviceId, 
   pages.innerHTML = `
     <section data-page="home">
       <div class="app-hero">
-        <div><div class="app-heading-line"><h1>${text('title')}</h1></div>
+        <div><h1>${text('title')}</h1>
           <button class="app-route" data-open="route">${icon('route')}<span id="app-route"></span>${icon('down')}</button>
         </div>
         <img src="./devices.svg?v=2" alt="" width="174" height="126">
@@ -218,12 +218,12 @@ export function mountHome({ t, lang, installed, formatDeviceId, pastedDeviceId, 
   const nav = pages.querySelector('nav');
   document.body.append(sheet);
   document.documentElement.classList.toggle('app-standalone', installed);
-  header.innerHTML = `<button class="app-round" data-label="help" data-open="help">${icon('help')}</button>`;
   if (installed) {
-    pages.querySelector('.app-heading-line').append(header.lastElementChild);
+    header.replaceChildren();
     header.hidden = true;
   } else {
-    header.insertAdjacentHTML('afterbegin', '<div class="app-brand">YoriDesk</div>');
+    header.innerHTML = `<div class="app-brand">YoriDesk</div>
+      <button class="app-round" data-label="help" data-open="help">${icon('help')}</button>`;
     logo.alt = '';
     header.firstElementChild.prepend(logo);
     if (install) header.lastElementChild.before(install);

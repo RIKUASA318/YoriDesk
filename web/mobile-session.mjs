@@ -21,6 +21,13 @@ export function sessionViewport(standalone, editing, visual, frame) {
   };
 }
 
+// On iPhones both safe-area insets can be as wide as the sensor housing.
+// Only the reversed landscape orientation puts it beside the right rail.
+export function cutoutOnRight(frame) {
+  const angle = frame.screen?.orientation?.angle || frame.orientation;
+  return angle === -90 || angle === 270;
+}
+
 const labels = {
   'zh-cn': {
     dock: '工具栏归位', fill: '铺满',
@@ -91,6 +98,11 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   document.body.classList.add('phone-session');
   if (!originalViewport.includes('viewport-fit')) viewport.content = originalViewport + ', viewport-fit=cover';
   const visual = window.visualViewport;
+  function layoutRail() {
+    const { width, height } = run.geometry;
+    if (width && height) stage.style.setProperty('--peer-ratio', String(width / height));
+    stage.classList.toggle('right-cutout', cutoutOnRight(window));
+  }
   function size() {
     // Keep the form stationary when focus moves from its input to Send.
     const editing = standalone && (stage.classList.contains('typing') || !get('clip-pane').hidden);
@@ -107,7 +119,13 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     on(visual, 'scroll', size);
   }
   on(window, 'resize', size);
-  if (standalone) on(window, 'pageshow', size);
+  if (standalone) {
+    on(window, 'pageshow', size);
+    on(window, 'resize', layoutRail);
+    on(window, 'orientationchange', layoutRail);
+    if (window.screen.orientation?.addEventListener) on(window.screen.orientation, 'change', layoutRail);
+    layoutRail();
+  }
   size();
 
   const offline = document.createElement('div');
@@ -185,6 +203,9 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     </dialog>`;
   stage.append(controls);
   const dialog = controls.querySelector('.phone-sheet');
+  // Focus a stationary target before the card enters. Focusing a moving
+  // button here can cause WebKit to scroll the whole sheet on open.
+  dialog.autofocus = true;
   const confirm = controls.querySelector('.phone-end');
   confirm.querySelector('span').textContent = get('session-peer-id').textContent;
   on(get('phone-stay'), 'click', () => confirm.close());
@@ -352,6 +373,10 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   });
   return {
     ...touch, panel,
+    resize() {
+      if (standalone) layoutRail();
+      touch.resize();
+    },
     networkOffline(value) {
       if (value) {
         touch.cancel();
@@ -389,7 +414,8 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
       controls.remove();
       actions.remove();
       status.remove();
-      stage.classList.remove('typing', 'bar-hidden', 'short-viewport');
+      stage.classList.remove('typing', 'bar-hidden', 'short-viewport', 'right-cutout');
+      stage.style.removeProperty('--peer-ratio');
       document.body.classList.remove('phone-session');
       for (const key of ['width', 'height', 'top', 'left']) document.body.style.removeProperty('--phone-' + key);
       viewport.content = originalViewport;

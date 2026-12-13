@@ -93,6 +93,13 @@ export function phoneBar(stage, handle, signal) {
   });
   on(landscape, 'change', () => {
     stage.classList.remove('bar-hidden');
+    // The installed app docks on different edges in portrait and landscape.
+    if (location && stage.closest('.app-standalone')) {
+      location = drag = null;
+      handle.classList.remove('moved');
+      handle.style.removeProperty('left');
+      handle.style.removeProperty('top');
+    }
     schedule();
   });
   on(stage, 'pointerdown', () => clearTimeout(timer));

@@ -5,7 +5,7 @@ import { cpSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runInNewContext } from 'node:vm';
-import { sessionViewport } from './mobile-session.mjs';
+import { cutoutOnRight, sessionViewport } from './mobile-session.mjs';
 
 const route = readFileSync(new URL('pwa/route.js', import.meta.url), 'utf8');
 const base = 'https://rikuasa318.github.io/YoriDesk/web-demo/';
@@ -132,6 +132,15 @@ test('the installed home pinch guard releases the gesture handlers for sessions 
   assert.ok(!blocked('gesturechange'));
   lock(true);
   assert.ok(blocked('gesturestart'));
+});
+
+test('landscape rail avoids the right cutout with both screen and legacy iOS rotation events', () => {
+  const rotated = angle => ({ screen: { orientation: { angle } } });
+  assert.equal(cutoutOnRight(rotated(90)), false);
+  assert.equal(cutoutOnRight(rotated(270)), true);
+  assert.equal(cutoutOnRight({ orientation: -90 }), true);
+  assert.equal(cutoutOnRight({ orientation: 90 }), false);
+  assert.equal(cutoutOnRight({}), false);
 });
 
 test('a rotated PWA never stacks a stale viewport offset on top of its safe area', () => {

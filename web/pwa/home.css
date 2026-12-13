@@ -60,8 +60,12 @@ html.app-ready {
   flex-wrap: nowrap;
   gap: 8px;
 }
-.app-standalone body:not(.in-session) main {
-  padding-top: calc(env(safe-area-inset-top, 0px) + 12px);
+.app-standalone body:not(.in-session) main { padding-top: var(--fade); }
+@media (orientation: portrait) {
+  .app-standalone body:not(.in-session) {
+    /* Leave room for the translucent lower edge of the iOS status bar. */
+    --fade: calc(env(safe-area-inset-top, 0px) + 22px);
+  }
 }
 .app-ready .app-brand {
   display: flex;
@@ -114,7 +118,7 @@ html.app-ready {
 .app-ready:lang(en) .app-hero h1, .app-ready:lang(ja) .app-hero h1 { font-size: clamp(20px, 5.8vw, 30px); }
 .app-ready .app-title { min-height: 86px; }
 /* All installed tabs share one title row below the status bar. */
-.app-standalone .app-heading-line, .app-standalone .app-title {
+.app-standalone .app-hero h1, .app-standalone .app-title {
   display: flex;
   align-items: center;
   min-height: 44px;
@@ -131,7 +135,6 @@ html.app-ready {
   object-fit: contain;
   object-position: right center;
 }
-.app-heading-line .app-round svg { width: 20px; height: 20px; }
 .app-ready .app-route {
   display: inline-flex;
   align-items: center;
@@ -483,6 +486,11 @@ html[data-look=dark] .app-sheet #account-status.success { color: #68dcca; }
 .app-sheet #providers .btn { position: relative; }
 .app-sheet #providers .btn svg { position: absolute; left: 20px; }
 .app-ready .phone-head { touch-action: none; }
+.app-ready .phone-sheet {
+  /* showModal can scroll an overflow:hidden dialog to its animated child.
+     Only the inner .phone-content should ever be a scroll container. */
+  overflow: clip;
+}
 .app-ready .phone-sheet::backdrop { backdrop-filter: blur(3px); }
 @media (orientation: portrait) {
   .app-ready .phone-card { border-radius: 28px 28px 0 0; }
@@ -692,25 +700,38 @@ html.app-ready:has(body.phone-session) {
 .app-ready .phone-session .floating #end { min-width: 44px; padding-inline: 6px; }
 .phone-peer-details { display: none; }
 
-/* A real column keeps the action rail out of both the image and its touch area.
-   The keyboard spans the bottom row. Hiding or undocking releases the column. */
+/* The dock lives in the landscape gutter. The keyboard and the floating
+   toolbar still use the full safe insets of the stage. */
 @media (orientation: landscape) {
-  .app-standalone body.phone-session #session-stage {
-    display: grid;
-    grid-template: minmax(0, 1fr) auto / minmax(0, 1fr) auto;
+  .app-standalone #session-stage {
+    --rail-edge: max(12px, var(--safe-right) - var(--safe-left));
+    --rail-width: 62px;
+    --rail-center: calc((100% + var(--safe-top) - var(--safe-bottom)) / 2);
   }
-  .app-standalone .stage-body { grid-area: 1 / 1; min-width: 0; }
-  .app-standalone .phone-controls { grid-area: 2 / 1 / 3 / -1; min-width: 0; }
+  .app-standalone #session-stage.right-cutout {
+    --rail-edge: max(12px, var(--safe-right));
+  }
+  /* Balance the two gutters when the desktop fits at full height. Folding
+     the rail then leaves the image and its input coordinates stationary. */
+  .app-standalone #session-stage:not(.typing):not(:has(.session-bar.floating)) .stage-body {
+    --reserve: calc(var(--rail-edge) + var(--rail-width) + 6px);
+    --image-width: calc((var(--phone-height) - var(--safe-top) - var(--safe-bottom)) * var(--peer-ratio, 1));
+    --image-gutter: calc((var(--phone-width) - var(--image-width)) / 2);
+    margin-left: max(0px, min(var(--reserve), var(--image-gutter)) - var(--safe-left));
+    margin-right: max(0px, var(--reserve) - var(--safe-right));
+  }
   .app-standalone .phone-session .session-bar:not(.floating) {
-    grid-area: 1 / 2;
-    align-self: center;
+    position: absolute;
+    top: var(--rail-center);
+    right: var(--rail-edge);
+    transform: translateY(-50%);
+    transform-origin: right center;
     flex-direction: column;
-    width: 64px;
+    width: var(--rail-width);
     padding: 10px 5px 7px;
-    margin: 0 4px 0 8px;
     border: 1px solid var(--session-border);
     border-radius: 22px;
-    background: #212035;
+    background: #212035f5;
     gap: 8px;
     box-shadow: 0 4px 16px #08081540;
   }
@@ -746,16 +767,68 @@ html.app-ready:has(body.phone-session) {
     margin: 0 0 12px 4px;
     font-variant-numeric: tabular-nums;
   }
-  .app-standalone .bar-hidden #phone-show:not(.moved) {
-    inset: 15% var(--safe-right) auto auto;
-    width: 38px;
-    height: 52px;
-    transform: none;
-    border-radius: 16px 0 0 16px;
+  .app-standalone .session-bar:not(.floating) #phone-hide svg { display: none; }
+  .app-standalone .session-bar:not(.floating) #phone-hide::before {
+    content: "";
+    width: 9px;
+    height: 9px;
+    border: solid currentColor;
+    border-width: 2px 2px 0 0;
+    transform: translateX(-2px) rotate(45deg);
   }
-  .app-standalone .bar-hidden #phone-show:not(.moved)::before { inset: 0 0 0 -6px; }
-  .app-standalone #phone-show:not(.moved) svg { transform: rotate(90deg); }
+  /* The visible pill is 30px wide. Its full 44px hit area stays outside
+     the remote pointer surface, including when zoomed in. */
+  .app-standalone .bar-hidden #phone-show:not(.moved) {
+    inset: var(--rail-center) var(--rail-edge) auto auto;
+    width: 44px;
+    height: 64px;
+    border: 0;
+    background: transparent;
+    box-shadow: none;
+    transform: translateY(-50%);
+  }
+  .app-standalone .bar-hidden #phone-show:not(.moved)::before {
+    inset: 0 0 0 14px;
+    background: #25243bed;
+    border: 1px solid #ffffff26;
+    border-radius: 18px;
+    box-shadow: 0 3px 12px #08081530;
+  }
+  .app-standalone .bar-hidden #phone-show:not(.moved)::after {
+    content: "";
+    position: absolute;
+    top: 15px;
+    right: 12px;
+    width: 6px;
+    height: 6px;
+    border-radius: 50%;
+    background: #35d4b4;
+    box-shadow: 0 0 0 3px #35d4b41c;
+  }
+  .app-standalone #phone-show:not(.moved) svg {
+    width: 19px;
+    transform: translate(7px, 10px) rotate(90deg);
+    color: #e0dbff;
+  }
   .app-standalone .typing .session-bar { display: none; }
+}
+@media (orientation: landscape) and (prefers-reduced-motion: no-preference) {
+  .app-standalone .phone-session .session-bar:not(.floating) {
+    transition: transform .18s ease-out, opacity .14s ease-out, visibility .18s;
+  }
+  .app-standalone .phone-session .bar-hidden .session-bar:not(.floating) {
+    display: flex;
+    transform: translateY(-50%) scale(.55, .28);
+    visibility: hidden;
+    opacity: 0;
+    pointer-events: none;
+  }
+  @keyframes rail-handle {
+    from { opacity: 0; transform: translateY(-50%) scale(.8); }
+  }
+  .app-standalone .bar-hidden #phone-show:not(.moved) {
+    animation: rail-handle .16s ease-out .06s backwards;
+  }
 }
 @media (orientation: landscape) and (max-height: 299px) {
   .app-standalone .session-bar:not(.floating) .session-left { display: none; }
