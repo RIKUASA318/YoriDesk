@@ -5,8 +5,74 @@ const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_AGE_MS = 150;
 const MAX_BATCH = 3;
 
+const STALE_MS = 6000;
+const validRtt = ms => Number.isInteger(ms) && ms > 0 && ms <= 60000;
+
+// Peer-reported round trips, not packet counters. Keep this window consistent
+// with the native monitor and never reuse a stale report to pace video.
+export class NetworkHealth {
+  constructor(now = () => performance.now()) {
+    this.now = now;
+    this.reset();
+  }
+
+  reset() {
+    this.samples = [];
+    this.pending = undefined;
+  }
+
+  add(ms, targetKbps) {
+    if (!validRtt(ms)) return;
+    const at = this.now();
+    const last = this.samples.at(-1);
+    if (last && at - last.at >= STALE_MS) this.reset();
+    if (this.samples.length === 60) this.samples.shift();
+    this.samples.push({ at, ms, targetKbps });
+    this.pending = ms;
+  }
+
+  get current() {
+    const last = this.samples.at(-1);
+    if (last && this.now() - last.at < STALE_MS) return last.ms;
+  }
+
+  get targetKbps() {
+    const value = this.samples.at(-1)?.targetKbps;
+    if (this.current && Number.isInteger(value) && value > 0) return value;
+  }
+
+  takeDelay() {
+    const ms = this.pending;
+    this.pending = undefined;
+    return this.current === undefined ? undefined : ms;
+  }
+
+  get stats() {
+    if (!this.current) return;
+    const now = this.now();
+    const values = this.samples.filter(s => now - s.at < 30000).map(s => s.ms);
+    const count = values.length;
+    if (count < 5) return;
+    let variation = 0;
+    for (let i = 1; i < count; i++) variation += Math.abs(values[i] - values[i - 1]);
+    values.sort((a, b) => a - b);
+    return { p95: values[Math.ceil(count * 0.95) - 1], jitter: Math.round(variation / (count - 1)), count };
+  }
+}
+
+export function closeStatus(kind) {
+  switch (kind) {
+    case 'local': return ['statusEnded', 'idle'];
+    case 'peer': return ['statusRemoteEnded', 'idle'];
+    case 'timeout': return ['statusTimedOut', 'error'];
+    case 'transport': return ['statusInterrupted', 'error'];
+    default: return ['statusSessionError', 'error'];
+  }
+}
+
 export class LiveVideoSink {
   constructor(worker, refresh, now = () => performance.now()) {
+    this.network = new NetworkHealth(now);
     this.worker = worker;
     this.refresh = refresh;
     this.now = now;
@@ -33,14 +99,22 @@ export class LiveVideoSink {
       this.queue.push({ chunk, time });
       const age = time - this.queue[0].time;
       this.peakMs = Math.max(this.peakMs, age);
-      if (this.queue.length > MAX_FRAMES || age > MAX_AGE_MS ||
+      // On a long path a new key costs another RTT. Let one extra batch
+      // through for a tight burst only. Never extend the age or byte budget.
+      const burst = age <= 50 && this.network.current >= 300;
+      const limit = burst ? MAX_FRAMES + MAX_BATCH : MAX_FRAMES;
+      if (this.queue.length > limit || age > MAX_AGE_MS ||
           this.queue.reduce((n, f) => n + f.chunk.data.byteLength, 0) > MAX_BYTES) {
         this.queue.length = 0;
         this.waitForKey = true;
         this.resets++;
       }
     }
-    if (this.waitForKey) this.requestKey();
+    // Deltas can keep coming after the last timed retry. Permit another
+    // request only at long intervals while the sender is still active.
+    if (this.waitForKey && (this.retry < 3 || time - this.lastRefresh >= 12000)) {
+      this.requestKey();
+    }
     this.pump();
   }
 
@@ -101,6 +175,15 @@ export class LiveVideoSink {
     this.retry = 0;
   }
 
+  resume() {
+    if (this.closed) return;
+    this.network.reset();
+    // The same authenticated socket survived a network change. Do not discard
+    // usable deltas or open a second session just to refresh an idle screen.
+    if (this.waitForKey) this.cancelRefresh();
+    if (this.waitForKey || this.now() - this.lastRefresh >= 1000) this.requestKey();
+  }
+
   switchDisplay() {
     this.generation++;
     this.queue.length = 0;
@@ -127,10 +210,16 @@ export class LiveVideoSink {
 // FPS in the menu is a ceiling. Respond to rising latency relative to this
 // path's own recent baseline, not a distant server's steady propagation delay.
 export class FrameRate {
-  constructor(cap) {
-    this.delays = [];
+  constructor(cap, now = () => performance.now()) {
+    this.now = now;
+    this.resetPath();
     this.cap = cap;
     this.fps = Math.min(cap, 30);
+  }
+
+  resetPath() {
+    this.delays = [];
+    this.lastReport = undefined;
     this.slow = this.good = 0;
   }
 
@@ -142,14 +231,18 @@ export class FrameRate {
 
   // Called once per worker stats interval. Never count one delayed reply twice.
   sample({ peakMs, resets }, renderedFps, delay) {
-    if (delay > 0 && Number.isFinite(delay)) {
+    const now = this.now();
+    if (this.lastReport !== undefined && now - this.lastReport >= STALE_MS) this.resetPath();
+    const fresh = validRtt(delay);
+    if (fresh) {
+      this.lastReport = now;
       this.delays.push(delay);
       if (this.delays.length > 20) this.delays.shift();
     }
     const excess = this.delays.length ? this.delays.at(-1) - Math.min(...this.delays) : 0;
-    const congested = peakMs >= 80 || (delay > 0 && excess >= 120);
+    const congested = peakMs >= 80 || (fresh && excess >= 120);
     if (congested) this.slow++;
-    else if (delay > 0 || excess < 120) this.slow = 0;
+    else if (fresh || excess < 120) this.slow = 0;
     const before = this.fps;
     if (resets || this.slow >= 2) {
       this.fps = Math.min(this.cap, Math.max(10, Math.floor(before * (resets ? 0.6 : 0.75))));

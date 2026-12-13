@@ -16,7 +16,7 @@ import {
   videoLoginOption,
 } from 'ferry-core';
 import { beginLogin, queryLogin, endLogin, needsPublicLogin } from './account.mjs';
-import { FrameRate, LiveVideoSink } from './latency.mjs';
+import { FrameRate, LiveVideoSink, closeStatus } from './latency.mjs';
 import { formatDeviceId, pastedDeviceId } from './device.mjs';
 
 const PUBLIC_ID_SERVER = 'rs-ny.rustdesk.com';
@@ -105,7 +105,15 @@ const I18N = {
     statusApproved: '对方已允许，正在接收画面…',
     statusConnected: '已连接',
     statusEnded: '连接已结束。',
-    statusRemoteEnded: '远程会话已结束。',
+    statusRemoteEnded: '对方已结束会话。',
+    statusTimedOut: '长时间未收到对方响应，连接已超时。请检查双方网络后重新连接。',
+    statusInterrupted: '网络连接中断。设备码已保留，请重新输入验证码或请求对方允许。',
+    statusSessionError: '会话数据异常，连接已关闭。请核对设备后重新连接。',
+    statusOffline: '网络已断开，正在等待恢复…',
+    statusResuming: '网络已恢复，正在刷新画面…',
+    rttP95: '近 30 秒往返延迟 P95',
+    rttJitter: '延迟波动',
+    targetRate: '目标码率',
     statusVideoFatal: '浏览器无法显示远程画面，连接已结束。',
     statusFailedPrefix: '连接未完成。',
     errOffline: '对方设备不在线或设备码不存在，请确认对方已打开 YoriDesk。',
@@ -209,7 +217,15 @@ const I18N = {
     statusApproved: '許可されました。映像を受信しています…',
     statusConnected: '接続済み',
     statusEnded: '接続を終了しました。',
-    statusRemoteEnded: 'リモートセッションが終了しました。',
+    statusRemoteEnded: '相手がセッションを終了しました。',
+    statusTimedOut: '相手からの応答がなく、タイムアウトしました。双方のネットワークを確認して再接続してください。',
+    statusInterrupted: '通信が途切れました。デバイス ID は保持されています。確認コードを再入力するか、相手に許可を求めてください。',
+    statusSessionError: 'セッションデータに異常があるため切断しました。接続先を確認して再接続してください。',
+    statusOffline: 'ネットワークの復旧を待っています…',
+    statusResuming: 'ネットワークが復旧しました。画面を更新しています…',
+    rttP95: '直近30秒の往復時間 P95',
+    rttJitter: '遅延の揺れ',
+    targetRate: '目標ビットレート',
     statusVideoFatal: 'リモート映像を表示できないため接続を終了しました。',
     statusFailedPrefix: '接続できませんでした。',
     errOffline: '対象デバイスがオフラインか、ID が存在しません。',
@@ -313,7 +329,15 @@ const I18N = {
     statusApproved: 'Approved, receiving remote desktop…',
     statusConnected: 'Connected',
     statusEnded: 'Connection ended.',
-    statusRemoteEnded: 'Remote session ended.',
+    statusRemoteEnded: 'The other device ended the session.',
+    statusTimedOut: 'The other device stopped responding. Check both networks and reconnect.',
+    statusInterrupted: 'Connection interrupted. The device ID is still here. Re-enter the code or request approval.',
+    statusSessionError: 'Invalid session data. The connection was closed. Check the device before reconnecting.',
+    statusOffline: 'Offline. Waiting for the network…',
+    statusResuming: 'Back online. Refreshing the screen…',
+    rttP95: '30 s RTT P95',
+    rttJitter: 'RTT variation',
+    targetRate: 'Target bitrate',
     statusVideoFatal: 'Browser could not render remote video. Connection ended.',
     statusFailedPrefix: 'Connection failed. ',
     errOffline: 'Target device is offline or the ID does not exist.',
@@ -756,9 +780,16 @@ function updateStatsText(run) {
       parts.push(String(run.videoStats.codec).toUpperCase());
     }
   }
-  if (run.rttMs > 0) {
-    parts.push(`RTT ${run.rttMs} ms`);
-    details.push(`${t('roundTrip')}  ${run.rttMs} ms`);
+  const rtt = run.live.network.current;
+  if (rtt) {
+    parts.push(`RTT ${rtt} ms`);
+    details.push(`${t('roundTrip')}  ${rtt} ms`);
+    const target = run.live.network.targetKbps;
+    if (target) details.push(`${t('targetRate')}  ${target} kbps`);
+    const stats = run.live.network.stats;
+    if (stats) {
+      details.push(`${t('rttP95')}  ${stats.p95} ms`, `${t('rttJitter')}  ${stats.jitter} ms`);
+    }
   }
   el.textContent = parts.join(' · ');
   el.title = details.join('\n');
@@ -801,6 +832,8 @@ function dockEndButton(inSession) {
 function finish(run, message, tone = 'idle') {
   if (current !== run) return;
   current = undefined;
+  clearTimeout(toastTimer);
+  get('session-toast').hidden = true;
   closePopovers();
   setDrawer(null);
   if (document.fullscreenElement) {
@@ -839,6 +872,23 @@ function finish(run, message, tone = 'idle') {
 
 /* Wire static UI events */
 endBtn.onclick = () => current && finish(current, t('statusEnded'), 'idle');
+window.addEventListener('offline', () => {
+  const run = current;
+  if (!run?.session || run.offline) return;
+  run.offline = true;
+  run.live.network.reset();
+  updateStatsText(run);
+  showToast(t('statusOffline'));
+});
+window.addEventListener('online', () => {
+  const run = current;
+  if (!run?.session || !run.offline) return;
+  run.offline = false;
+  run.rate.resetPath();
+  run.live.resume();
+  updateStatsText(run);
+  showToast(t('statusResuming'));
+});
 window.addEventListener('pagehide', () => {
   if (current) finish(current, t('statusEnded'), 'idle');
   resetAccount();
@@ -1087,7 +1137,6 @@ form.onsubmit = async event => {
     peerId,
     sockets: new Set(),
     muted: false,
-    rttMs: -1,
     videoStats: null,
   };
   current = run;
@@ -1150,8 +1199,7 @@ form.onsubmit = async event => {
         run.videoStats = stats;
         const pressure = run.live.takePressure();
         run.queuePeakMs = pressure.peakMs;
-        const fps = run.rate.sample(pressure, stats.fps, run.freshDelay);
-        run.freshDelay = undefined;
+        const fps = run.rate.sample(pressure, stats.fps, run.live.network.takeDelay());
         if (fps !== undefined) {
           try { run.session.send(qualityMessage({ fps })); } catch { /* session ended */ }
         }
@@ -1205,7 +1253,7 @@ form.onsubmit = async event => {
       if (evt.type !== 'message') return;
       const msg = evt.message;
       if (msg.union.case === 'testDelay' && !msg.union.value.fromClient) {
-        run.freshDelay = run.rttMs = msg.union.value.lastDelay;
+        run.live.network.add(msg.union.value.lastDelay, msg.union.value.targetBitrate);
         updateStatsText(run);
       }
       const clipText = readClipboardMessage(msg);
@@ -1294,7 +1342,10 @@ form.onsubmit = async event => {
     canvas.focus();
     setStatus(t('statusApproved'), 'waiting');
 
-    session.closed.then(() => finish(run, t('statusRemoteEnded'), 'idle'));
+    session.closed.then(({ kind }) => {
+      const [key, tone] = closeStatus(kind);
+      finish(run, t(key), tone);
+    });
   } catch (error) {
     audioPlayer?.close?.();
     if (current !== run) return;
