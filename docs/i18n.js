@@ -889,7 +889,7 @@
       var device = link.dataset.preview;
       var image = link.querySelector('img') || link.appendChild(new Image());
       image.alt = dict['hero.' + device + 'Preview'];
-      link.href = 'media/' + device + '-' + lang + '.webp';
+      link.href = 'media/' + device + '-' + lang + '.webp' + link.search;
       if (image.src !== link.href) image.src = link.href;
     });
 
