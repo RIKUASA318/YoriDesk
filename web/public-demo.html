@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <title>网页控制 · YoriDesk</title>
   <link rel="icon" href="reach.png">
-  <link rel="stylesheet" href="style.css?v=@VERSION@-web6">
-  <script type="module" src="control.js?v=@VERSION@-web6"></script>
+  <link rel="stylesheet" href="style.css?v=@VERSION@-web7">
+  <script type="module" src="control.js?v=@VERSION@-web7"></script>
 </head>
 <body>
   <header class="topbar">
@@ -158,9 +158,13 @@
               <button type="button" class="tb-menu-item selected" data-quality="balanced"><span data-i18n="qBalanced">智能均衡</span><span>Auto</span></button>
               <button type="button" class="tb-menu-item" data-quality="low"><span data-i18n="qLow">流畅省流</span><span>Fast</span></button>
               <hr>
-              <div class="tb-popover-title" data-i18n="fpsTitle">帧率上限</div>
-              <button type="button" class="tb-menu-item" data-fps="30"><span>30 FPS</span></button>
-              <button type="button" class="tb-menu-item selected" data-fps="60"><span>60 FPS</span></button>
+              <div class="tb-popover-title" id="fps-title"><span data-i18n="fpsTitle">帧率上限</span> (FPS)</div>
+              <div class="fps-options" role="group" aria-labelledby="fps-title">
+                <button type="button" class="tb-menu-item" data-fps="30" aria-pressed="false">30</button>
+                <button type="button" class="tb-menu-item selected" data-fps="60" aria-pressed="true">60</button>
+                <button type="button" class="tb-menu-item" data-fps="90" aria-pressed="false">90</button>
+                <button type="button" class="tb-menu-item" data-fps="120" aria-pressed="false">120</button>
+              </div>
             </div>
           </div>
 

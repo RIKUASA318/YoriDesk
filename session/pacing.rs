@@ -9,7 +9,13 @@ pub(crate) struct Presenter {
 
 impl Presenter {
     pub(crate) fn should_present(&mut self, waiting: usize, now: Instant) -> bool {
-        let interval = if waiting == 1 { 8 } else { 33 };
+        // A shallow burst should not force a high-refresh screen down to
+        // 30 FPS. Coalesce expensive copies more aggressively as it grows.
+        let interval = match waiting {
+            1 => 8,
+            2 => 16,
+            _ => 33,
+        };
         if waiting > 0
             && self.last.is_some_and(|last| now.duration_since(last) < Duration::from_millis(interval))
         {
@@ -30,7 +36,9 @@ pub(crate) fn backlog_limit(
 ) -> Option<usize> {
     let rate = requested.min(sustainable).max(1);
     let queued_ms = waiting.saturating_mul(1000) / rate;
-    let pressure = waiting >= 3 && queued_ms >= 100;
+    // At 120 FPS the old 100 ms threshold allowed twelve stale pictures.
+    // Keep the time guard at low rates, but react to four persistent frames.
+    let pressure = waiting >= 3 && (queued_ms >= 100 || waiting >= 4);
     let sustained = *previous_pressure && pressure;
     *previous_pressure = pressure;
     if !pressure || (!sustained && queued_ms < 300) {
@@ -39,6 +47,8 @@ pub(crate) fn backlog_limit(
     // A growing queue warrants a stronger brake after a second observation.
     let reduced = if queued_ms >= 300 || (sustained && queued_ms >= 250) {
         rate / 2
+    } else if queued_ms < 100 {
+        rate * 7 / 8
     } else {
         rate * 3 / 4
     };
@@ -149,6 +159,24 @@ mod tests {
     }
 
     #[test]
+    fn high_refresh_reacts_to_sustained_shallow_queues_only() {
+        for rate in [60, 90, 120] {
+            let mut pressure = false;
+            for waiting in [4, 0, 4, 1, 4] {
+                assert_eq!(backlog_limit(waiting, rate, 144, &mut pressure), None);
+            }
+            assert_eq!(backlog_limit(4, rate, 144, &mut pressure), Some(rate * 7 / 8));
+            assert_eq!(backlog_limit(0, rate, 144, &mut pressure), None);
+        }
+        let now = Instant::now();
+        let mut p = Presenter::default();
+        assert!(p.should_present(2, now));
+        assert!(!p.should_present(2, now + Duration::from_millis(8)));
+        assert!(p.should_present(2, now + Duration::from_millis(16)));
+        assert!(p.should_present(0, now + Duration::from_millis(17)));
+    }
+
+    #[test]
     fn sustained_quarter_second_backlog_brakes_early() {
         let mut pressure = false;
         assert_eq!(backlog_limit(8, 30, 60, &mut pressure), None);
@@ -215,7 +243,10 @@ impl RouteProbe {
 // Restore gradually after a deep reduction. Don't jump from, for example,
 // 5 FPS straight back to 60 on a pair of good replies.
 pub(crate) fn recovery_step(current: u32, target: u32) -> u32 {
-    current.saturating_add((current / 3).max(3)).min(target)
+    // Avoid a long tail at single-digit rates after a route change. Keep
+    // smaller probes when the final target would put more load on the link.
+    let minimum = if target <= 30 { 5 } else { 3 };
+    current.saturating_add((current / 3).max(minimum)).min(target)
 }
 
 #[cfg(test)]

@@ -803,7 +803,9 @@ get('quality-menu')?.addEventListener('click', event => {
   if (fps) {
     qualitySetting.fps = Number(fps);
     get('quality-menu').querySelectorAll('[data-fps]').forEach(el => {
-      el.classList.toggle('selected', el.getAttribute('data-fps') === fps);
+      const selected = el.getAttribute('data-fps') === fps;
+      el.classList.toggle('selected', selected);
+      el.setAttribute('aria-pressed', String(selected));
     });
   }
   if (current?.session) {
@@ -1005,7 +1007,7 @@ form.onsubmit = async event => {
     }
     const able = { h264: Boolean(decoders.h264), h265: Boolean(decoders.h265) };
     let decodeStrikes = 0;
-    let lastSeen = { decodeErrors: 0, rendered: 0 };
+    let lastSeen = { decodeErrors: 0, rendered: 0, decoded: 0, droppedStale: 0, ackTimeouts: 0 };
 
     const canvas = document.createElement('canvas');
     canvas.tabIndex = 0;
@@ -1020,18 +1022,23 @@ form.onsubmit = async event => {
         run.videoStats = stats;
         const pressure = run.live.takePressure();
         run.queuePeakMs = pressure.peakMs;
-        const fps = run.rate.sample(pressure, stats.fps, run.live.network.takeDelay());
+        const fps = document.hidden ? undefined : run.rate.sample(pressure, stats.fps, run.live.network.takeDelay(), {
+          decoded: stats.decoded - lastSeen.decoded,
+          dropped: stats.droppedStale - lastSeen.droppedStale,
+          timeouts: stats.ackTimeouts - lastSeen.ackTimeouts,
+          decodeMs: stats.decodeMs,
+        });
         if (fps !== undefined) {
           try { run.session.send(qualityMessage({ fps })); } catch { /* session ended */ }
         }
-        if (stats.rendered > 0) {
+        if (stats.rendered > 0 && !lastSeen.rendered) {
           canvas.dataset.rendered = 'true';
           statusEl.textContent = `${t('statusConnected')} · ${formatDeviceId(peerId)}`;
         }
         // Auto-fallback to VP9 if hardware H.264/H.265 fails repeatedly.
         const failing = stats.decodeErrors > lastSeen.decodeErrors && stats.rendered === lastSeen.rendered;
         if (stats.rendered > lastSeen.rendered) decodeStrikes = 0;
-        lastSeen = { decodeErrors: stats.decodeErrors, rendered: stats.rendered };
+        lastSeen = stats;
         if (failing && (stats.codec === 'h264' || stats.codec === 'h265') && able[stats.codec] && ++decodeStrikes >= 3) {
           decodeStrikes = 0;
           able[stats.codec] = false;
@@ -1050,7 +1057,7 @@ form.onsubmit = async event => {
       },
     });
 
-    run.live = new LiveVideoSink(worker, () => run.video.refresh());
+    run.live = new LiveVideoSink(worker, () => run.video.refresh(), { rate: run.rate });
     run.video = new VideoStream({
       sink: run.live,
       ackPolicy: 'streaming',

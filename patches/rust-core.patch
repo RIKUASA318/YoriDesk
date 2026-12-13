@@ -1329,14 +1329,17 @@ index d095d01..6950a55 100644
              conn_type,
              session_key,
 diff --git a/src/server/video_qos.rs b/src/server/video_qos.rs
-index 96ffa63..a553d1d 100644
+index 96ffa63..3257a33 100644
 --- a/src/server/video_qos.rs
 +++ b/src/server/video_qos.rs
-@@ -162,6 +162,12 @@ impl UserDelay {
+@@ -162,6 +162,15 @@ impl UserDelay {
              .filter(|level| *level > current_fps);
          match (self.good_samples, level) {
              (2 | 3, Some(level)) => {
-+                if self.rtt_calculator.get_rtt().unwrap_or_default() >= 100 || level > 30 {
++                // Two genuinely short round trips allow a fast restore. Low
++                // *excess* alone can still mean a long, congestible path.
++                let fast_path = self.delay_history.iter().all(|&ms| ms < 50);
++                if !fast_path && (self.rtt_calculator.get_rtt().unwrap_or_default() >= 100 || level > 30) {
 +                    let next = crate::reach_stream::recovery_step(current_fps, level);
 +                    if next < level {
 +                        return next;
@@ -1345,7 +1348,7 @@ index 96ffa63..a553d1d 100644
                  self.fps_before_congestion = None;
                  self.samples_since_restore = Some(0);
                  fps.max(level)
-@@ -188,7 +194,7 @@ impl UserDelay {
+@@ -188,7 +197,7 @@ impl UserDelay {
          let excess = delay.saturating_sub(self.rtt_calculator.get_rtt().unwrap_or_default());
          // A low-load sample does not establish capacity: require two clean replies
          // per step and abandon startup probing on the first sign of queue growth.
@@ -1354,7 +1357,7 @@ index 96ffa63..a553d1d 100644
              self.startup_good_samples = u8::MAX;
              return fps;
          }
-@@ -228,6 +234,15 @@ impl UserDelay {
+@@ -228,6 +237,15 @@ impl UserDelay {
          if !self.needs_bitrate_reduction() {
              return None;
          }
@@ -1370,7 +1373,26 @@ index 96ffa63..a553d1d 100644
          let excess = self.avg_delay();
          let confirmed = self.consecutive_bad_samples >= 3;
          Some(if excess < 200 {
-@@ -598,6 +613,29 @@ impl VideoQoS {
+@@ -420,6 +438,10 @@ impl VideoQoS {
+         }
+         if let Some(user) = self.users.get_mut(&id) {
+             user.custom_fps = Some(fps);
++            // The capture loop reads spf every frame. Honor a lower viewer
++            // budget now, without waiting for the next one-second QoS tick.
++            // Increases still go through normal startup and congestion control.
++            self.fps = self.fps.min(fps);
+         }
+     }
+
+@@ -429,6 +451,7 @@ impl VideoQoS {
+         }
+         if let Some(user) = self.users.get_mut(&id) {
+             user.auto_adjust_fps = Some(fps);
++            self.fps = self.fps.min(fps);
+         }
+     }
+
+@@ -598,6 +621,29 @@ impl VideoQoS {
      }
  
      pub fn user_delay_response_elapsed(&mut self, id: i32, elapsed: u128) {
@@ -1400,7 +1422,7 @@ index 96ffa63..a553d1d 100644
          let Some(user) = self.users.get_mut(&id) else {
              return;
          };
-@@ -685,7 +723,7 @@ impl VideoQoS {
+@@ -685,7 +731,7 @@ impl VideoQoS {
              .1
      }
  
@@ -1409,7 +1431,7 @@ index 96ffa63..a553d1d 100644
      fn min_ratio(&self) -> f32 {
          let current_bitrate = self.bitrate();
          let ratio_1mbps = if current_bitrate > 0 {
-@@ -704,13 +742,12 @@ impl VideoQoS {
+@@ -704,13 +750,12 @@ impl VideoQoS {
                  min.max(BR_MIN)
              }
              Quality::Balanced => {
@@ -1428,7 +1450,7 @@ index 96ffa63..a553d1d 100644
              }
              Quality::Low | Quality::Custom(_) => BR_MIN_HIGH_RESOLUTION,
          }
-@@ -969,6 +1006,29 @@ mod tests {
+@@ -969,6 +1014,51 @@ mod tests {
          assert_eq!(qos.fps(), FPS, "ordinary recovery can still reach the cap");
      }
  
@@ -1453,6 +1475,28 @@ index 96ffa63..a553d1d 100644
 +            qos.user_delay_response_elapsed(1, 1900);
 +            assert_eq!(qos.ratio(), reduced);
 +        }
++    }
++
++    #[test]
++    fn viewer_limits_brake_capture_before_the_next_network_sample() {
++        let mut qos = stable_qos();
++        qos.user_custom_fps(2, 5); // absent viewer
++        qos.user_custom_fps(1, 0);
++        assert_eq!(qos.fps(), FPS);
++        qos.user_custom_fps(1, 120);
++        assert_eq!(qos.fps(), FPS);
++        for _ in 0..15 {
++            qos.user_network_delay(1, 10);
++        }
++        assert_eq!(qos.fps(), 120);
++        qos.user_custom_fps(1, 90);
++        assert_eq!(qos.fps(), 90);
++        qos.user_auto_adjust_fps(1, 45);
++        assert_eq!(qos.fps(), 45);
++        qos.user_custom_fps(1, 120);
++        assert_eq!(qos.fps(), 45);
++        qos.user_network_delay(1, 10);
++        assert_eq!(qos.fps(), 45);
 +    }
 +
      mod adaptation;

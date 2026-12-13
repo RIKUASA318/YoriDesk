@@ -33,13 +33,32 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
     if (frame !== undefined) window.cancelAnimationFrame(frame);
     frame = undefined;
   }
+  // Ferry's wheel uses 100 CSS pixels per notch. Give a deliberate swipe a
+  // shorter first step, then use distance, not event count, for 60–120 Hz.
+  function scroll(gesture, dx, dy) {
+    const horizontal = Math.abs(dx) > Math.abs(dy);
+    const delta = horizontal ? dx : dy;
+    if (!delta) return;
+    const direction = Math.sign(delta);
+    if (gesture.horizontal !== horizontal || gesture.direction !== direction) {
+      gesture.horizontal = horizontal;
+      gesture.direction = direction;
+      gesture.remaining = 24;
+    }
+    gesture.remaining -= Math.abs(delta);
+    if (gesture.remaining > 0) return;
+    const steps = 1 + Math.floor(-gesture.remaining / 80);
+    gesture.remaining += steps * 80;
+    const pixels = direction * steps * 100;
+    input.scroll(horizontal ? pixels : 0, horizontal ? 0 : pixels);
+  }
   // A quick flick may add up to three notches. Stop on any new interaction.
   function glide(gesture, time) {
     if (gesture?.mode !== 'scroll' || time - gesture.time > 65 ||
         !window.requestAnimationFrame || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
     const speed = Math.hypot(gesture.vx, gesture.vy);
     if (!(speed > .52)) return;
-    const distance = Math.min(300, speed * 124);
+    const distance = Math.min(240, speed * 100);
     let last = 0;
     const began = performance.now();
     function step(now) {
@@ -48,7 +67,7 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
       if (signal.aborted || document.hidden || elapsed > 420) return;
       const t = Math.max(0, Math.min(1, elapsed / 360));
       const amount = (1 - Math.pow(1 - t, 3)) * distance;
-      if (amount > last) input.scroll((amount - last) * gesture.vx / speed, (amount - last) * gesture.vy / speed);
+      if (amount > last) scroll(gesture, (amount - last) * gesture.vx / speed, (amount - last) * gesture.vy / speed);
       last = amount;
       if (t < 1) frame = window.requestAnimationFrame(step);
     }
@@ -181,7 +200,7 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
         pair.vx = fresh ? dx / elapsed : .6 * dx / elapsed + .4 * pair.vx;
         pair.vy = fresh ? dy / elapsed : .6 * dy / elapsed + .4 * pair.vy;
         pair.time = e.timeStamp;
-        input.scroll(dx, dy);
+        scroll(pair, dx, dy);
       } else {
         // Panning can change finger spacing slightly. Keep fill until an intentional pinch.
         if (Math.abs(next.span - origin.span) > 8) filling = false;

@@ -100,7 +100,37 @@ test('two-finger swipes scroll only over the fitted image and pan when enlarged'
   swipe(400);
   phone.setZoom(2);
   swipe(400);
-  assert.deepEqual(sent, [['move', 200, 400], ['scroll', 0, 40]]);
+  assert.deepEqual(sent, [['move', 200, 400], ['scroll', 0, 100]]);
+});
+
+test('two-finger scrolling starts at 24 px and follows distance at either refresh rate', t => {
+  const { emit, sent } = session(t);
+  for (const step of [4, 2]) {
+    sent.length = 0;
+    const fingers = dy => [[110, 490 - dy], [220, 490 - dy]];
+    emit('start', fingers(0), 0);
+    for (let dy = step; dy <= 184; dy += step) {
+      emit('move', fingers(dy), dy * 1000 / 240);
+      const count = sent.filter(([kind]) => kind === 'scroll').length;
+      assert.equal(count, dy < 24 ? 0 : 1 + Math.floor((dy - 24) / 80));
+    }
+    emit('move', fingers(160), 820);
+    assert.deepEqual(sent.at(-1), ['scroll', 0, -100]);
+    emit('end', [], 910);
+  }
+});
+
+test('horizontal scroll and short cancelled swipes cannot leave vertical wheel residue', t => {
+  const { emit, sent } = session(t);
+  const start = [[140, 400], [240, 400]];
+  for (let i = 0; i < 3; i++) {
+    emit('start', start);
+    emit('move', [[140, 380], [240, 380]]);
+    emit('cancel', []);
+  }
+  emit('start', start);
+  emit('move', [[116, 400], [216, 400]]);
+  assert.deepEqual(sent.filter(([kind]) => kind === 'scroll'), [['scroll', 100, 0]]);
 });
 
 test('trackpad moves without pressing and supports tap, hold, drag and zoomed scrolling', t => {
@@ -124,7 +154,7 @@ test('trackpad moves without pressing and supports tap, hold, drag and zoomed sc
   emit('start', [[100,300],[120,300]]);
   emit('move', [[100,180],[120,180]], 70);
   emit('end', [], 80);
-  assert.deepEqual(sent.at(-1), ['scroll',0,120]);
+  assert.deepEqual(sent.at(-1), ['scroll',0,200]);
   assert.equal(zoom(), 2);
   phone.resize();
   assert.equal(zoom(), 1);

@@ -1,9 +1,10 @@
-// The host streams without a per-frame round trip. Keep the worker ordered,
-// with at most one batch in flight and a small, bounded compressed backlog.
-const MAX_FRAMES = 6;
+// WebCodecs consumes frames in order. Allow one worker post ahead so the
+// decoder can start the next picture while its previous reply is in transit.
+const BASE_FRAMES = 6;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_AGE_MS = 150;
 const MAX_BATCH = 3;
+const MAX_IN_FLIGHT = 4;
 
 const STALE_MS = 6000;
 const validRtt = ms => Number.isInteger(ms) && ms > 0 && ms <= 60000;
@@ -71,13 +72,15 @@ export function closeStatus(kind) {
 }
 
 export class LiveVideoSink {
-  constructor(worker, refresh, now = () => performance.now()) {
+  constructor(worker, refresh, { now = () => performance.now(), rate } = {}) {
     this.network = new NetworkHealth(now);
+    this.rate = rate;
     this.worker = worker;
     this.refresh = refresh;
     this.now = now;
     this.queue = [];
-    this.closed = this.busy = this.waitForKey = false;
+    this.closed = this.waitForKey = false;
+    this.batches = this.inFlight = 0;
     this.lastRefresh = -Infinity;
     this.retry = 0;
     this.generation = 0;
@@ -91,6 +94,7 @@ export class LiveVideoSink {
       // A new key starts an independent chain. Never skip a reference frame
       // and then pass the following deltas into the decoder.
       if (chunk.key) {
+        this.generation++;
         this.queue.length = 0;
         this.waitForKey = false;
         this.cancelRefresh();
@@ -99,10 +103,12 @@ export class LiveVideoSink {
       this.queue.push({ chunk, time });
       const age = time - this.queue[0].time;
       this.peakMs = Math.max(this.peakMs, age);
-      // On a long path a new key costs another RTT. Let one extra batch
-      // through for a tight burst only. Never extend the age or byte budget.
+      // Six pictures cover 100 ms at 60 FPS but just 50 ms at 120. Preserve
+      // short bursts at high rates without extending the age or byte limits.
+      const frames = Math.max(BASE_FRAMES, Math.ceil((this.rate?.cap ?? 60) / 10));
+      // On a long path a new key costs another RTT.
       const burst = age <= 50 && this.network.current >= 300;
-      const limit = burst ? MAX_FRAMES + MAX_BATCH : MAX_FRAMES;
+      const limit = Math.min(12, burst ? frames + MAX_BATCH : frames);
       if (this.queue.length > limit || age > MAX_AGE_MS ||
           this.queue.reduce((n, f) => n + f.chunk.data.byteLength, 0) > MAX_BYTES) {
         this.queue.length = 0;
@@ -118,10 +124,10 @@ export class LiveVideoSink {
     this.pump();
   }
 
-  async pump() {
-    if (this.busy) return;
-    this.busy = true;
-    while (!this.closed && this.queue.length) {
+  pump() {
+    // Keep the second slot usable while draining a burst, but count
+    // pictures as well as messages to bound work already in the decoder.
+    while (!this.closed && this.queue.length && this.batches < 2 && this.inFlight < MAX_IN_FLIGHT) {
       // Check again when a blocked decoder wakes up. There may be no new
       // packet to trigger the age check in submit(). Keep a usable key or the
       // last single update on an otherwise idle desktop.
@@ -133,28 +139,38 @@ export class LiveVideoSink {
         this.requestKey();
         break;
       }
-      const generation = this.generation;
       const { chunk, time } = this.queue.shift();
       // Never delay a lone frame to fill a batch. For a burst, the decoder
       // needs the references, but not a worker round trip for every delta.
       const batch = [chunk];
-      while (batch.length < MAX_BATCH && this.queue.length &&
+      const available = Math.min(MAX_BATCH, MAX_IN_FLIGHT - this.inFlight);
+      while (batch.length < available && this.queue.length &&
           this.queue[0].chunk.codec === chunk.codec) {
         batch.push(this.queue.shift().chunk);
       }
       this.peakMs = Math.max(this.peakMs, this.now() - time);
-      try {
-        await this.worker.submit(batch);
-      } catch {
-        // If a replacement key is already queued it can recover on its own.
-        if (generation !== this.generation || this.closed || this.queue[0]?.chunk.key) continue;
-        this.queue.length = 0;
-        this.resets++;
-        this.waitForKey = true;
-        this.requestKey();
-      }
+      void this.decode(batch, this.generation);
     }
-    this.busy = false;
+  }
+
+  async decode(batch, generation) {
+    this.batches++;
+    this.inFlight += batch.length;
+    try {
+      await this.worker.submit(batch);
+    } catch {
+      // A replacement key may already be decoding. Old errors cannot
+      // invalidate its deltas, or trigger two refreshes for the same failure.
+      if (generation !== this.generation || this.closed || this.waitForKey) return;
+      this.queue.length = 0;
+      this.resets++;
+      this.waitForKey = true;
+      this.requestKey();
+    } finally {
+      this.batches--;
+      this.inFlight -= batch.length;
+      this.pump();
+    }
   }
 
   requestKey() {
@@ -225,23 +241,29 @@ export class FrameRate {
     this.now = now;
     this.resetPath();
     this.cap = cap;
-    this.fps = Math.min(cap, 30);
+    // The host already ramps up from a low starting rate. A second 30 fps
+    // startup ceiling here ends that probe early, even on a healthy LAN.
+    this.fps = cap;
   }
 
   resetPath() {
     this.delays = [];
     this.lastReport = undefined;
+    this.probeAfter = 0;
     this.slow = this.good = 0;
   }
 
   setCap(cap) {
+    const limited = this.fps < this.cap || this.slow > 0;
     this.cap = cap;
-    this.fps = Math.min(cap, this.fps);
+    this.fps = limited ? Math.min(cap, this.fps) : cap;
+    this.probeAfter = 0;
     this.good = this.slow = 0;
   }
 
   // Called once per worker stats interval. Never count one delayed reply twice.
-  sample({ peakMs, resets }, renderedFps, delay) {
+  sample({ peakMs, resets }, renderedFps, delay, decoder = {}) {
+    const { decoded = 0, dropped = 0, decodeMs = 0, timeouts = 0 } = decoder;
     const now = this.now();
     if (this.lastReport !== undefined && now - this.lastReport >= STALE_MS) this.resetPath();
     const fresh = validRtt(delay);
@@ -251,14 +273,32 @@ export class FrameRate {
       if (this.delays.length > 20) this.delays.shift();
     }
     const excess = this.delays.length ? this.delays.at(-1) - Math.min(...this.delays) : 0;
-    const congested = peakMs >= 80 || (fresh && excess >= 120);
+    // At 120 FPS an 80 ms wait is nearly ten pictures. Detect persistent
+    // pressure in frame periods, including work discarded before rendering.
+    // An idle desktop or a slower source alone is not decoder overload.
+    const period = 1000 / this.fps;
+    const queueBudget = Math.min(80, 3 * period);
+    // At high rates even 15% discarded pictures can cost an entire extra
+    // frame's worth of work every few paints. Ignore tiny idle samples.
+    const displayLimited = decoded >= 8 && dropped >= Math.max(3, decoded * (this.fps > 60 ? 0.15 : 0.25));
+    const decoderBusy = decoded >= 8 && decodeMs >= period * 1.5 && peakMs >= period;
+    const congested = timeouts > 0 || displayLimited || decoderBusy ||
+      peakMs >= queueBudget || (fresh && excess >= 120);
     if (congested) this.slow++;
     else if (fresh || excess < 120) this.slow = 0;
     const before = this.fps;
     if (resets || this.slow >= 2) {
-      this.fps = Math.min(this.cap, Math.max(10, Math.floor(before * (resets ? 0.6 : 0.75))));
+      let target = Math.floor(before * (resets ? 0.6 : 0.75));
+      // A high-refresh panel may still run browser animation frames at 60 Hz.
+      // Give rendering time to settle before probing higher rates again.
+      if (displayLimited && renderedFps >= 24) {
+        target = Math.min(target, Math.ceil(renderedFps / 5) * 5);
+        this.probeAfter = now + 15000;
+      }
+      this.fps = Math.min(this.cap, Math.max(10, target));
       this.slow = this.good = 0;
-    } else if (peakMs < 40 && excess < 60 && renderedFps >= this.fps * 0.65) {
+    } else if (!congested && now >= this.probeAfter && peakMs < queueBudget / 2 && excess < 60 &&
+        renderedFps >= this.fps * 0.8 && dropped <= decoded * 0.1) {
       if (++this.good >= 4) {
         this.fps = Math.min(this.cap, before + Math.max(3, Math.round(before / 4)));
         this.good = 0;
