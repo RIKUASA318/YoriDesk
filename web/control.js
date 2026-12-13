@@ -828,8 +828,11 @@ function finish(run, message, tone = 'idle') {
   }
   dockEndButton(false);
   setStatus(message, tone);
-  const clipRemote = get('clip-remote');
-  if (clipRemote) clipRemote.value = '';
+  // Neither clipboard pane belongs to the next computer.
+  for (const id of ['clip-remote', 'clip-send-text']) {
+    const field = get(id);
+    if (field) field.value = '';
+  }
   get('clip-dot').hidden = true;
   get('display-select').hidden = true;
 }

@@ -3,6 +3,16 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 
+// Recheck the live state on click. A stale exit action must never turn privacy
+// back on, and a switch to view-only must still allow restoring the host display.
+bool canRequestPrivacyChange({
+  required bool active,
+  required bool turnOn,
+  required bool viewOnly,
+  required bool permitted,
+}) =>
+    active != turnOn && (!turnOn || (permitted && !viewOnly));
+
 const _purple = Color(0xff5b3fd1);
 const _purpleLight = Color(0xff8b74ff);
 const _teal = Color(0xff087d74);

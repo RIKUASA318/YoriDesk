@@ -1,8 +1,9 @@
 // The host streams without a per-frame round trip. Keep the worker ordered,
-// with at most one decode in flight and a small, bounded compressed backlog.
+// with at most one batch in flight and a small, bounded compressed backlog.
 const MAX_FRAMES = 6;
 const MAX_BYTES = 8 * 1024 * 1024;
 const MAX_AGE_MS = 150;
+const MAX_BATCH = 3;
 
 export class LiveVideoSink {
   constructor(worker, refresh, now = () => performance.now()) {
@@ -12,6 +13,7 @@ export class LiveVideoSink {
     this.queue = [];
     this.closed = this.busy = this.waitForKey = false;
     this.lastRefresh = -Infinity;
+    this.retry = 0;
     this.generation = 0;
     this.peakMs = this.resets = 0;
   }
@@ -48,9 +50,16 @@ export class LiveVideoSink {
     while (!this.closed && this.queue.length) {
       const generation = this.generation;
       const { chunk, time } = this.queue.shift();
+      // Never delay a lone frame to fill a batch. For a burst, the decoder
+      // needs the references, but not a worker round trip for every delta.
+      const batch = [chunk];
+      while (batch.length < MAX_BATCH && this.queue.length &&
+          this.queue[0].chunk.codec === chunk.codec) {
+        batch.push(this.queue.shift().chunk);
+      }
       this.peakMs = Math.max(this.peakMs, this.now() - time);
       try {
-        await this.worker.submit([chunk]);
+        await this.worker.submit(batch);
       } catch {
         // If a replacement key is already queued it can recover on its own.
         if (generation !== this.generation || this.closed || this.queue[0]?.chunk.key) continue;
@@ -67,19 +76,29 @@ export class LiveVideoSink {
     if (this.timer !== undefined || this.closed) return;
     const delay = this.lastRefresh + 1000 - this.now();
     if (delay > 0) {
-      this.timer = setTimeout(() => {
-        this.timer = undefined;
-        if (this.waitForKey) this.requestKey();
-      }, delay);
+      this.scheduleRefresh(delay);
       return;
     }
     this.lastRefresh = this.now();
     this.refresh();
+    // An idle desktop may not send another delta after a lost refresh.
+    // Back off and stop retrying rather than saturating a slow relay.
+    if (!this.closed && this.waitForKey && this.retry < 3) {
+      this.scheduleRefresh(1500 * 2 ** this.retry++);
+    }
+  }
+
+  scheduleRefresh(delay) {
+    this.timer = setTimeout(() => {
+      this.timer = undefined;
+      if (this.waitForKey) this.requestKey();
+    }, delay);
   }
 
   cancelRefresh() {
     clearTimeout(this.timer);
     this.timer = undefined;
+    this.retry = 0;
   }
 
   switchDisplay() {
@@ -87,6 +106,7 @@ export class LiveVideoSink {
     this.queue.length = 0;
     this.waitForKey = true;
     this.cancelRefresh();
+    if (!this.closed) this.scheduleRefresh(1500);
     this.peakMs = this.resets = 0;
   }
 

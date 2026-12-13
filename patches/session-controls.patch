@@ -13,20 +13,150 @@ index c357a98..32f57b0 100644
    // (Pin, Close), plus actions with no toolbar entry at all (Fullscreen —
    // driven by callback, not menu; Toggle Toolbar / tab navigation — tab
 diff --git a/flutter/lib/common/widgets/toolbar.dart b/flutter/lib/common/widgets/toolbar.dart
-index 6769847..20f7730 100644
+index 6769847..39b34e1 100644
 --- a/flutter/lib/common/widgets/toolbar.dart
 +++ b/flutter/lib/common/widgets/toolbar.dart
-@@ -1293,7 +1293,9 @@ List<TToggleMenu> toolbarPrivacyMode(
-                 toggleFunc(sessionId, option);
-               }
-             : null,
--        child: Text(translate('Privacy mode')));
-+        child: Text(translate(targetImplKey == 'privacy_mode_impl_virtual_display'
-+            ? 'privacy_virtual_display_label'
-+            : 'Privacy mode')));
+@@ -7,6 +7,7 @@ import 'package:flutter_hbb/common.dart';
+ import 'package:flutter_hbb/common/shared_state.dart';
+ import 'package:flutter_hbb/common/widgets/dialog.dart';
+ import 'package:flutter_hbb/common/widgets/login.dart';
++import 'package:flutter_hbb/common/widgets/reach_session.dart' show canRequestPrivacyChange;
+ import 'package:flutter_hbb/consts.dart';
+ import 'package:flutter_hbb/desktop/widgets/remote_toolbar.dart';
+ import 'package:flutter_hbb/models/model.dart';
+@@ -1277,78 +1278,64 @@ List<TToggleMenu> toolbarPrivacyMode(
+     return false;
    }
 
-   final privacyModeImpls =
+-  getDefaultMenu(Future<void> Function(SessionID sid, String opt) toggleFunc,
+-      String targetImplKey) {
+-    final enabled = !ffiModel.viewOnly &&
+-        (hasPrivacyModePermission || privacyModeState.isNotEmpty);
++  final impls = pi.platformAdditions[kPlatformAdditionsSupportedPrivacyModeImpl]
++      as List<dynamic>?;
++  final activeKey = privacyModeState.value;
++
++  TToggleMenu entry(String key, String label, {bool legacy = false}) {
++    bool isActive() => legacy
++        ? privacyModeState.isNotEmpty
++        : privacyModeState.value == key;
++    bool canRequest(bool on) => canRequestPrivacyChange(
++          active: isActive(),
++          turnOn: on,
++          viewOnly: ffiModel.viewOnly,
++          permitted: ffiModel.permissions['privacy_mode'] != false,
++        );
++
++    final active = isActive();
++    final text = Text(translate(label));
+     return TToggleMenu(
+-        value: privacyModeState.isNotEmpty,
+-        onChanged: enabled
+-            ? (value) {
+-                if (value == null) return;
+-                if (!checkDisplayAllowedForPrivacyMode(targetImplKey, value)) {
+-                  return;
+-                }
+-                final option = 'privacy-mode';
+-                toggleFunc(sessionId, option);
++      value: active,
++      child: key == 'privacy_mode_impl_virtual_display'
++          ? Tooltip(message: translate('privacy_remote_display_hint'), child: text)
++          : text,
++      onChanged: canRequest(!active)
++          ? (value) {
++              if (value == null || value == active || !canRequest(value)) return;
++              if (!checkDisplayAllowedForPrivacyMode(key, value)) return;
++              if (legacy) {
++                bind.sessionToggleOption(sessionId: sessionId, value: 'privacy-mode');
++              } else {
++                bind.sessionTogglePrivacyMode(
++                    sessionId: sessionId, implKey: key, on: value);
+               }
+-            : null,
+-        child: Text(translate('Privacy mode')));
+-  }
+-
+-  final privacyModeImpls =
+-      pi.platformAdditions[kPlatformAdditionsSupportedPrivacyModeImpl]
+-          as List<dynamic>?;
+-  if (privacyModeImpls == null) {
+-    return [
+-      getDefaultMenu((sid, opt) async {
+-        bind.sessionToggleOption(sessionId: sid, value: opt);
+-        togglePrivacyModeTime = DateTime.now();
+-      }, kPrivacyModeImplMag)
+-    ];
+-  }
+-  if (privacyModeImpls.isEmpty) {
+-    return [];
++              togglePrivacyModeTime = DateTime.now();
++            }
++          : null,
++    );
+   }
+
+-  if (privacyModeImpls.length == 1) {
+-    final implKey = (privacyModeImpls[0] as List<dynamic>)[0] as String;
+-    return [
+-      getDefaultMenu((sid, opt) async {
+-        bind.sessionTogglePrivacyMode(
+-            sessionId: sid, implKey: implKey, on: privacyModeState.isEmpty);
+-        togglePrivacyModeTime = DateTime.now();
+-      }, implKey)
+-    ];
+-  } else {
+-    final visibleImpls = hasPrivacyModePermission
+-        ? privacyModeImpls
+-        : privacyModeImpls.where((e) {
+-            final implKey = (e as List<dynamic>)[0] as String;
+-            return privacyModeState.value == implKey;
+-          }).toList();
+-    return visibleImpls.map((e) {
+-      final implKey = (e as List<dynamic>)[0] as String;
+-      final implName = (e)[1] as String;
+-      final enabled = !ffiModel.viewOnly &&
+-          (hasPrivacyModePermission || privacyModeState.value == implKey);
+-      return TToggleMenu(
+-          child: Text(translate(implName)),
+-          value: privacyModeState.value == implKey,
+-          onChanged: enabled
+-              ? (value) {
+-                  if (value == null) return;
+-                  if (value && !hasPrivacyModePermission) return;
+-                  if (!checkDisplayAllowedForPrivacyMode(implKey, value)) {
+-                    return;
+-                  }
+-                  togglePrivacyModeTime = DateTime.now();
+-                  bind.sessionTogglePrivacyMode(
+-                      sessionId: sessionId, implKey: implKey, on: value);
+-                }
+-              : null);
+-    }).toList();
+-  }
++  if (impls == null) {
++    // Old peers only accept a toggle, without an explicit target state.
++    return [entry(kPrivacyModeImplMag, 'Privacy mode', legacy: true)];
++  }
++  // If capabilities changed, keep only the original session's exit action.
++  // Never substitute a different implementation or offer a new activation.
++  if (activeKey.isNotEmpty &&
++      (!hasPrivacyModePermission || ffiModel.viewOnly ||
++          !impls.any((e) => e[0] == activeKey))) {
++    return [entry(activeKey, 'Exit privacy mode')];
++  }
++  return impls.map((e) {
++    final key = e[0] as String;
++    final label = impls.length > 1
++        ? e[1] as String
++        : key == 'privacy_mode_impl_virtual_display'
++            ? 'privacy_virtual_display_label'
++            : 'Privacy mode';
++    return entry(key, label);
++  }).toList();
+ }
+
+ List<TToggleMenu> toolbarKeyboardToggles(FFI ffi) {
 diff --git a/flutter/lib/desktop/pages/server_page.dart b/flutter/lib/desktop/pages/server_page.dart
 index f41468c..60c0ff9 100644
 --- a/flutter/lib/desktop/pages/server_page.dart
@@ -851,18 +981,21 @@ index 1231d4e..569a69d 100644
              reload_from_raw(&raw, platform, false);
              let active = current();
 diff --git a/src/lang/cn.rs b/src/lang/cn.rs
-index 60a0788..fa3953b 100644
+index 60a0788..2d2bf05 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -754,8 +754,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -754,8 +754,15 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("True color (4:4:4)", "真彩模式（4:4:4）"),
          ("Enable blocking user input", "允许阻止用户输入"),
          ("id_input_tip", "可以输入 ID、直连 IP，或域名和端口号（<域名>:<端口号>）。\n要访问另一台服务器上的设备，请附加服务器地址（<ID>@<服务器地址>?key=<密钥>）。比如，\n9123456234@192.168.16.1:21117?key=5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=。\n要访问公共服务器上的设备，请输入 \"<ID>@public\"，无需密钥。\n\n如果您想要在首次连接时，强制走中继连接，请在 ID 的后面添加 \"/r\"，例如，\"9123456234/r\"。"),
 -        ("privacy_mode_impl_mag_tip", "模式 1"),
 -        ("privacy_mode_impl_virtual_display_tip", "模式 2"),
 +        ("privacy_mode_impl_mag_tip", "屏幕遮罩"),
-+        ("privacy_mode_impl_virtual_display_tip", "虚拟显示器"),
-+        ("privacy_virtual_display_label", "隐私模式（虚拟显示器）"),
++        ("privacy_mode_impl_virtual_display_tip", "显示器黑屏"),
++        ("privacy_virtual_display_label", "隐私模式（显示器黑屏）"),
++        ("privacy_local_display_hint", "对方开启后，本机屏幕会变黑或显示“无信号”。按 Ctrl + P 恢复显示，连接继续。"),
++        ("privacy_remote_display_hint", "对方的屏幕会变黑或显示“无信号”。对方可按 Ctrl + P 恢复显示。"),
++        ("privacy_local_exit_unavailable", "对方电脑无法启用本机退出快捷键，已取消隐私模式。"),
 +        ("privacy_overlay_unavailable", "被控端无法使用屏幕遮罩。请更新被控端，或在控制中心查看可用的隐私模式。"),
 +        ("privacy_display_unchanged", "无法切换显示器。被控端的屏幕可能仍然可见，请先在被控端检查显示设置。"),
 +        ("privacy_activation_failed", "无法启用隐私模式。请检查被控端的服务、虚拟显示器驱动和显示设置。"),
@@ -870,18 +1003,21 @@ index 60a0788..fa3953b 100644
          ("Exit privacy mode", "退出隐私模式"),
          ("idd_not_support_under_win10_2004_tip", "不支持 Indirect display driver 。需要 Windows 10 版本 2004 及更高的版本。"),
 diff --git a/src/lang/en.rs b/src/lang/en.rs
-index 306ee6a..87c4b6c 100644
+index 306ee6a..e8a6855 100644
 --- a/src/lang/en.rs
 +++ b/src/lang/en.rs
-@@ -189,8 +189,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -189,8 +189,15 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("doc_fix_wayland", "https://rustdesk.com/docs/en/client/linux/#x11-required"),
          ("display_is_plugged_out_msg", "The display is plugged out, switch to the first display."),
          ("id_input_tip", "You can input an ID, a direct IP, or a domain with a port (<domain>:<port>).\nIf you want to access a device on another server, please append the server address (<id>@<server_address>?key=<key_value>), for example,\n9123456234@192.168.16.1:21117?key=5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=.\nIf you want to access a device on a public server, please input \"<id>@public\", the key is not needed for public server.\n\nIf you want to force the use of a relay connection on the first connection, add \"/r\" at the end of the ID, for example, \"9123456234/r\"."),
 -        ("privacy_mode_impl_mag_tip", "Mode 1"),
 -        ("privacy_mode_impl_virtual_display_tip", "Mode 2"),
 +        ("privacy_mode_impl_mag_tip", "Screen overlay"),
-+        ("privacy_mode_impl_virtual_display_tip", "Virtual display"),
-+        ("privacy_virtual_display_label", "Privacy mode (virtual display)"),
++        ("privacy_mode_impl_virtual_display_tip", "Blank screen"),
++        ("privacy_virtual_display_label", "Privacy mode (blank screen)"),
++        ("privacy_local_display_hint", "When activated remotely, this screen may go black or show “No signal”. Press Ctrl + P to restore the display without disconnecting."),
++        ("privacy_remote_display_hint", "The remote screen may go black or show “No signal”. Press Ctrl + P on the remote computer to restore its display."),
++        ("privacy_local_exit_unavailable", "Privacy mode was canceled because the local exit shortcut could not be enabled on the remote computer."),
 +        ("privacy_overlay_unavailable", "Screen overlay is unavailable on the remote PC. Update the remote app or check available methods in Control Center."),
 +        ("privacy_display_unchanged", "The display switch failed. The remote screen may still be visible. Check the display settings on the remote PC."),
 +        ("privacy_activation_failed", "Privacy mode could not start. Check the remote service, virtual display driver and display settings."),
@@ -889,18 +1025,21 @@ index 306ee6a..87c4b6c 100644
          ("input_source_1_tip", "Input source 1"),
          ("input_source_2_tip", "Input source 2"),
 diff --git a/src/lang/ja.rs b/src/lang/ja.rs
-index 481baa4..1a2d710 100644
+index 481baa4..7aff945 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
-@@ -755,8 +755,12 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -755,8 +755,15 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("True color (4:4:4)", "True Color (4:4:4)"),
          ("Enable blocking user input", "ユーザー入力のブロックを有効化する"),
          ("id_input_tip", "ID、IPアドレス、またはドメインとポート番号(<ドメイン>:<ポート>)を使用できます。\n他のサーバーのデバイスにアクセスしたい場合は、サーバーアドレス(<id>@<サーバーアドレス>?key=<キーの値>)を追加してください。 \n(例: 9123456234@192.168.16.1:21117?key=5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=)\nパブリックサーバーのデバイスに接続したい場合は、「<id>@public」のように入力してください。パブリックサーバーの場合、キーは不要です。\n\n初回接続で中継接続を行いたい場合は、「9123456234/r」のように末尾に「/r」を付けてください。"),
 -        ("privacy_mode_impl_mag_tip", "モード 1"),
 -        ("privacy_mode_impl_virtual_display_tip", "モード 2"),
 +        ("privacy_mode_impl_mag_tip", "画面マスク"),
-+        ("privacy_mode_impl_virtual_display_tip", "仮想ディスプレイ"),
-+        ("privacy_virtual_display_label", "プライバシーモード（仮想ディスプレイ）"),
++        ("privacy_mode_impl_virtual_display_tip", "画面を暗くする"),
++        ("privacy_virtual_display_label", "プライバシーモード（画面を暗くする）"),
++        ("privacy_local_display_hint", "接続元が有効にすると、画面が黒くなるか「信号なし」と表示されます。Ctrl + P で接続を維持したまま画面を戻せます。"),
++        ("privacy_remote_display_hint", "接続先の画面が黒くなるか「信号なし」と表示されます。接続先で Ctrl + P を押すと元に戻ります。"),
++        ("privacy_local_exit_unavailable", "接続先で解除用ショートカットを設定できなかったため、プライバシーモードを中止しました。"),
 +        ("privacy_overlay_unavailable", "接続先で画面マスクを利用できません。接続先を更新するか、コントロールセンターで利用可能な方式を確認してください。"),
 +        ("privacy_display_unchanged", "画面を切り替えられませんでした。接続先の画面が見えている可能性があります。接続先のディスプレイ設定を確認してください。"),
 +        ("privacy_activation_failed", "接続先のサービス、仮想ディスプレイドライバー、画面設定を確認してください。"),
@@ -1271,3 +1410,56 @@ index d9075b0..f86c72c 100644
 
      pub fn send_selected_session_id(&self, sid: String) {
          if let Ok(sid) = sid.parse::<u32>() {
+diff --git a/src/privacy_mode/win_virtual_display.rs b/src/privacy_mode/win_virtual_display.rs
+index d23c4c6..f7a6751 100644
+--- a/src/privacy_mode/win_virtual_display.rs
++++ b/src/privacy_mode/win_virtual_display.rs
+@@ -625,12 +625,15 @@ impl PrivacyMode for PrivacyModeImpl {
+
+         check_current_displays()?;
+
+-        // OpenInputDesktop and block the others' input ?
++        // The local Ctrl+P exit must be available. Keep rollback armed until
++        // setup succeeds so a failure restores the original desktop.
++        if let Err(err) = super::win_input::hook() {
++            log::warn!("Local privacy exit unavailable: {}", err);
++            bail!("privacy_local_exit_unavailable");
++        }
+         guard.conn_id = conn_id;
+         guard.succeeded = true;
+
+-        allow_err!(super::win_input::hook());
+-
+         Ok(true)
+     }
+
+@@ -640,7 +643,8 @@ impl PrivacyMode for PrivacyModeImpl {
+         state: Option<PrivacyModeState>,
+     ) -> ResultType<()> {
+         self.check_off_conn_id(conn_id)?;
+-        super::win_input::unhook()?;
++        // Always attempt display recovery, even if input cleanup fails.
++        let release_input = super::win_input::unhook();
+         let _tmp_ignore_changed_holder = crate::display_service::temp_ignore_displays_changed();
+         self.restore();
+         // We need to force restore the registry connectivity.
+@@ -649,8 +653,9 @@ impl PrivacyMode for PrivacyModeImpl {
+
+         if self.conn_id != INVALID_PRIVACY_MODE_CONN_ID {
+             if let Some(state) = state {
++                // A local Ctrl+P uses id 0, which would broadcast to every session.
+                 allow_err!(super::set_privacy_mode_state(
+-                    conn_id,
++                    self.conn_id,
+                     state,
+                     PRIVACY_MODE_IMPL.to_string(),
+                     1_000
+@@ -659,7 +664,7 @@ impl PrivacyMode for PrivacyModeImpl {
+             self.conn_id = INVALID_PRIVACY_MODE_CONN_ID.to_owned();
+         }
+
+-        Ok(())
++        release_input
+     }
+
+     #[inline]

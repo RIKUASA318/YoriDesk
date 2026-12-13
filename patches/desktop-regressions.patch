@@ -1,0 +1,301 @@
+diff --git a/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_constants.dart b/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_constants.dart
+index aa162c5..a33e6ae 100644
+--- a/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_constants.dart
++++ b/flutter/lib/common/widgets/keyboard_shortcuts/shortcut_constants.dart
+@@ -31,7 +31,6 @@ const kShortcutActionsRunOnKeyUp = {
+   kShortcutActionSwitchTabPrev,
+   kShortcutActionRestartRemote,
+   kShortcutActionSwitchSides,
+-  kShortcutActionToggleChat,
+ };
+ const kShortcutActionToggleMute = 'toggle_mute';
+ const kShortcutActionPinToolbar = 'pin_toolbar';
+@@ -112,7 +111,6 @@ final List<Map<String, Object>> kDefaultShortcutBindings = [
+     // unverified; Mute can be rebound to a chord that reaches the app.
+     [kShortcutActionToggleMute,             's'],
+     [kShortcutActionToggleBlockInput,       'i'],
+-    [kShortcutActionToggleChat,             'c'],
+   ])
+     {
+       'action': entry[0],
+diff --git a/flutter/lib/models/shortcut_model.dart b/flutter/lib/models/shortcut_model.dart
+index 3e895a8..fb5db2b 100644
+--- a/flutter/lib/models/shortcut_model.dart
++++ b/flutter/lib/models/shortcut_model.dart
+@@ -93,7 +93,9 @@ class ShortcutModel {
+   /// belongs to RustDesk and is never forwarded to the remote.
+   void onTriggered(String actionId) {
+     if (parent.target?.closed != false) return;
+-    if (actionId.startsWith('reach_local_only_')) return;
++    if (actionId.startsWith('reach_local_only_') ||
++        actionId == kShortcutActionToggleChat ||
++        actionId == kShortcutActionToggleVoiceCall) return;
+     final option = _toolbarOptionForShortcut[actionId];
+     if (option != null && bind.mainGetBuildinOption(key: option) == 'Y') {
+       return;
+@@ -266,7 +268,12 @@ class ShortcutConfig {
+     final hidden = allActionEntries(kKeyboardShortcutActionGroups)
+         .map((entry) => entry.id)
+         .where((id) => !visible.contains(id))
+-        .toSet()..add(kShortcutActionToggleChat);
++        .toSet()
++      ..add(kShortcutActionToggleChat);
++    // Old profiles may contain actions no longer listed in Settings.
++    if (!capabilities.includeVoiceCallShortcut) {
++      hidden.add(kShortcutActionToggleVoiceCall);
++    }
+     return ShortcutConfig._(
+       enabled,
+       passThrough,
+diff --git a/flutter/test/account_password_login_test.dart b/flutter/test/account_password_login_test.dart
+index ffb3ad8..3c9ff2c 100644
+--- a/flutter/test/account_password_login_test.dart
++++ b/flutter/test/account_password_login_test.dart
+@@ -145,6 +145,14 @@ void main() {
+     await tester.pumpAndSettle();
+     expect(find.byType(LinearProgressIndicator), findsNothing);
+     expect(unavailable, findsOneWidget);
++    expect(find.text('Retry'), findsOneWidget);
++    // The next request gets the provider from the fixture. Verify recovery.
++    binding.loginOptionsResponse = null;
++    await tester.tap(find.text('Retry'));
++    await tester.pumpAndSettle();
+     expect(find.text('Retry'), findsNothing);
++    expect(unavailable, findsNothing);
++    expect(find.text('Continue with Microsoft'), findsOneWidget);
++    expect(find.byType(TextField), findsNothing);
+   });
+ }
+diff --git a/flutter/test/fixtures/default_keyboard_shortcuts.json b/flutter/test/fixtures/default_keyboard_shortcuts.json
+index 121fd61..284ebf1 100644
+--- a/flutter/test/fixtures/default_keyboard_shortcuts.json
++++ b/flutter/test/fixtures/default_keyboard_shortcuts.json
+@@ -6,6 +6,5 @@
+   {"action": "screenshot",                "mods": ["primary", "alt", "shift"], "key": "p"},
+   {"action": "toggle_show_remote_cursor", "mods": ["primary", "alt", "shift"], "key": "m"},
+   {"action": "toggle_mute",               "mods": ["primary", "alt", "shift"], "key": "s"},
+-  {"action": "toggle_block_input",        "mods": ["primary", "alt", "shift"], "key": "i"},
+-  {"action": "toggle_chat",               "mods": ["primary", "alt", "shift"], "key": "c"}
++  {"action": "toggle_block_input",        "mods": ["primary", "alt", "shift"], "key": "i"}
+ ]
+diff --git a/flutter/test/fixtures/key_up_shortcut_actions.json b/flutter/test/fixtures/key_up_shortcut_actions.json
+index e916844..2c5282b 100644
+--- a/flutter/test/fixtures/key_up_shortcut_actions.json
++++ b/flutter/test/fixtures/key_up_shortcut_actions.json
+@@ -3,6 +3,5 @@
+   "switch_tab_next",
+   "switch_tab_prev",
+   "restart_remote",
+-  "switch_sides",
+-  "toggle_chat"
++  "switch_sides"
+ ]
+diff --git a/flutter/test/keyboard_shortcuts_test.dart b/flutter/test/keyboard_shortcuts_test.dart
+index 58b570e..535b2cf 100644
+--- a/flutter/test/keyboard_shortcuts_test.dart
++++ b/flutter/test/keyboard_shortcuts_test.dart
+@@ -463,6 +463,22 @@ void main() {
+     expect(saved.forPlatform(capabilities()).bindings, saved.bindings);
+   });
+
++  test('retired actions do not consume keys from an existing profile', () {
++    final saved = ShortcutConfig.parse(jsonEncode({
++      'enabled': true,
++      'bindings': [
++        for (final action in [kShortcutActionToggleChat, kShortcutActionToggleVoiceCall])
++          {'action': action, 'mods': ['primary'], 'key': 'c'},
++      ],
++    }));
++    expect(saved.bindings, hasLength(2));
++    expect(saved.forPlatform(capabilities(includeVoiceCallShortcut: false)).bindings, isEmpty);
++    for (final action in [kShortcutActionToggleChat, kShortcutActionToggleVoiceCall]) {
++      expect(kDefaultShortcutBindings.map((entry) => entry['action']), isNot(contains(action)));
++      expect(kShortcutActionsRunOnKeyUp, isNot(contains(action)));
++    }
++  });
++
+   test('non-US layouts record and match the physical key', () {
+     // AZERTY: the key labelled "A" sits where US QWERTY has Q. The native
+     // matcher only sees the physical position (USB HID usage), so the
+diff --git a/flutter/test/local_flutter_shortcuts_test.dart b/flutter/test/local_flutter_shortcuts_test.dart
+index 6b06520..6c330c0 100644
+--- a/flutter/test/local_flutter_shortcuts_test.dart
++++ b/flutter/test/local_flutter_shortcuts_test.dart
+@@ -110,7 +110,7 @@ void main() {
+
+   for (final action in [
+     kShortcutActionToggleViewOnly,
+-    kShortcutActionToggleChat,
++    kShortcutActionCloseTab,
+     if (!kIsWeb) kShortcutActionSendClipboardKeystrokes,
+   ]) {
+     test('$action cleanup skips released keys and cancels after session close',
+diff --git a/flutter/test/shortcut_model_test.dart b/flutter/test/shortcut_model_test.dart
+index 28aef7e..55917e6 100644
+--- a/flutter/test/shortcut_model_test.dart
++++ b/flutter/test/shortcut_model_test.dart
+@@ -1,7 +1,6 @@
+ import 'dart:async';
+ import 'dart:convert';
+
+-import 'package:dash_chat_2/dash_chat_2.dart';
+ import 'package:flutter/material.dart';
+ import 'package:flutter/services.dart';
+ import 'package:flutter_test/flutter_test.dart';
+@@ -284,37 +283,41 @@ void main() {
+     (kOptionHideToolbarDisplaySettings, kShortcutActionToggleMute),
+     (kOptionHideToolbarKeyboardSettings, kShortcutActionKeyboardModeMap),
+   ]) {
+-    test('$option blocks $action but allows text chat',
++    test('$option blocks $action without blocking unrelated actions',
+         () async {
+       final binding = _ToolbarBinding();
+       platformFFI.setBindingForTesting(binding);
+       final calls = <String>[];
+       model.register(action, () => calls.add(action));
++      model.register('unrelated', () => calls.add('unrelated'));
+       model.register(kShortcutActionToggleChat, () => calls.add('chat'));
++      model.register(kShortcutActionToggleVoiceCall, () => calls.add('call'));
+       model.onTriggered(action);
+       await pumpEventQueue();
+       binding.option = option;
+       model.onTriggered(action);
++      model.onTriggered('unrelated');
+       model.onTriggered(kShortcutActionToggleChat);
++      model.onTriggered(kShortcutActionToggleVoiceCall);
+       await pumpEventQueue();
+-      expect(calls, [action, 'chat']);
++      expect(calls, [action, 'unrelated']);
+     });
+   }
+
+-  test('the voice call shortcut respects the toolbar option', () async {
++  test('the retired voice shortcut stays inactive with either toolbar setting', () async {
+     final binding = _ToolbarBinding();
+     platformFFI.setBindingForTesting(binding);
+     registerSessionShortcutActions(session);
+     model.onTriggered(kShortcutActionToggleVoiceCall);
+     await pumpEventQueue();
+-    expect(binding.voiceCallRequests, 1);
++    expect(binding.voiceCallRequests, 0);
+     binding.option = kOptionHideToolbarVoiceCall;
+     model.onTriggered(kShortcutActionToggleVoiceCall);
+     await pumpEventQueue();
+-    expect(binding.voiceCallRequests, 1);
++    expect(binding.voiceCallRequests, 0);
+   });
+
+-  test('fresh Chat shortcut sends through its outgoing session', () async {
++  test('the retired chat shortcut neither opens a panel nor sends a message', () async {
+     final binding = _ChatBinding();
+     platformFFI.setBindingForTesting(binding);
+     final chat = session.chatModel;
+@@ -329,15 +332,11 @@ void main() {
+
+     model.onTriggered(kShortcutActionToggleChat);
+     await pumpEventQueue();
+-    chat.send(ChatMessage(
+-        text: 'first message', user: chat.me, createdAt: DateTime.now()));
+-    await pumpEventQueue();
+-
+-    expect(binding.sent, [(session.sessionId, 'first message')]);
++    expect(binding.sent, isEmpty);
+     expect(binding.cmSent, isEmpty);
+-    expect(chat.opened, [MessageKey(session.id, ChatModel.clientModeID)]);
+-    expect(
+-        chat.messages.keys, [MessageKey(session.id, ChatModel.clientModeID)]);
++    expect(chat.opened, isEmpty);
++    expect(chat.messages, isEmpty);
++    expect(chat.currentKey.isOut, isFalse);
+   });
+
+   test('a removed menu action cannot run its cached callback', () async {
+diff --git a/src/keyboard/shortcuts.rs b/src/keyboard/shortcuts.rs
+index 569a69d..d9b1790 100644
+--- a/src/keyboard/shortcuts.rs
++++ b/src/keyboard/shortcuts.rs
+@@ -106,7 +106,7 @@ pub struct Bindings {
+
+ pub fn default_bindings() -> Vec<Binding> {
+     let prefix = || vec![Modifier::Primary, Modifier::Alt, Modifier::Shift];
+-    // Defaults align with AnyDesk's M/S/I/C/Delete/Arrow/Digit conventions
++    // Defaults align with AnyDesk's M/S/I/Delete/Arrow/Digit conventions
+     // where applicable; "P" for screenshot also matches AnyDesk.
+     vec![
+         Binding { action: action_id::SEND_CTRL_ALT_DEL.into(),         mods: prefix(), key: "delete".into() },
+@@ -117,7 +117,6 @@ pub fn default_bindings() -> Vec<Binding> {
+         Binding { action: action_id::TOGGLE_SHOW_REMOTE_CURSOR.into(), mods: prefix(), key: "m".into() },
+         Binding { action: action_id::TOGGLE_MUTE.into(),               mods: prefix(), key: "s".into() },
+         Binding { action: action_id::TOGGLE_BLOCK_INPUT.into(),        mods: prefix(), key: "i".into() },
+-        Binding { action: action_id::TOGGLE_CHAT.into(),               mods: prefix(), key: "c".into() },
+     ]
+ }
+
+@@ -393,7 +392,6 @@ const RELEASE_ACTION_IDS: &[&str] = &[
+     action_id::SWITCH_TAB_PREV,
+     action_id::RESTART_REMOTE,
+     action_id::SWITCH_SIDES,
+-    action_id::TOGGLE_CHAT,
+ ];
+
+ pub fn runs_on_release(action_id: &str) -> bool {
+@@ -1035,14 +1033,14 @@ mod tests {
+                 assert_eq!(state.get(&k), Some(&true), "{k:?} must stay held locally");
+             }
+         }
+-        assert!(dispatch(&make_press(Key::KeyC)), "second chord key fires");
++        assert!(dispatch(&make_press(Key::KeyS)), "second chord key fires");
+         assert!(dispatch(&make_press(Key::KeyP)), "P repeat is consumed");
+         assert!(dispatch(&make_release(Key::KeyP)), "P release is consumed");
+-        assert!(dispatch(&make_release(Key::KeyC)), "C release is consumed");
++        assert!(dispatch(&make_release(Key::KeyS)), "S release is consumed");
+         assert!(fired_keys().is_empty());
+         assert_eq!(
+             *fired.borrow(),
+-            vec![action_id::SCREENSHOT.to_owned(), action_id::TOGGLE_CHAT.to_owned()]
++            vec![action_id::SCREENSHOT.to_owned(), action_id::TOGGLE_MUTE.to_owned()]
+         );
+
+         release_chord(chord);
+@@ -1149,7 +1147,7 @@ mod tests {
+         let remote_held = std::cell::RefCell::new(
+             chord.into_iter().collect::<std::collections::HashSet<_>>()
+         );
+-        for key in [Key::KeyP, Key::KeyC] {
++        for key in [Key::KeyP, Key::KeyS] {
+             assert!(try_dispatch(
+                 Some(&SID_A),
+                 &make_press(key),
+@@ -1182,7 +1180,7 @@ mod tests {
+         use rdev::Key;
+
+         let _guard = CACHE_TEST_LOCK.lock().unwrap_or_else(|e| e.into_inner());
+-        for action in [action_id::TOGGLE_MUTE, action_id::TOGGLE_CHAT,
++        for action in [action_id::TOGGLE_MUTE, action_id::CLOSE_TAB,
+             action_id::TOGGLE_VIEW_ONLY, action_id::TOGGLE_SHOW_MY_CURSOR,
+             action_id::INSERT_LOCK, action_id::SEND_CTRL_ALT_DEL,
+             action_id::KEYBOARD_MODE_MAP, action_id::KEYBOARD_MODE_TRANSLATE,
+@@ -1431,12 +1429,12 @@ mod tests {
+             Some(&SID_A), &make_press(Key::KeyP), "map", || "windows".into(), |_| {}
+         ));
+         enter_view_only(&SID_A);
+-        let action = match_event(&make_press(Key::KeyC));
++        let action = match_event(&make_press(Key::KeyS));
+         let fired = fired_keys().contains(&Key::KeyP);
+         super::super::IS_RDEV_ENABLED.store(previous, Ordering::SeqCst);
+         release_chord(chord);
+         clear_session_state(&SID_A);
+-        assert_eq!(action.as_deref(), Some(action_id::TOGGLE_CHAT));
++        assert_eq!(action.as_deref(), Some(action_id::TOGGLE_MUTE));
+         assert!(fired, "rdev still receives the held shortcut key's release");
+     }
+
+@@ -1453,7 +1451,7 @@ mod tests {
+             Some(&SID_A), &make_press(Key::KeyP), "map", || "windows".into(), |_| {}
+         ));
+         clear_session_state(&SID_B);
+-        assert_eq!(match_event(&make_press(Key::KeyC)).as_deref(), Some(action_id::TOGGLE_CHAT));
++        assert_eq!(match_event(&make_press(Key::KeyS)).as_deref(), Some(action_id::TOGGLE_MUTE));
+         enter_view_only(&SID_A);
+         super::super::IS_RDEV_ENABLED.store(previous, Ordering::SeqCst);
+         assert!(fired_keys().is_empty());

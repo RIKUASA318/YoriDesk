@@ -15,7 +15,7 @@ const world = makeStubWorld({
 });
 const decoded = [];
 const sink = new LiveVideoSink({
-  async submit([chunk]) { decoded.push(chunk.data[0]); },
+  async submit(chunks) { decoded.push(...chunks.map(chunk => chunk.data[0])); },
   close() {},
 }, () => assert.fail('unexpected refresh'));
 const video = new VideoStream({ sink, ackPolicy: 'streaming' });

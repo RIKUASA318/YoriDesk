@@ -3,6 +3,19 @@ import 'package:flutter_hbb/common/widgets/reach_session.dart';
 import 'package:flutter_test/flutter_test.dart';
 
 void main() {
+  test('privacy exit survives view-only or revoked permission and stale clicks', () {
+    for (final viewOnly in [false, true]) {
+      for (final permitted in [false, true]) {
+        bool request(bool active, bool turnOn) => canRequestPrivacyChange(
+            active: active, turnOn: turnOn, viewOnly: viewOnly, permitted: permitted);
+        expect(request(true, false), isTrue);
+        expect(request(false, true), permitted && !viewOnly);
+        expect(request(false, false), isFalse);
+        expect(request(true, true), isFalse);
+      }
+    }
+  });
+
   test('keep confirmation UI for pending, mixed and unacknowledged requests', () {
     final visible = <int>{5};
     expect(canHandOffRequests([], visible.contains), isFalse);

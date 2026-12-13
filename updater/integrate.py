@@ -29,6 +29,7 @@ for patch_name in (
     "i18n.patch",
     "session-controls.patch",
     "windows-settings.patch",
+    "desktop-regressions.patch",
 ):
     subprocess.run(
         ["git", "apply", str(source_dir / "patches" / patch_name)],

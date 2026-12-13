@@ -209,7 +209,8 @@ class _WindowsSafetyState extends _ProtectedPreferences<_Safety> {
             ReachSettingIcon.audio, 'Share system audio', kOptionEnableAudio),
         if (bind.mainSupportedPrivacyModeImpls() != '[]')
           toggle(ReachSettingIcon.display, 'Enable privacy mode',
-              kOptionEnablePrivacyMode),
+              kOptionEnablePrivacyMode,
+              detail: 'privacy_local_display_hint'),
         toggle(ReachSettingIcon.restart, 'Enable remote restart',
             kOptionEnableRemoteRestart),
         toggle(ReachSettingIcon.localKeys, 'Enable blocking user input',
