@@ -53,5 +53,6 @@ YoriDesk 基于 [RustDesk](https://github.com/rustdesk/rustdesk) 开发，默认
 - [Windows 构建流程](.github/workflows/windows.yml) 拉取指定版本的上游源码，通过 [集成脚本](updater/integrate.py) 应用[补丁](patches/)并整合[设备](devices/)、[会话](session/)和[设置](settings/)模块。
 - [安装程序](installer/)与[在线更新器](updater/)使用 WPF。更新器通过 Sigstore 离线验证更新清单。
 - [网页控制端构建说明](web/README.md) · [官网源码](docs/) · [Pages 部署流程](.github/workflows/pages.yml)。官网图标在部署时从 [branding/](branding/) 复制到站点的 `assets/` 目录。
+- [提交和发布前的凭据检查](security/README.md)
 
 本项目采用 [GNU AGPL v3](LICENCE) 许可。

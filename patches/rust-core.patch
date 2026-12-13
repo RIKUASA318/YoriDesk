@@ -973,19 +973,36 @@ index 1b07201..0e4e679 100644
          #[cfg(target_os = "windows")]
          if crate::platform::is_installed() && crate::is_server() {
 diff --git a/src/server/connection.rs b/src/server/connection.rs
-index d095d01..6950a55 100644
+index d095d01..93bae24 100644
 --- a/src/server/connection.rs
 +++ b/src/server/connection.rs
-@@ -340,6 +340,8 @@ enum ConnAuditPrimaryAuth {
-     TemporaryPassword = 2,
-     PermanentPassword = 3,
-     SwitchSides = 4,
-+    #[cfg(windows)]
-+    PairedController = 5,
+@@ -332,15 +332,7 @@ impl AuthConnType {
+     }
  }
  
+-#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+-#[repr(i64)]
+-enum ConnAuditPrimaryAuth {
+-    None = 0,
+-    Click = 1,
+-    TemporaryPassword = 2,
+-    PermanentPassword = 3,
+-    SwitchSides = 4,
+-}
++use crate::yori_access::PrimaryAuth as ConnAuditPrimaryAuth;
+
  impl ConnAuditPrimaryAuth {
-@@ -450,7 +452,6 @@ pub struct Connection<'a> {
+     fn as_i64(self) -> i64 {
+@@ -401,6 +393,8 @@ pub struct Connection<'a> {
+     unauthorized_id: Option<UnauthorizedID>,
+     require_2fa: Option<totp_rs::TOTP>,
+     awaiting_2fa: bool,
++    #[cfg(windows)]
++    manual_request: crate::yori_access::ManualRequest,
+     trusted_device: Option<crate::trusted_devices::host::Attempt>,
+     keyboard: bool,
+     clipboard: bool,
+@@ -450,7 +444,6 @@ pub struct Connection<'a> {
      login_scope: Option<[u8; 32]>,
      peer_argb: u32,
      session_last_recv_time: Option<Arc<Mutex<Instant>>>,
@@ -993,7 +1010,16 @@ index d095d01..6950a55 100644
      file_transferred: bool,
      #[cfg(windows)]
      portable: PortableState,
-@@ -651,7 +652,7 @@ impl Connection<'_> {
+@@ -626,6 +619,8 @@ impl Connection<'_> {
+             },
+             require_2fa: crate::auth_2fa::get_2fa(None),
+             awaiting_2fa: false,
++            #[cfg(windows)]
++            manual_request: Default::default(),
+             trusted_device: None,
+             // Defer display enumeration until login succeeds. Monitor login replaces this
+             // with the primary index returned with the refreshed display snapshot.
+@@ -651,7 +646,7 @@ impl Connection<'_> {
              // to-do: make sure is the option correct here
              file: Self::permission(keys::OPTION_ENABLE_FILE_TRANSFER, &control_permissions),
              restart: Self::permission(keys::OPTION_ENABLE_REMOTE_RESTART, &control_permissions),
@@ -1002,7 +1028,7 @@ index d095d01..6950a55 100644
              block_input: Self::permission(keys::OPTION_ENABLE_BLOCK_INPUT, &control_permissions),
              privacy_mode: Self::permission(keys::OPTION_ENABLE_PRIVACY_MODE, &control_permissions),
              #[cfg(windows)]
-@@ -681,7 +682,6 @@ impl Connection<'_> {
+@@ -681,7 +676,6 @@ impl Connection<'_> {
              login_scope: None,
              peer_argb: 0u32,
              session_last_recv_time: None,
@@ -1010,18 +1036,26 @@ index d095d01..6950a55 100644
              file_transferred: false,
              #[cfg(windows)]
              portable: Default::default(),
-@@ -811,6 +811,11 @@ impl Connection<'_> {
+@@ -811,8 +805,19 @@ impl Connection<'_> {
                  Some(data) = rx_from_cm.recv() => {
                      match data {
                          ipc::Data::Authorize => {
 +                            #[cfg(windows)]
-+                            if Config::get_option("enable-yori-manual") == "N" ||
-+                                Config::get_option("enable-reach-incoming") == "N" {
-+                                break;
++                            {
++                                if conn.authorized || conn.awaiting_2fa {
++                                    continue;
++                                }
++                                if !conn.manual_request.accept(crate::yori_access::manual_enabled()) {
++                                    break;
++                                }
 +                            }
                              conn.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::Click);
                              conn.trusted_device = None;
++                            // Local approval is the first factor. Honor a configured TOTP.
++                            #[cfg(not(windows))]
                              conn.require_2fa.take();
+                             if !conn.send_logon_response_and_keep_alive().await {
+                                 break;
 @@ -822,7 +827,6 @@ impl Connection<'_> {
                              }
                          }
@@ -1089,7 +1123,21 @@ index d095d01..6950a55 100644
          if let Some(video_privacy_conn_id) = privacy_mode::get_privacy_mode_conn_id() {
              if video_privacy_conn_id == id {
                  let _ = Self::turn_off_privacy_to_msg(id, String::new());
-@@ -1948,7 +1948,11 @@ impl Connection<'_> {
+@@ -1870,10 +1870,9 @@ impl Connection<'_> {
+     }
+
+     fn normalize_conn_audit_auth_fields(&mut self) {
+-        if matches!(
+-            self.conn_audit_primary_auth,
+-            ConnAuditPrimaryAuth::Click | ConnAuditPrimaryAuth::SwitchSides
+-        ) {
++        if self.conn_audit_primary_auth == ConnAuditPrimaryAuth::SwitchSides
++            || (!cfg!(windows) && self.conn_audit_primary_auth == ConnAuditPrimaryAuth::Click)
++        {
+             self.conn_audit_two_factor = ConnAuditTwoFactor::None;
+         }
+     }
+@@ -1948,7 +1947,11 @@ impl Connection<'_> {
          if self.authorized {
              return true;
          }
@@ -1102,7 +1150,19 @@ index d095d01..6950a55 100644
              self.require_2fa.as_ref().map(|totp| {
                  let bot = crate::auth_2fa::TelegramBot::get();
                  let bot = match bot {
-@@ -2002,6 +2006,7 @@ impl Connection<'_> {
+@@ -1999,9 +2002,19 @@ impl Connection<'_> {
+         if !self.check_trusted_device().await {
+             return false;
+         }
++        // Setup above may await other services. Apply the host's current policy
++        // once more, immediately before granting any access.
++        #[cfg(windows)]
++        if !crate::yori_access::HostPolicy::current().permits(
++            self.conn_audit_primary_auth,
++            self.conn_audit_two_factor == ConnAuditTwoFactor::Totp,
++        ) {
++            return false;
++        }
          self.lr.trusted_device_v2_token.clear();
          self.authorized = true;
          self.unauthorized_id = None;
@@ -1110,7 +1170,7 @@ index d095d01..6950a55 100644
          // One-time means gone once it has let a peer in, not once that peer
          // leaves. This session's later logins come in on the password the
          // session remembers, so they are not affected.
-@@ -2498,6 +2503,9 @@ impl Connection<'_> {
+@@ -2498,6 +2511,9 @@ impl Connection<'_> {
              && crate::get_builtin_option(keys::OPTION_ONE_WAY_FILE_TRANSFER) != "Y"
      }
  
@@ -1120,7 +1180,7 @@ index d095d01..6950a55 100644
      fn try_start_cm(&mut self, peer_id: String, name: String, authorized: bool) {
          self.send_to_cm(ipc::Data::Login {
              id: self.inner.id(),
-@@ -2505,6 +2513,7 @@ impl Connection<'_> {
+@@ -2505,6 +2521,7 @@ impl Connection<'_> {
              is_view_camera: self.view_camera,
              is_terminal: self.terminal,
              port_forward: self.port_forward_address.clone(),
@@ -1128,7 +1188,7 @@ index d095d01..6950a55 100644
              peer_id,
              name,
              avatar: self.lr.avatar.clone(),
-@@ -2763,7 +2772,13 @@ impl Connection<'_> {
+@@ -2763,7 +2780,13 @@ impl Connection<'_> {
      }
 
      fn validate_password(&mut self, allow_permanent_password: bool) -> bool {
@@ -1139,21 +1199,21 @@ index d095d01..6950a55 100644
 +        let mode = crate::yori_access::codes();
 +        #[cfg(not(windows))]
 +        let mode = crate::yori_access::Codes::Either;
-+        if mode != crate::yori_access::Codes::Custom && password::temporary_enabled() {
++        if mode.temporary() && password::temporary_enabled() {
              let password = password::temporary_password();
              if self.validate_password_plain(&password) {
                  self.set_conn_audit_primary_auth(ConnAuditPrimaryAuth::TemporaryPassword);
-@@ -2776,7 +2791,8 @@ impl Connection<'_> {
+@@ -2776,7 +2799,8 @@ impl Connection<'_> {
                  return true;
              }
          }
 -        if password::permanent_enabled() || allow_permanent_password {
-+        if mode != crate::yori_access::Codes::Temporary &&
++        if mode.custom() &&
 +            (password::permanent_enabled() || allow_permanent_password) {
              let print_fallback = || {
                  if allow_permanent_password && !password::permanent_enabled() {
                      log::info!("Permanent password accepted via logon-screen fallback");
-@@ -2794,7 +2810,7 @@ impl Connection<'_> {
+@@ -2794,7 +2818,7 @@ impl Connection<'_> {
                      print_fallback();
                      return true;
                  }
@@ -1162,7 +1222,7 @@ index d095d01..6950a55 100644
                  let (hard, salt) = Config::get_preset_password_storage_and_salt();
                  if preset_permanent_password_storage_is_usable_for_auth(&hard, &salt)
                      && self.validate_preset_password_storage(&hard, &salt)
-@@ -3050,6 +3066,11 @@ impl Connection<'_> {
+@@ -3050,9 +3074,20 @@ impl Connection<'_> {
          }
          // After handling CloseReason messages, proceed to process other message types
          if let Some(message::Union::LoginRequest(lr)) = msg.union {
@@ -1174,19 +1234,32 @@ index d095d01..6950a55 100644
              if !self.check_login_scope(&lr).await {
                  return false;
              }
-@@ -3185,6 +3206,11 @@ impl Connection<'_> {
++            #[cfg(windows)]
++            {
++                self.manual_request = Default::default();
++                self.conn_audit_primary_auth = ConnAuditPrimaryAuth::None;
++                self.conn_audit_two_factor = ConnAuditTwoFactor::None;
++            }
+             self.awaiting_2fa = false;
+             self.trusted_device = None;
+             if !self.authorized {
+@@ -3185,8 +3220,13 @@ impl Connection<'_> {
                  crate::get_builtin_option(keys::OPTION_ALLOW_LOGON_SCREEN_PASSWORD) == "Y"
                      && is_logon();
  
+-            if (password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
+-                || password::approve_mode() == ApproveMode::Both && !password::has_valid_password()
 +            #[cfg(windows)]
-+            if lr.password.is_empty() && Config::get_option("enable-yori-manual") == "N" {
++            if lr.password.is_empty() && !crate::yori_access::manual_enabled() {
 +                self.send_login_error_before_close("Password Required").await;
 +                return false;
 +            }
-             if (password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
-                 || password::approve_mode() == ApproveMode::Both && !password::has_valid_password()
++            if !cfg!(windows) && ((password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
++                || password::approve_mode() == ApproveMode::Both && !password::has_valid_password())
              {
-@@ -3203,7 +3229,7 @@ impl Connection<'_> {
+                 #[cfg(not(any(target_os = "android", target_os = "ios")))]
+                 if should_use_terminal_os_login_scope(self.terminal, &lr.os_login.username) {
+@@ -3203,7 +3243,7 @@ impl Connection<'_> {
                          .await;
                  }
                  return true;
@@ -1195,16 +1268,19 @@ index d095d01..6950a55 100644
                  if !self.send_logon_response_and_keep_alive().await {
                      return false;
                  }
-@@ -3217,6 +3243,8 @@ impl Connection<'_> {
+@@ -3216,7 +3256,11 @@ impl Connection<'_> {
+                         return keep_alive;
                      }
                  }
++                #[cfg(windows)]
++                self.manual_request.open();
                  self.try_start_cm(lr.my_id, lr.my_name, false);
 +                #[cfg(windows)]
 +                self.send_login_error(crate::client::LOGIN_MSG_NO_PASSWORD_ACCESS).await;
              } else {
                  let (failure, res) = self.check_failure(0).await;
                  if !res {
-@@ -3227,6 +3255,7 @@ impl Connection<'_> {
+@@ -3227,6 +3271,7 @@ impl Connection<'_> {
                      self.check_update_temporary_password(false);
                      self.send_login_error(crate::client::LOGIN_MSG_PASSWORD_WRONG)
                          .await;
@@ -1212,7 +1288,7 @@ index d095d01..6950a55 100644
                      self.try_start_cm(lr.my_id, lr.my_name, false);
                  } else {
                      self.update_failure_with_scope(failure, true, 0, FailureScope::Default);
-@@ -3288,6 +3317,15 @@ impl Connection<'_> {
+@@ -3288,6 +3333,15 @@ impl Connection<'_> {
                          .unwrap()
                          .user_network_delay(self.inner.id(), new_delay);
                      self.network_delay = new_delay;
@@ -1228,7 +1304,7 @@ index d095d01..6950a55 100644
                  }
              }
          } else if let Some(message::Union::SwitchSidesResponse(_s)) = msg.union {
-@@ -4074,11 +4112,18 @@ impl Connection<'_> {
+@@ -4074,11 +4128,18 @@ impl Connection<'_> {
                              self.toggle_privacy_mode(t).await;
                          }
                      }
@@ -1251,7 +1327,7 @@ index d095d01..6950a55 100644
                      Some(misc::Union::Option(o)) => {
                          if self.authed_conn_type() == Some(AuthConnType::Remote) {
                              self.update_options(&o).await;
-@@ -4187,7 +4232,7 @@ impl Connection<'_> {
+@@ -4187,7 +4248,7 @@ impl Connection<'_> {
                      Some(misc::Union::ClientRecordStatus(status)) => video_service::VIDEO_QOS
                          .lock()
                          .unwrap()
@@ -1260,7 +1336,7 @@ index d095d01..6950a55 100644
                      #[cfg(windows)]
                      Some(misc::Union::SelectedSid(sid)) => {
                          if let Some(current_process_sid) =
-@@ -5570,7 +5615,7 @@ impl Connection<'_> {
+@@ -5570,7 +5631,7 @@ impl Connection<'_> {
              lock_screen().await;
          }
          #[cfg(not(any(target_os = "android", target_os = "ios")))]
@@ -1269,7 +1345,7 @@ index d095d01..6950a55 100644
              ipc::Data::Disconnected
          } else {
              ipc::Data::Close
-@@ -7127,7 +7172,40 @@ pub fn get_control_permission_state(
+@@ -7127,7 +7188,40 @@ pub fn get_control_permission_state(
      }
  }
  
@@ -1310,7 +1386,7 @@ index d095d01..6950a55 100644
      pub conn_id: i32,
      pub conn_type: AuthConnType,
      pub session_key: SessionKey,
-@@ -7186,6 +7264,8 @@ mod raii {
+@@ -7186,6 +7280,8 @@ mod raii {
                  && crate::is_support_remote_print(&lr.version)
                  && lr.my_platform == hbb_common::whoami::Platform::Windows.to_string();
              AUTHED_CONNS.lock().unwrap().push(AuthedConn {
@@ -1319,7 +1395,7 @@ index d095d01..6950a55 100644
                  conn_id,
                  conn_type,
                  session_key,
-@@ -8237,6 +8317,8 @@ mod test {
+@@ -8237,6 +8333,8 @@ mod test {
              session_id,
          };
          let conn = |conn_id, conn_type, session_key| AuthedConn {

@@ -1,0 +1,34 @@
+title = "YoriDesk public sources and release files"
+
+[extend]
+useDefault = true
+
+# The public rendezvous verification key and an upstream public-key example.
+# Only these exact values, only for this detector. Do not exempt entire files.
+[[allowlists]]
+description = "Public server verification keys"
+targetRules = ["generic-api-key"]
+regexTarget = "secret"
+regexes = [
+  '^5Qbwsde3unUcJBtrx9ZkvUmwFNoExHzpryHuPUdqlWM=\.?$',
+  '^OeVuKk5nlHiXp\+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=$'
+]
+
+[[rules]]
+id = "yoridesk-credential-file"
+description = "Private configuration or key container"
+path = '''(?i)(?:^|/)(?:\.env(?:\.[^/]+)?|id_rsa|id_ed25519|[^/]+\.(?:pfx|p12|jks|keystore|key|pem))$'''
+[[rules.allowlists]]
+description = "Template names only, contents still scanned"
+paths = ['''(?:^|/)\.env\.(?:example|sample|template)$''']
+
+[[rules]]
+id = "yoridesk-auth-literal"
+description = "Embedded password or authentication credential"
+regex = '''(?im)(?:^|[\s,{;])(?:(?:password|passwd|client[_-]?secret|access[_-]?token|refresh[_-]?token|auth[_-]?token|api[_-]?key)|["'](?:password|passwd|client[_-]?secret|access[_-]?token|refresh[_-]?token|auth[_-]?token|api[_-]?key)["'])\s*[:=]\s*["']([^"'\r\n]{12,})["']'''
+secretGroup = 1
+[[rules.allowlists]]
+description = "Non-credential expiry test fixture"
+condition = "AND"
+paths = ['''^web/mobile-login\.test\.mjs$''']
+regexes = ['''^an\.opaque\.token$''']

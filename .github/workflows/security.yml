@@ -1,0 +1,27 @@
+name: Security checks
+on:
+  pull_request:
+  push:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  guard:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Scan history and exercise local hooks with disposable data
+        run: |
+          python3 security/scan.py history
+          python3 security/test_scan.py
+      - name: Check host authentication and mobile login policies
+        run: |
+          rustc --edition=2021 --test session/access.rs -o "$RUNNER_TEMP/access-tests"
+          "$RUNNER_TEMP/access-tests"
+          node --test web/mobile-login.test.mjs web/controller.test.mjs web/connection-config.test.mjs

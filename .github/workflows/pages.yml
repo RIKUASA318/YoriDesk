@@ -31,6 +31,9 @@ jobs:
       - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
         with:
           persist-credentials: false
+          fetch-depth: 0
+      - name: Check for committed credentials
+        run: python3 security/scan.py history
       - uses: actions/setup-node@v4
         with:
           node-version: '22'
@@ -50,6 +53,8 @@ jobs:
           cp -r docs/* _site/
           rm -rf _site/scripts
           cp -r web/dist/* _site/web-demo/
+      - name: Check generated site before upload
+        run: python3 security/scan.py files _site
       - uses: actions/configure-pages@v5
       - uses: actions/upload-pages-artifact@v3
         with:

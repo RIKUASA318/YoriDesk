@@ -3,3 +3,4 @@
 *.sh text eol=lf
 # Keep signed test fixtures byte-exact across platforms (prevent Windows autocrlf).
 updater/testdata/* binary
+.githooks/* text eol=lf
