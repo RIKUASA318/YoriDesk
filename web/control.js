@@ -17,6 +17,7 @@ import {
 } from 'ferry-core';
 import { beginLogin, queryLogin, endLogin, needsPublicLogin } from './account.mjs';
 import { FrameRate, LiveVideoSink, closeStatus } from './latency.mjs';
+import { isPhone, mountPhoneSession } from './mobile-session.mjs';
 import { formatDeviceId, pastedDeviceId } from './device.mjs';
 
 const PUBLIC_ID_SERVER = 'rs-ny.rustdesk.com';
@@ -789,6 +790,7 @@ function updateStatsText(run) {
     }
   }
   const rtt = run.live.network.current;
+  run.phone?.status(rtt);
   if (rtt) {
     parts.push(`RTT ${rtt} ms`);
     details.push(`${t('roundTrip')}  ${rtt} ms`);
@@ -839,6 +841,7 @@ function dockEndButton(inSession) {
 
 function finish(run, message, tone = 'idle') {
   if (current !== run) return;
+  run.phone?.dispose();
   current = undefined;
   clearTimeout(toastTimer);
   get('session-toast').hidden = true;
@@ -978,6 +981,7 @@ get('display-select')?.addEventListener('change', event => {
 
 get('quality-btn')?.addEventListener('click', event => {
   event.stopPropagation();
+  if (current?.phone) return current.phone.panel('quality');
   const menu = get('quality-menu');
   const next = menu.hidden;
   closePopovers();
@@ -1013,6 +1017,7 @@ get('quality-menu')?.addEventListener('click', event => {
 });
 
 get('fit-btn')?.addEventListener('click', () => {
+  if (current?.phone) return current.phone.toggleZoom();
   scaleOriginal = !scaleOriginal;
   updateFitButton();
   current?.canvas?.focus();
@@ -1028,6 +1033,7 @@ get('audio-btn')?.addEventListener('click', () => {
 
 get('keys-btn')?.addEventListener('click', event => {
   event.stopPropagation();
+  if (current?.phone) return current.phone.panel('keys');
   const menu = get('keys-menu');
   const next = menu.hidden;
   closePopovers();
@@ -1059,6 +1065,7 @@ get('keys-menu')?.addEventListener('click', event => {
 });
 
 get('clip-btn')?.addEventListener('click', () => {
+  if (current?.phone) return current.phone.panel('clip');
   closePopovers();
   setDrawer('clip');
 });
@@ -1230,6 +1237,7 @@ form.onsubmit = async event => {
         if (current !== run || !run.geometry) return;
         run.geometry = { ...run.geometry, width, height };
         run.input?.setGeometry(run.geometry);
+        run.phone?.resize();
       },
       onFatal() {
         finish(run, t('statusVideoFatal'), 'error');
@@ -1245,6 +1253,7 @@ form.onsubmit = async event => {
         run.live.switchDisplay();
         run.geometry = { x: d.x, y: d.y, width: d.width, height: d.height };
         run.input?.setGeometry(run.geometry);
+        run.phone?.resize();
         const sel = get('display-select');
         if (sel && !sel.hidden) sel.value = String(d.display);
       },
@@ -1336,7 +1345,9 @@ form.onsubmit = async event => {
     dockEndButton(true);
     screenEl.replaceChildren(canvas);
 
+    const phone = isPhone();
     run.input = new InputController({
+      touch: phone ? 'app' : 'mouse',
       element: canvas,
       geometry: run.geometry,
       peerPlatform: session.peerInfo.platform,
@@ -1346,6 +1357,7 @@ form.onsubmit = async event => {
 
     updateFitButton();
     updateAudioButton();
+    if (phone) run.phone = mountPhoneSession(run, { lang, t, setDrawer, closePopovers });
     updateStatsText(run);
     canvas.focus();
     setStatus(t('statusApproved'), 'waiting');
