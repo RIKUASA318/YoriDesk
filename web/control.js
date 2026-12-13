@@ -19,7 +19,7 @@ import { beginLogin, queryLogin, endLogin, needsPublicLogin } from './account.mj
 import { FrameRate, LiveVideoSink, closeStatus } from './latency.mjs';
 import { desktopBar } from './session-bars.mjs';
 import { connectionError } from './connection-errors.mjs';
-import { setupInstall } from './install.mjs';
+import { retireDesktopWorker, setupMobileInstall } from './install.mjs';
 import { isPhone, mountPhoneSession } from './mobile-session.mjs';
 import { formatDeviceId, pastedDeviceId } from './device.mjs';
 
@@ -41,6 +41,7 @@ const I18N = {
     pageTitle: '网页控制 · YoriDesk',
     brand: 'Yori 远程',
     badge: '网页控制',
+    downloadWindows: '下载 Windows 客户端',
     title: '连接远程电脑',
     subtitle: '输入对方「开始协助」页面的完整设备码。',
     subtitleSelf: '在对方电脑的 YoriDesk 中打开「开始协助」，输入本机设备码即可发起端到端加密协助。',
@@ -159,6 +160,7 @@ const I18N = {
     pageTitle: 'Web 操作 · YoriDesk',
     brand: 'YoriDesk',
     badge: 'Web 操作',
+    downloadWindows: 'Windows 版をダウンロード',
     title: 'リモート PC に接続',
     subtitle: '相手のサポート画面に表示されるデバイス ID をすべて入力してください。',
     subtitleSelf: '相手 PC の YoriDesk で「サポートを開始」を開き、デバイス ID を入力してください。',
@@ -277,6 +279,7 @@ const I18N = {
     pageTitle: 'Web Control · YoriDesk',
     brand: 'YoriDesk',
     badge: 'Web Control',
+    downloadWindows: 'Download for Windows',
     title: 'Connect to Remote PC',
     subtitle: 'Enter the full device ID shown on the remote PC.',
     subtitleSelf: 'Open Start Assistance in YoriDesk on the remote PC and enter its Device ID below.',
@@ -1481,7 +1484,7 @@ form.onsubmit = async event => {
 
 /* Initial hydration */
 if (app === 'mobile') {
-  setupInstall(app);
+  setupMobileInstall();
   const entry = document.querySelector('link[data-home]');
   if (entry && document.querySelector('link[data-theme]')?.sheet) {
     const module = await import(entry.href).catch(() => null);
@@ -1505,4 +1508,4 @@ if (app === 'mobile') {
 renderRecent();
 applyLanguage(lang);
 updateClearButton();
-if (app !== 'mobile') setupInstall(app);
+if (app === 'desktop') void retireDesktopWorker();

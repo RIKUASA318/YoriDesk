@@ -10,8 +10,11 @@
     const launched = navigator.standalone || matchMedia('(display-mode: standalone)').matches;
     if (app !== target && !(app && launched)) {
       const dest = new URL((app ? '../' : './') + target + '/', location.href);
-      if (location.hash === '#install') dest.hash = 'install';
+      if (portable && location.hash === '#install') dest.hash = 'install';
       location.replace(dest);
+    } else if (app === 'desktop' && location.hash === '#install') {
+      // Old bookmarks should open Web Control without starting a download.
+      history.replaceState(history.state, '', location.pathname + location.search);
     }
     return;
   }
