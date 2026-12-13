@@ -109,6 +109,8 @@ MODULE_COPIES = (
     ("devices/reach_device_toolbar.dart", "flutter/lib/desktop/widgets/reach_device_toolbar.dart"),
     ("devices/reach_device_ownership_test.dart", "flutter/test/reach_device_ownership_test.dart"),
     ("devices/reach_device_toolbar_test.dart", "flutter/test/reach_device_toolbar_test.dart"),
+    ("settings/desktop_controls.dart", "flutter/lib/desktop/widgets/desktop_controls.dart"),
+    ("settings/desktop_controls_test.dart", "flutter/test/desktop_controls_test.dart"),
     ("settings/reach_setting_icon.dart", "flutter/lib/common/widgets/reach_setting_icon.dart"),
     ("settings/windows_preferences.dart", "flutter/lib/desktop/pages/windows_preferences.dart"),
     ("settings/reach_settings.dart", "flutter/lib/desktop/pages/reach_settings.dart"),
