@@ -17,7 +17,8 @@ import {
 } from 'ferry-core';
 import { currentLogin, beginLogin, queryLogin, endLogin, needsPublicLogin, loginRejected } from './account.mjs';
 import { installedMobile, mobileLoginStore } from './mobile-login.mjs';
-import { FrameRate, LiveVideoSink, closeStatus } from './latency.mjs';
+import { FrameRate, LiveVideoSink, closeStatus, decoderProbe } from './latency.mjs';
+import { InputFlow } from './input-flow.mjs';
 import { desktopBar, fitDesktopMenu } from './session-bars.mjs';
 import { connectionError } from './connection-errors.mjs';
 import { retireDesktopWorker, setupMobileInstall } from './install.mjs';
@@ -623,6 +624,7 @@ function finish(run, message, tone = 'idle') {
     document.exitFullscreen().catch(() => {});
   }
   run.input?.detach();
+  run.inputFlow?.close();
   run.session?.close();
   run.audio?.close();
   run.video?.close();
@@ -661,6 +663,7 @@ window.addEventListener('offline', () => {
   run.offline = true;
   clearTimeout(run.pathTimer);
   run.phone?.networkOffline(true);
+  run.inputFlow?.discard();
   run.input?.setEnabled(false);
   run.live.network.reset();
   updateStatsText(run);
@@ -712,6 +715,7 @@ document.addEventListener('visibilitychange', () => {
   const run = current;
   if (!run?.session) return;
   if (document.hidden) {
+    run.inputFlow?.discard();
     run.hiddenAt = performance.now();
     if (run.phone && !run.muted) run.audio?.setMuted(true);
   } else if (run.hiddenAt !== undefined) {
@@ -737,7 +741,11 @@ document.querySelectorAll('.lang-btn').forEach(btn => {
   btn.onclick = () => applyLanguage(btn.getAttribute('data-set-lang'), true);
 });
 
+const prepareDecoders = decoderProbe(probeDecoders);
+deviceInput.addEventListener('focus', prepareDecoders);
+passwordInput.addEventListener('focus', prepareDecoders);
 deviceInput.addEventListener('input', () => {
+  if (deviceInput.value && document.activeElement !== deviceInput) prepareDecoders();
   // A verification code belongs only to the previously entered target.
   clearCode();
   const formatted = formatDeviceId(deviceInput.value);
@@ -791,6 +799,7 @@ get('display-select')?.addEventListener('change', event => {
   const idx = Number(event.target.value);
   const d = current.session.peerInfo.displays[idx];
   if (!d) return;
+  current.inputFlow?.discard();
   current.live.switchDisplay();
   current.video.switchDisplay(idx);
   current.geometry = { x: d.x, y: d.y, width: d.width, height: d.height };
@@ -1004,13 +1013,9 @@ form.onsubmit = async event => {
   }
 
   try {
-    const config = await resolveConnection();
-    if (current !== run) {
-      audioPlayer?.close?.();
-      return;
-    }
-
-    const decoders = await probeDecoders().catch(() => ({}));
+    // Self-hosted configuration and local codec checks are independent.
+    // Only open sockets after both are ready and the attempt is still active.
+    const [config, decoders] = await Promise.all([resolveConnection(), prepareDecoders()]);
     if (current !== run) {
       audioPlayer?.close?.();
       return;
@@ -1025,7 +1030,7 @@ form.onsubmit = async event => {
     run.canvas = canvas;
 
     run.rate = new FrameRate(qualitySetting.fps);
-    const worker = new WorkerVideoSink(new Worker(new URL('./video-worker.js', import.meta.url), { type: 'module' }), canvas, {
+    const worker = new WorkerVideoSink(new Worker(new URL('./video-worker.js?v=2', import.meta.url), { type: 'module' }), canvas, {
       decoders,
       onStats(stats) {
         if (current !== run || !run.session) return;
@@ -1058,6 +1063,7 @@ form.onsubmit = async event => {
       },
       onResize(width, height) {
         if (current !== run || !run.geometry) return;
+        run.inputFlow?.discard();
         run.geometry = { ...run.geometry, width, height };
         run.input?.setGeometry(run.geometry);
         run.phone?.resize();
@@ -1073,6 +1079,7 @@ form.onsubmit = async event => {
       ackPolicy: 'streaming',
       onSwitchDisplay(d) {
         if (current !== run) return;
+        run.inputFlow?.discard();
         run.live.switchDisplay();
         run.geometry = { x: d.x, y: d.y, width: d.width, height: d.height };
         run.input?.setGeometry(run.geometry);
@@ -1171,13 +1178,14 @@ form.onsubmit = async event => {
     screenEl.replaceChildren(canvas);
 
     const phone = app ? app === 'mobile' : isPhone();
+    run.inputFlow = new InputFlow(session, run.sockets);
     run.input = new InputController({
       touch: phone ? 'app' : 'mouse',
       element: canvas,
       geometry: run.geometry,
       peerPlatform: session.peerInfo.platform,
       keyboardMode,
-      send: msg => session.send(msg),
+      send: msg => run.inputFlow.send(msg),
     });
 
     updateFitButton();

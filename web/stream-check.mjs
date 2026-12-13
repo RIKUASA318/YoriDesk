@@ -3,6 +3,7 @@ import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { makeStubWorld, peerInfoResponse } from './.build/ferry/core/test/stub-peer';
 import { connectSession, create, MessageSchema, VideoStream, qualityMessage, videoLoginOption } from './.build/ferry/core/src/index';
+import { InputFlow } from './input-flow.mjs';
 import { FrameRate, LiveVideoSink, closeStatus } from './latency.mjs';
 
 const peerId = '123456789';
@@ -76,10 +77,120 @@ try {
   const requests = world.received.filter(m => m.union.case === 'misc' &&
     m.union.value.union.case === 'option').map(m => m.union.value.union.value.customFps);
   assert.deepEqual(requests, caps);
+  // Use the real protobuf and encrypted session, with a backed-up sender.
+  const input = new InputFlow(session, [{ bufferedAmount: 65536 }], () => 0);
+  const move = (x, mask = 0) => input.send(create(MessageSchema, {
+    union: { case: 'mouseEvent', value: { mask, x, y: 10 } },
+  }));
+  for (let x = 1; x <= 100; x++) move(x);
+  move(100, 9);
+  move(101);
+  move(102);
+  move(102, 10);
+  await setImmediate();
+  const received = world.received.filter(m => m.union.case === 'mouseEvent')
+    .map(m => [m.union.value.x, m.union.value.mask]);
+  assert.deepEqual(received, [[1, 0], [100, 0], [100, 9], [101, 0], [102, 0], [102, 10]]);
   world.relay().remoteClose(1006, 'test');
   assert.deepEqual(closeStatus((await session.closed).kind), ['statusInterrupted', 'error']);
+  assert.ok(session.isClosed);
+  assert.doesNotThrow(() => move(102, 10));
+  assert.doesNotThrow(() => input.send(create(MessageSchema, { union: { case: 'keyEvent', value: { down: false } } })));
+  input.close();
   console.log('Encrypted video loopback passed without frame acknowledgements');
 } finally {
   video.close();
   await session.close();
 }
+
+// Exercise the patched worker renderer without relying on the machine's
+// display cadence. Decode callbacks are async, as in WebCodecs.
+const { VideoPipeline } = await import('./.build/ferry/core/src/video/pipeline');
+const draws = [], closedFrames = [], ticks = [];
+let clock = 0;
+globalThis.performance = { now: () => clock };
+globalThis.requestAnimationFrame = callback => ticks.push(callback);
+globalThis.EncodedVideoChunk = class {
+  constructor({ timestamp }) { this.timestamp = timestamp; }
+};
+globalThis.VideoDecoder = class {
+  constructor({ output }) { this.output = output; }
+  configure() {}
+  decode({ timestamp }) {
+    queueMicrotask(() => this.output({
+      displayWidth: 640, displayHeight: 360, timestamp,
+      close() { closedFrames.push(timestamp); },
+    }));
+  }
+  close() {}
+};
+const sizes = [];
+const pipeline = new VideoPipeline({
+  onResize: (w, h) => sizes.push([w, h]),
+  canvas: { width: 640, height: 360, getContext: () => ({ drawImage(frame) { draws.push(frame.timestamp); } }) },
+});
+const paint = timestampUs => pipeline.submit([{
+  codec: 'vp9', key: timestampUs === 0, data: new Uint8Array(1), timestampUs,
+}]);
+await paint(0);
+assert.deepEqual(draws, [0]);
+assert.equal(ticks.length, 0);
+clock = 8;
+await paint(8000);
+clock = 16;
+await paint(16000);
+assert.equal(ticks.length, 1);
+ticks.shift()();
+assert.deepEqual(draws, [0, 16000]);
+clock = 200;
+await paint(200000);
+assert.deepEqual(draws, [0, 16000, 200000]);
+assert.equal(ticks.length, 0);
+clock = 215;
+await paint(215000);
+pipeline.close();
+ticks.shift()();
+assert.deepEqual(draws, [0, 16000, 200000]);
+assert.deepEqual(sizes, [[640, 360]]);
+assert.deepEqual(closedFrames, [0, 8000, 16000, 200000, 215000]);
+console.log('First and idle frames paint immediately. Bursts coalesce and close cleanly.');
+
+// A timed-out WebCodecs input may produce a late output or no output at
+// all. Neither may shift the reply queue permanently or grow it forever.
+const waiting = [];
+globalThis.VideoDecoder = class extends globalThis.VideoDecoder {
+  decode(chunk) { waiting.push(() => super.decode(chunk)); }
+};
+const slow = new VideoPipeline({
+  ackTimeoutMs: 15,
+  canvas: { getContext: () => ({ drawImage() {} }) },
+});
+const delayed = id => slow.submit([{
+  codec: 'vp9', key: true, data: new Uint8Array(1), timestampUs: id,
+}]);
+await delayed(1);
+assert.equal(slow.stats.ackTimeouts, 1);
+assert.equal(slow.fifo.length, 0);
+let done = false;
+const next = delayed(2).then(() => { done = true; });
+waiting.shift()();
+await Promise.resolve();
+await Promise.resolve();
+assert.equal(done, false);
+waiting.shift()();
+await next;
+assert.equal(slow.stats.ackTimeouts, 1);
+for (let id = 3; id <= 5; id++) {
+  clock += 250;
+  await delayed(id);
+  assert.equal(slow.fifo.length, 0);
+}
+clock += 250;
+await assert.rejects(delayed(6), /decoder stopped/);
+assert.equal(slow.stats.decodeErrors, 1);
+const recovery = delayed(7);
+for (const finish of waiting.splice(0)) finish();
+await recovery;
+assert.equal(slow.stats.decoded, 3);
+slow.close();
+console.log('Delayed outputs cannot settle newer requests. A silent decoder recovers on the next key.');

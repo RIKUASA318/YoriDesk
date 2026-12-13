@@ -386,7 +386,7 @@ index c4649a9..f2e6bd0 100644
      pub fps: HashMap<usize, i32>,
      pub delay: Option<i32>,
 diff --git a/src/client/io_loop.rs b/src/client/io_loop.rs
-index 5fb8699..252be29 100644
+index 5fb8699..fa73964 100644
 --- a/src/client/io_loop.rs
 +++ b/src/client/io_loop.rs
 @@ -100,7 +100,6 @@ pub struct Remote<T: InvokeUiSession> {
@@ -405,7 +405,35 @@ index 5fb8699..252be29 100644
              sent_close_reason: false,
              cursor_dedupe: Default::default(),
              trusted_device: Default::default(),
-@@ -415,7 +413,10 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -289,6 +287,7 @@ impl<T: InvokeUiSession> Remote<T> {
+                 let mut webrtc_suspect_since: Option<Instant> = None;
+                 let mut last_rx_progress = peer.rx_progress();
+                 let mut peer_gone = false;
++                let mut pointer_queue = crate::reach_stream::PointerQueue::default();
+
+                 loop {
+                     tokio::select! {
+@@ -324,9 +323,19 @@ impl<T: InvokeUiSession> Remote<T> {
+                         }
+                         d = self.receiver.recv() => {
+                             if let Some(d) = d {
++                                let (d, boundary) = if cfg!(windows) && conn_type == ConnType::DEFAULT_CONN {
++                                    pointer_queue.ready(d, Self::pointer_action, || self.receiver.try_recv().ok())
++                                } else {
++                                    (d, None)
++                                };
+                                 if !self.handle_msg_from_ui(d, &mut peer).await {
+                                     break;
+                                 }
++                                if let Some(next) = boundary {
++                                    if !self.handle_msg_from_ui(next, &mut peer).await {
++                                        break;
++                                    }
++                                }
+                             }
+                         }
+                         _msg = rx_clip_client.recv() => {
+@@ -415,7 +424,10 @@ impl<T: InvokeUiSession> Remote<T> {
                              } else {
                                  Some(self.video_format.clone())
                              };
@@ -416,7 +444,7 @@ index 5fb8699..252be29 100644
                                  speed: Some(speed),
                                  fps,
                                  chroma,
-@@ -1334,10 +1335,6 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -1334,10 +1346,6 @@ impl<T: InvokeUiSession> Remote<T> {
                      self.handle_job_status(id, -1, err);
                  }
              }
@@ -427,7 +455,42 @@ index 5fb8699..252be29 100644
              Data::ElevateDirect => {
                  let mut request = ElevationRequest::new();
                  request.set_direct(true);
-@@ -1581,12 +1578,6 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -1546,14 +1554,27 @@ impl<T: InvokeUiSession> Remote<T> {
+         }
+     }
+
+-    fn contains_key_frame(vf: &VideoFrame) -> bool {
++    fn pointer_action(data: &Data) -> crate::reach_stream::PointerAction {
++        use crate::common::input::{MOUSE_TYPE_MASK, MOUSE_TYPE_DOWN, MOUSE_TYPE_UP, MOUSE_TYPE_MOVE};
++        use crate::reach_stream::PointerAction::*;
++        let Data::Message(msg) = data else { return Other };
++        let Some(message::Union::MouseEvent(mouse)) = msg.union.as_ref() else { return Other };
++        let buttons = (mouse.mask as u32) >> 3;
++        match mouse.mask & MOUSE_TYPE_MASK {
++            MOUSE_TYPE_DOWN => Down(buttons),
++            MOUSE_TYPE_UP => Up(buttons),
++            MOUSE_TYPE_MOVE if buttons == 0 && mouse.modifiers.is_empty() => Hover,
++            _ => Other,
++        }
++    }
++
++    fn first_key_index(vf: &VideoFrame) -> Option<usize> {
+         use video_frame::Union::*;
+-        match &vf.union {
+-            Some(vf) => match vf {
+-                Vp8s(f) | Vp9s(f) | Av1s(f) | H264s(f) | H265s(f) => f.frames.iter().any(|e| e.key),
+-                _ => false,
+-            },
+-            None => false,
++        match vf.union.as_ref()? {
++            Vp8s(f) | Vp9s(f) | Av1s(f) | H264s(f) | H265s(f) => {
++                f.frames.iter().position(|e| e.key)
++            }
++            _ => None,
+         }
+     }
+
+@@ -1581,19 +1602,14 @@ impl<T: InvokeUiSession> Remote<T> {
              custom_fps = 30;
          }
          let inactive_threshold = 15;
@@ -440,7 +503,18 @@ index 5fb8699..252be29 100644
          let min_decode_fps = self
              .video_threads
              .iter()
-@@ -1607,6 +1598,7 @@ impl<T: InvokeUiSession> Remote<T> {
+             .filter(|v| v.1.fps_control.inactive_counter < inactive_threshold)
+-            .map(|v| *v.1.decode_fps.read().unwrap())
+-            .min()
+-            .flatten();
++            // A newly attached screen has no decode estimate yet. It must
++            // not disable pressure control on other active screens.
++            .filter_map(|v| *v.1.decode_fps.read().unwrap())
++            .min();
+         let Some(min_decode_fps) = min_decode_fps else {
+             return;
+         };
+@@ -1607,6 +1623,7 @@ impl<T: InvokeUiSession> Remote<T> {
          }
          let last_auto_fps = self.last_auto_fps;
          let displays = self.video_threads.keys().cloned().collect::<Vec<_>>();
@@ -448,7 +522,7 @@ index 5fb8699..252be29 100644
          let mut fps_trending = |display: usize| {
              let thread = self.video_threads.get_mut(&display)?;
              let ctl = &mut thread.fps_control;
-@@ -1614,8 +1606,16 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -1614,8 +1631,16 @@ impl<T: InvokeUiSession> Remote<T> {
              let decode_fps = thread.decode_fps.read().unwrap().clone()?;
              let last_auto_fps = last_auto_fps.clone().unwrap_or(custom_fps as _);
              if ctl.inactive_counter > inactive_threshold {
@@ -465,7 +539,7 @@ index 5fb8699..252be29 100644
              if len > 1 && last_auto_fps > limited_fps || len > std::cmp::max(1, decode_fps / 2) {
                  ctl.idle_counter = 0;
                  return Some(false);
-@@ -1637,8 +1637,11 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -1637,8 +1662,11 @@ impl<T: InvokeUiSession> Remote<T> {
          if last_auto_fps.is_none() || should_decrease || should_increase {
              // limited_fps to ensure decoding is faster than encoding
              let mut auto_fps = limited_fps;
@@ -479,7 +553,21 @@ index 5fb8699..252be29 100644
              }
              if auto_fps < 1 {
                  auto_fps = 1;
-@@ -1741,6 +1744,9 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -1734,13 +1762,22 @@ impl<T: InvokeUiSession> Remote<T> {
+                     let Some(thread) = self.video_threads.get_mut(&display) else {
+                         return true;
+                     };
+-                    if Self::contains_key_frame(&vf) {
++                    if let Some(key) = Self::first_key_index(&vf) {
++                        // Only a leading key can replace the entire backlog.
++                        // Keep FIFO markers paired with the queued pictures:
++                        // the decoder drains them and resumes at this key.
++                        if key == 0 && thread.video_queue.read().unwrap().len() >= 3 {
++                            *thread.discard_queue.write().unwrap() = true;
++                        }
+                         thread
+                             .video_sender
+                             .send(MediaData::VideoFrame(Box::new(vf)))
                              .ok();
                      } else {
                          let video_queue = thread.video_queue.read().unwrap();
@@ -489,7 +577,7 @@ index 5fb8699..252be29 100644
                          if video_queue.force_push(vf).is_some() {
                              drop(video_queue);
                              self.handler.refresh_video(display as _);
-@@ -2290,9 +2296,10 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -2290,9 +2327,10 @@ impl<T: InvokeUiSession> Remote<T> {
                      Some(misc::Union::AudioFormat(f)) => {
                          self.audio_sender.send(MediaData::AudioFormat(f)).ok();
                      }
@@ -502,7 +590,7 @@ index 5fb8699..252be29 100644
                      Some(misc::Union::PermissionInfo(p)) => {
                          log::info!("Change permission {:?} -> {}", p.permission, p.enabled);
                          // https://github.com/rustdesk/rustdesk/issues/3703#issuecomment-1474734754
-@@ -2337,9 +2344,7 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -2337,9 +2375,7 @@ impl<T: InvokeUiSession> Remote<T> {
                                  self.handler.set_permission("restart", p.enabled);
                              }
                              Ok(Permission::Recording) => {
@@ -513,7 +601,7 @@ index 5fb8699..252be29 100644
                              }
                              Ok(Permission::BlockInput) => {
                                  self.handler.set_permission("block_input", p.enabled);
-@@ -2915,6 +2920,7 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -2915,6 +2951,7 @@ impl<T: InvokeUiSession> Remote<T> {
          let frame_count = Arc::new(RwLock::new(0));
          let discard_queue = Arc::new(RwLock::new(false));
          let video_thread = VideoThread {
@@ -521,7 +609,7 @@ index 5fb8699..252be29 100644
              video_queue: video_queue.clone(),
              video_sender,
              decode_fps: decode_fps.clone(),
-@@ -2945,37 +2951,6 @@ impl<T: InvokeUiSession> Remote<T> {
+@@ -2945,37 +2982,6 @@ impl<T: InvokeUiSession> Remote<T> {
              },
          );
          self.video_threads.insert(display, video_thread);
@@ -557,25 +645,50 @@ index 5fb8699..252be29 100644
 -        msg.set_misc(misc);
 -        self.sender.send(Data::Message(msg)).ok();
      }
- 
+
      /// A shape that decoded, for the UI to ask for again; see `Session::cursor_shapes`.
-@@ -3158,6 +3133,7 @@ impl RemoveJob {
- 
+@@ -3158,6 +3164,7 @@ impl RemoveJob {
+
  #[derive(Debug, Default)]
  struct FpsControl {
 +    previous_pressure: bool,
      refresh_times: usize,
      last_refresh_instant: Option<Instant>,
      idle_counter: usize,
-@@ -3165,6 +3141,7 @@ struct FpsControl {
+@@ -3165,6 +3172,7 @@ struct FpsControl {
  }
- 
+
  struct VideoThread {
 +    peak_queue: usize,
      video_queue: Arc<RwLock<ArrayQueue<VideoFrame>>>,
      video_sender: MediaSender,
      decode_fps: Arc<RwLock<Option<usize>>>,
-@@ -3255,6 +3232,7 @@ mod tests {
+@@ -3248,6 +3256,24 @@ mod tests {
+         );
+     }
+
++    #[test]
++    fn only_a_leading_key_can_supersede_queued_deltas() {
++        for (keys, expected) in [
++            (vec![], None),
++            (vec![false, false], None),
++            (vec![false, true], Some(1)),
++            (vec![true, false], Some(0)),
++        ] {
++            let mut vf = VideoFrame::new();
++            let mut frames = EncodedVideoFrames::new();
++            for key in keys {
++                frames.frames.push(EncodedVideoFrame { key, ..Default::default() });
++            }
++            vf.set_vp9s(frames);
++            assert_eq!(Remote::<FlutterHandler>::first_key_index(&vf), expected);
++        }
++    }
++
+     #[tokio::test]
+     async fn manual_fps_update_allows_the_same_automatic_limit_again() {
+         let (mut remote, mut peer, mut far) = remote_and_peer().await;
+@@ -3255,6 +3281,7 @@ mod tests {
          remote.video_threads.insert(
              0,
              VideoThread {
@@ -583,6 +696,28 @@ index 5fb8699..252be29 100644
                  video_queue: Arc::new(RwLock::new(ArrayQueue::new(client::VIDEO_QUEUE_SIZE))),
                  video_sender,
                  decode_fps: Arc::new(RwLock::new(Some(23))),
+@@ -3264,6 +3291,21 @@ mod tests {
+             },
+         );
+
++        // The second display has not produced enough frames for an estimate.
++        let (video_sender, _idle_receiver) = std::sync::mpsc::channel();
++        remote.video_threads.insert(
++            1,
++            VideoThread {
++                peak_queue: 0,
++                video_queue: Arc::new(RwLock::new(ArrayQueue::new(client::VIDEO_QUEUE_SIZE))),
++                video_sender,
++                decode_fps: Default::default(),
++                frame_count: Default::default(),
++                discard_queue: Default::default(),
++                fps_control: Default::default(),
++            },
++        );
++
+         for (manual_fps, expected) in [(None, 20), (Some(90), 90), (None, 20)] {
+             if let Some(fps) = manual_fps {
+                 let lc = &remote.handler.lc;
 diff --git a/src/common.rs b/src/common.rs
 index b017dd1..b41fd8c 100644
 --- a/src/common.rs
@@ -1624,10 +1759,27 @@ index 790f23b..f946a0f 100644
 +    assert!(age <= 900, "median frame age p95 was {age} ms");
 +}
 diff --git a/src/server/video_service.rs b/src/server/video_service.rs
-index a13aebb..1332452 100644
+index a13aebb..2b5c7b9 100644
 --- a/src/server/video_service.rs
 +++ b/src/server/video_service.rs
-@@ -47,7 +47,6 @@ use scrap::Capturer;
+@@ -30,14 +30,8 @@ use crate::{
+     privacy_mode::{is_current_privacy_mode_impl, PRIVACY_MODE_IMPL_WIN_MAG},
+     ui_interface::is_installed,
+ };
+-use hbb_common::{
+-    anyhow::anyhow,
+-    config,
+-    tokio::sync::{
+-        mpsc::{unbounded_channel, UnboundedReceiver, UnboundedSender},
+-        Mutex as TokioMutex,
+-    },
+-};
++use hbb_common::{anyhow::anyhow, config};
++use std::sync::mpsc as frame_mpsc;
+ #[cfg(feature = "hwcodec")]
+ use scrap::hwcodec::{HwRamEncoder, HwRamEncoderConfig};
+ #[cfg(feature = "vram")]
+@@ -47,7 +41,6 @@ use scrap::Capturer;
  use scrap::{
      aom::AomEncoderConfig,
      codec::{Encoder, EncoderCfg},
@@ -1635,7 +1787,85 @@ index a13aebb..1332452 100644
      vpxcodec::{VpxEncoderConfig, VpxVideoCodecId},
      CodecFormat, Display, EncodeInput, TraitCapturer, TraitPixelBuffer,
  };
-@@ -652,21 +651,15 @@ fn run(vs: VideoService) -> ResultType<()> {
+@@ -119,8 +112,8 @@ impl DxgiRecoveryState {
+     }
+ }
+
+-type FrameFetchedNotifierSender = UnboundedSender<(i32, Option<Instant>)>;
+-type FrameFetchedNotifierReceiver = Arc<TokioMutex<UnboundedReceiver<(i32, Option<Instant>)>>>;
++type FrameFetchedNotifierSender = frame_mpsc::Sender<(i32, Option<Instant>)>;
++type FrameFetchedNotifierReceiver = Arc<Mutex<frame_mpsc::Receiver<(i32, Option<Instant>)>>>;
+
+ lazy_static::lazy_static! {
+     static ref FRAME_FETCHED_NOTIFIERS: Mutex<HashMap<usize, (FrameFetchedNotifierSender, FrameFetchedNotifierReceiver)>> = Mutex::new(HashMap::default());
+@@ -203,13 +196,14 @@ impl VideoFrameController {
+         }
+     }
+
+-    #[tokio::main(flavor = "current_thread")]
+-    async fn try_wait_next(&mut self, fetched_conn_ids: &mut HashSet<i32>, timeout_millis: u64) {
++    // The capturer already has a dedicated blocking thread. Keep socket
++    // writers nonblocking and avoid building a runtime for every picture.
++    fn try_wait_next(&mut self, fetched_conn_ids: &mut HashSet<i32>, timeout_millis: u64) {
+         if self.send_conn_ids.is_empty() {
+             return;
+         }
+
+-        let timeout_dur = Duration::from_millis(timeout_millis as u64);
++        let timeout_dur = Duration::from_millis(timeout_millis);
+         let receiver = {
+             match FRAME_FETCHED_NOTIFIERS
+                 .lock()
+@@ -222,29 +216,15 @@ impl VideoFrameController {
+                 }
+             }
+         };
+-        let mut receiver_guard = receiver.lock().await;
+-        match tokio::time::timeout(timeout_dur, receiver_guard.recv()).await {
+-            Err(_) => {
+-                // break if timeout
+-                // log::error!("blocking wait frame receiving timeout {}", timeout_millis);
+-            }
+-            Ok(Some((id, instant))) => {
+-                if let Some(tm) = instant {
+-                    log::trace!("Channel recv latency: {}", tm.elapsed().as_secs_f32());
+-                }
+-                fetched_conn_ids.insert(id);
+-            }
+-            Ok(None) => {
+-                // this branch would never be reached
+-            }
+-        }
+-        while !receiver_guard.is_empty() {
+-            if let Some((id, instant)) = receiver_guard.recv().await {
+-                if let Some(tm) = instant {
+-                    log::trace!("Channel recv latency: {}", tm.elapsed().as_secs_f32());
+-                }
+-                fetched_conn_ids.insert(id);
++        let receiver = receiver.lock().unwrap();
++        let Ok(first) = receiver.recv_timeout(timeout_dur) else {
++            return;
++        };
++        for (id, instant) in std::iter::once(first).chain(receiver.try_iter()) {
++            if let Some(tm) = instant {
++                log::trace!("Channel recv latency: {}", tm.elapsed().as_secs_f32());
+             }
++            fetched_conn_ids.insert(id);
+         }
+     }
+ }
+@@ -305,8 +285,8 @@ pub fn new(source: VideoSource, idx: usize) -> GenericService {
+         .unwrap()
+         .entry(idx)
+         .or_insert_with(|| {
+-            let (tx, rx) = unbounded_channel();
+-            (tx, Arc::new(TokioMutex::new(rx)))
++            let (tx, rx) = frame_mpsc::channel();
++            (tx, Arc::new(Mutex::new(rx)))
+         });
+     let vs = VideoService {
+         sp: GenericService::new(get_service_name(source, idx), true),
+@@ -652,21 +632,15 @@ fn run(vs: VideoService) -> ResultType<()> {
      let mut video_qos = VIDEO_QOS.lock().unwrap();
      let mut spf = video_qos.spf();
      let mut quality = video_qos.ratio();
@@ -1658,7 +1888,7 @@ index a13aebb..1332452 100644
      ) {
          Ok(result) => result,
          Err(err) => {
-@@ -683,10 +676,8 @@ fn run(vs: VideoService) -> ResultType<()> {
+@@ -683,10 +657,8 @@ fn run(vs: VideoService) -> ResultType<()> {
                  sp.name(),
                  quality,
                  client_record,
@@ -1669,7 +1899,7 @@ index a13aebb..1332452 100644
              )?
          }
      };
-@@ -731,17 +722,12 @@ fn run(vs: VideoService) -> ResultType<()> {
+@@ -731,17 +703,12 @@ fn run(vs: VideoService) -> ResultType<()> {
      let mut first_frame = true;
      // Set once the encoder emits its first packet; until then it may legitimately return nothing.
      let mut encoder_warmed_up = false;
@@ -1686,8 +1916,8 @@ index a13aebb..1332452 100644
 -        capture_height,
      );
      let (mut second_instant, mut send_counter) = (Instant::now(), 0);
- 
-@@ -874,12 +860,9 @@ fn run(vs: VideoService) -> ResultType<()> {
+
+@@ -874,12 +841,9 @@ fn run(vs: VideoService) -> ResultType<()> {
                          frame,
                          ms,
                          &mut encoder,
@@ -1700,7 +1930,7 @@ index a13aebb..1332452 100644
                      )?;
                      static_refresh.on_frame_encoded(&result);
                      frame_controller.set_send(now, result.send_conn_ids);
-@@ -940,12 +923,9 @@ fn run(vs: VideoService) -> ResultType<()> {
+@@ -940,12 +904,9 @@ fn run(vs: VideoService) -> ResultType<()> {
                              EncodeInput::YUV(&yuv),
                              ms,
                              &mut encoder,
@@ -1713,7 +1943,7 @@ index a13aebb..1332452 100644
                          )?
                          .send_conn_ids;
                          static_refresh.on_encoded(!send_conn_ids.is_empty());
-@@ -1069,31 +1049,27 @@ fn setup_encoder(
+@@ -1069,31 +1030,27 @@ fn setup_encoder(
      name: String,
      quality: f32,
      client_record: bool,
@@ -1745,12 +1975,12 @@ index a13aebb..1332452 100644
 -    Ok((encoder, encoder_cfg, codec_format, use_i444, recorder))
 +    Ok((encoder, encoder_cfg, codec_format, use_i444))
  }
- 
+
  fn get_encoder_config(
-@@ -1173,41 +1149,6 @@ fn get_encoder_config(
+@@ -1173,41 +1130,6 @@ fn get_encoder_config(
      }
  }
- 
+
 -fn get_recorder(
 -    record_incoming: bool,
 -    display_idx: usize,
@@ -1789,7 +2019,7 @@ index a13aebb..1332452 100644
  #[cfg(target_os = "android")]
  fn check_change_scale(hardware: bool) -> ResultType<()> {
      use base::config::keys::OPTION_ENABLE_ANDROID_SOFTWARE_ENCODING_HALF_SCALE as SCALE_SOFT;
-@@ -1280,12 +1221,9 @@ fn handle_one_frame(
+@@ -1280,12 +1202,9 @@ fn handle_one_frame(
      frame: EncodeInput,
      ms: i64,
      encoder: &mut Encoder,
@@ -1802,7 +2032,7 @@ index a13aebb..1332452 100644
  ) -> ResultType<static_refresh::FrameEncodeResult> {
      sp.snapshot(|sps| {
          // so that new sub and old sub share the same encoder after switch
-@@ -1307,11 +1245,6 @@ fn handle_one_frame(
+@@ -1307,11 +1226,6 @@ fn handle_one_frame(
              vf.display = display as _;
              let mut msg = Message::new();
              msg.set_video_frame(vf);
@@ -1814,6 +2044,37 @@ index a13aebb..1332452 100644
              send_conn_ids = sp.send_video_frame(msg);
          }
          Err(e) => {
+@@ -1577,6 +1491,30 @@ fn handle_screenshot(screenshot: Screenshot, msg: String, w: usize, h: usize, da
+ mod tests {
+     use super::refresh_allowed;
+
++    #[test]
++    fn frame_feedback_drains_ready_viewers_without_waiting_for_duplicates() {
++        use super::*;
++        let idx = usize::MAX;
++        let (tx, rx) = frame_mpsc::channel();
++        FRAME_FETCHED_NOTIFIERS.lock().unwrap().insert(
++            idx, (tx.clone(), Arc::new(Mutex::new(rx))),
++        );
++        let mut controller = VideoFrameController::new(idx);
++        let mut fetched = HashSet::new();
++        tx.send((1, Some(Instant::now()))).unwrap();
++        tx.send((1, None)).unwrap();
++        tx.send((2, None)).unwrap();
++        controller.try_wait_next(&mut fetched, 0);
++        assert!(fetched.is_empty());
++        controller.send_conn_ids.extend([1, 2]);
++        controller.try_wait_next(&mut fetched, 5);
++        assert_eq!(fetched, HashSet::from([1, 2]));
++        fetched.clear();
++        controller.try_wait_next(&mut fetched, 1);
++        assert!(fetched.is_empty());
++        FRAME_FETCHED_NOTIFIERS.lock().unwrap().remove(&idx);
++    }
++
+     #[test]
+     fn refresh_waits_for_hw_encoder_warmup() {
+         // Deferred on macOS only; everywhere else a refresh is always allowed.
 diff --git a/src/server/video_service/static_refresh.rs b/src/server/video_service/static_refresh.rs
 index 32d4fec..d089f5e 100644
 --- a/src/server/video_service/static_refresh.rs
@@ -2412,8 +2673,8 @@ index d9146f2..d9075b0 100644
          if !t.from_client {
 +            if cfg!(windows) && t.last_delay > 0 {
 +                let mut lc = self.lc.write().unwrap();
-+                if lc.conn_type == ConnType::DEFAULT_CONN && lc.direct == Some(true) {
-+                    lc.route_probe.sample(t.last_delay as u32, std::time::Instant::now());
++                if let (ConnType::DEFAULT_CONN, Some(direct)) = (lc.conn_type, lc.direct) {
++                    lc.route_probe.sample(direct, t.last_delay as u32, std::time::Instant::now());
 +                }
 +            }
              self.update_quality_status(QualityStatus {

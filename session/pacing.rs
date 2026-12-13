@@ -196,47 +196,105 @@ mod tests {
     }
 }
 
-// Measure only a live desktop stream. Consecutive samples keep a short spike
-// from sending a healthy direct link through the relay on the next reconnect.
+// Only reuse a trial relay when recent measurements show a clear advantage
+// over the same session's direct link. Neither choice is saved to peer config.
 #[derive(Default)]
 pub(crate) struct RouteProbe {
-    slow: u8,
-    // A bit for each of the last eight valid direct RTT reports.
-    elevated: u8,
-    reports: u8,
+    samples: [u32; 8],
     last: Option<Instant>,
-    pub(crate) trial: bool,
+    trial: bool,
+    direct_reference: Option<(u32, Instant)>,
 }
 
 impl RouteProbe {
-    pub(crate) fn sample(&mut self, ms: u32, now: Instant) {
-        if ms == 0 || ms > 60_000 { return; }
-        if self.last.is_some_and(|last| now.saturating_duration_since(last) >= Duration::from_secs(6)) {
-            self.clear_samples();
+    pub(crate) fn sample(&mut self, direct: bool, ms: u32, now: Instant) {
+        if direct == self.trial || !(1..=60_000).contains(&ms) {
+            return;
         }
-        self.elevated = (self.elevated << 1) | u8::from(ms >= 350);
-        self.reports = self.reports.saturating_add(1);
+        if self.last.is_some_and(|last| now.saturating_duration_since(last) >= Duration::from_secs(6)) {
+            self.samples.fill(0);
+        }
+        self.samples.rotate_left(1);
+        self.samples[7] = ms;
         self.last = Some(now);
-        self.slow = if ms >= 450 { self.slow.saturating_add(1) } else { 0 };
     }
 
     pub(crate) fn next_attempt(&mut self, reset: bool, now: Instant) -> bool {
-        let recent = self.last.is_some_and(|last| now.saturating_duration_since(last) < Duration::from_secs(30));
-        // Permit a single trial on reconnect even if short dips kept breaking
-        // the consecutive streak. Both latest reports must still be slow.
-        let sustained = self.reports >= 8
-            && self.elevated.count_ones() >= 6
-            && self.elevated & 3 == 3;
-        self.trial = !self.trial && (reset || (recent && (self.slow >= 5 || sustained)));
-        self.clear_samples();
+        let recent = self.last.take().is_some_and(|t| now.saturating_duration_since(t) < Duration::from_secs(30));
+        let samples = std::mem::take(&mut self.samples);
+        let last_five = &samples[3..];
+        let previous = self.direct_reference.take();
+        self.trial = if self.trial {
+            // One extra reconnect at most. Stale, sparse or deteriorating
+            // relay feedback returns to ordinary connection negotiation.
+            recent && !reset && previous.is_some_and(|(baseline, at)| {
+                let better = |ms: u32| ms != 0 && ms + 60 <= baseline && ms * 5 <= baseline * 4;
+                now.saturating_duration_since(at) < Duration::from_secs(120)
+                    && last_five[0] != 0
+                    && last_five.iter().filter(|&&ms| better(ms)).count() >= 4
+                    && better(samples[6]) && better(samples[7])
+            })
+        } else {
+            let sustained = samples[0] != 0
+                && samples.iter().filter(|&&ms| ms >= 350).count() >= 6
+                && samples[6] >= 350 && samples[7] >= 350;
+            let slow = recent && (sustained || last_five.iter().all(|&ms| ms >= 450));
+            if slow {
+                let mut sorted = samples;
+                sorted.sort_unstable();
+                let valid = &sorted[sorted.iter().position(|&ms| ms != 0).unwrap_or(0)..];
+                self.direct_reference = Some((valid[(valid.len() - 1) / 2], now));
+            }
+            reset || slow
+        };
         self.trial
     }
+}
 
-    fn clear_samples(&mut self) {
-        self.slow = 0;
-        self.elevated = 0;
-        self.reports = 0;
-        self.last = None;
+// A stalled socket can leave many obsolete hover coordinates ahead of a click.
+// Consume only already queued, unmodified moves. Never wait to form a batch,
+// never reorder a boundary and never coalesce a drag, wheel or relative move.
+#[derive(Default)]
+pub(crate) struct PointerQueue {
+    held: u32,
+}
+
+#[derive(Clone, Copy)]
+pub(crate) enum PointerAction {
+    Hover,
+    Down(u32),
+    Up(u32),
+    Other,
+}
+
+impl PointerQueue {
+    fn replaceable(&mut self, action: PointerAction) -> bool {
+        match action {
+            PointerAction::Hover => return self.held == 0,
+            PointerAction::Down(buttons) => self.held |= buttons,
+            PointerAction::Up(buttons) => self.held &= !buttons,
+            PointerAction::Other => {}
+        }
+        false
+    }
+
+    pub(crate) fn ready<T>(
+        &mut self,
+        mut first: T,
+        classify: impl Fn(&T) -> PointerAction,
+        mut poll: impl FnMut() -> Option<T>,
+    ) -> (T, Option<T>) {
+        if self.replaceable(classify(&first)) {
+            // Give inbound video and keepalive traffic a turn under continuous input.
+            for _ in 1..32 {
+                let Some(next) = poll() else { break };
+                if !self.replaceable(classify(&next)) {
+                    return (first, Some(next));
+                }
+                first = next;
+            }
+        }
+        (first, None)
     }
 }
 
@@ -256,7 +314,7 @@ mod route_tests {
     fn intermittent_congestion_gets_only_one_relay_trial() {
         let mut p = RouteProbe::default();
         let t = Instant::now();
-        for ms in [480, 80, 390, 420, 110, 630, 405, 380] { p.sample(ms, t); }
+        for ms in [480, 80, 390, 420, 110, 630, 405, 380] { p.sample(true, ms, t); }
         assert!(p.next_attempt(false, t));
         assert!(!p.next_attempt(false, t));
         assert!(!p.next_attempt(false, t));
@@ -266,11 +324,11 @@ mod route_tests {
     fn recovering_or_interrupted_reports_keep_the_direct_route() {
         let mut p = RouteProbe::default();
         let t = Instant::now();
-        for ms in [380, 360, 370, 400, 360, 390, 110, 75] { p.sample(ms, t); }
+        for ms in [380, 360, 370, 400, 360, 390, 110, 75] { p.sample(true, ms, t); }
         assert!(!p.next_attempt(false, t));
-        for _ in 0..6 { p.sample(380, t); }
+        for _ in 0..6 { p.sample(true, 380, t); }
         let later = t + Duration::from_secs(6);
-        for ms in [370, 410, 0, 60_001] { p.sample(ms, later); }
+        for ms in [370, 410, 0, 60_001] { p.sample(true, ms, later); }
         assert!(!p.next_attempt(false, later));
     }
 
@@ -278,9 +336,9 @@ mod route_tests {
     fn transient_and_stale_samples_do_not_change_routes() {
         let t = Instant::now();
         let mut p = RouteProbe::default();
-        for ms in [600, 700, 30, 999, 900, 1100, 1300] { p.sample(ms, t); }
+        for ms in [600, 700, 30, 999, 900, 1100, 1300] { p.sample(true, ms, t); }
         assert!(!p.next_attempt(false, t));
-        for _ in 0..5 { p.sample(900, t); }
+        for _ in 0..5 { p.sample(true, 900, t); }
         assert!(!p.next_attempt(false, t + Duration::from_secs(31)));
     }
 
@@ -288,7 +346,7 @@ mod route_tests {
     fn relay_trial_is_bounded_and_reversible() {
         let t = Instant::now();
         let mut p = RouteProbe::default();
-        for _ in 0..5 { p.sample(500, t); }
+        for _ in 0..5 { p.sample(true, 500, t); }
         assert!(p.next_attempt(false, t));
         assert!(!p.next_attempt(false, t));
         assert!(p.next_attempt(true, t));
@@ -304,5 +362,70 @@ mod route_tests {
             fps = next;
         }
         assert_eq!(fps, 60);
+    }
+
+    fn slow_direct(t: Instant) -> RouteProbe {
+        let mut probe = RouteProbe::default();
+        for ms in [480, 510, 900, 490, 500] {
+            probe.sample(true, ms, t);
+        }
+        assert!(probe.next_attempt(false, t));
+        probe
+    }
+
+    #[test]
+    fn relay_must_earn_one_bounded_retry_with_recent_measurements() {
+        let t = Instant::now();
+        let mut p = slow_direct(t);
+        for ms in [220, 650, 230, 180, 240] {
+            p.sample(false, ms, t);
+        }
+        assert!(p.next_attempt(false, t));
+        for _ in 0..8 { p.sample(false, 120, t); }
+        assert!(!p.next_attempt(false, t));
+    }
+
+    #[test]
+    fn weak_stale_and_mismatched_relay_evidence_return_to_normal_negotiation() {
+        let t = Instant::now();
+        for (values, elapsed, direct) in [
+            (vec![240; 4], 1, false), (vec![410; 5], 1, false),
+            (vec![150, 190, 180, 520, 110], 1, false),
+            (vec![100; 6], 120, false), (vec![100; 6], 1, true),
+        ] {
+            let mut p = slow_direct(t);
+            let at = t + Duration::from_secs(elapsed);
+            for ms in values { p.sample(direct, ms, at); }
+            assert!(!p.next_attempt(false, at));
+        }
+        let mut p = slow_direct(t);
+        for _ in 0..5 { p.sample(false, 160, t); }
+        assert!(!p.next_attempt(false, t + Duration::from_secs(30)));
+    }
+
+    #[test]
+    fn hover_bursts_preserve_clicks_drag_paths_and_keyboard_order() {
+        use PointerAction::*;
+        let mut queue = PointerQueue::default();
+        let events = [Hover, Hover, Hover, Down(1), Hover, Hover, Down(2), Up(1),
+                      Hover, Hover, Up(2), Hover, Hover, Other, Hover, Other];
+        let mut pending = events.iter().copied().enumerate();
+        let mut delivered = Vec::new();
+        while let Some(first) = pending.next() {
+            let (event, boundary) = queue.ready(first, |e| e.1, || pending.next());
+            delivered.push(event.0);
+            if let Some(e) = boundary { delivered.push(e.0); }
+        }
+        assert_eq!(delivered, [2, 3, 4, 5, 6, 7, 8, 9, 10, 12, 13, 14, 15]);
+    }
+
+    #[test]
+    fn isolated_moves_are_immediate_and_continuous_input_yields() {
+        let mut queue = PointerQueue::default();
+        let hover = |_: &usize| PointerAction::Hover;
+        assert_eq!(queue.ready(42, hover, || None), (42, None));
+        let mut continuous = 1..;
+        assert_eq!(queue.ready(0, hover, || continuous.next()), (31, None));
+        assert_eq!(continuous.next(), Some(32));
     }
 }

@@ -6,6 +6,31 @@ const MAX_AGE_MS = 150;
 const MAX_BATCH = 3;
 const MAX_IN_FLIGHT = 4;
 
+// Probe only local WebCodecs capabilities while the user enters a device.
+// Share in-flight work with Connect. No gateway, account or peer data is cached.
+export function decoderProbe(probe, now = () => performance.now()) {
+  let pending, choices, expires = 0;
+  return function prepare() {
+    if (pending) return pending;
+    if (choices && now() < expires) return Promise.resolve(choices);
+    // Some WebKit/GPU combinations leave isConfigSupported pending. A
+    // timeout must neither stall Connect nor cache a late, stale result.
+    let timer;
+    const fallback = new Promise(resolve => { timer = setTimeout(() => resolve({}), 1500); });
+    pending = Promise.race([Promise.resolve().then(probe), fallback]).then(result => {
+      if (Object.keys(result).length) {
+        choices = result;
+        expires = now() + 60000;
+      }
+      return result;
+    }).catch(() => ({})).finally(() => {
+      clearTimeout(timer);
+      pending = undefined;
+    });
+    return pending;
+  };
+}
+
 const STALE_MS = 6000;
 const validRtt = ms => Number.isInteger(ms) && ms > 0 && ms <= 60000;
 
@@ -79,6 +104,7 @@ export class LiveVideoSink {
     this.refresh = refresh;
     this.now = now;
     this.queue = [];
+    this.queuedBytes = 0;
     this.closed = this.waitForKey = false;
     this.batches = this.inFlight = 0;
     this.lastRefresh = -Infinity;
@@ -95,12 +121,13 @@ export class LiveVideoSink {
       // and then pass the following deltas into the decoder.
       if (chunk.key) {
         this.generation++;
-        this.queue.length = 0;
+        this.clearQueue();
         this.waitForKey = false;
         this.cancelRefresh();
       }
       if (this.waitForKey) continue;
       this.queue.push({ chunk, time });
+      this.queuedBytes += chunk.data.byteLength;
       const age = time - this.queue[0].time;
       this.peakMs = Math.max(this.peakMs, age);
       // Six pictures cover 100 ms at 60 FPS but just 50 ms at 120. Preserve
@@ -110,8 +137,8 @@ export class LiveVideoSink {
       const burst = age <= 50 && this.network.current >= 300;
       const limit = Math.min(12, burst ? frames + MAX_BATCH : frames);
       if (this.queue.length > limit || age > MAX_AGE_MS ||
-          this.queue.reduce((n, f) => n + f.chunk.data.byteLength, 0) > MAX_BYTES) {
-        this.queue.length = 0;
+          this.queuedBytes > MAX_BYTES) {
+        this.clearQueue();
         this.waitForKey = true;
         this.resets++;
       }
@@ -124,6 +151,17 @@ export class LiveVideoSink {
     this.pump();
   }
 
+  clearQueue() {
+    this.queue.length = this.queuedBytes = 0;
+  }
+
+  dequeue() {
+    const entry = this.queue.shift();
+    // Account before postMessage transfers ownership of the buffer.
+    this.queuedBytes -= entry.chunk.data.byteLength;
+    return entry;
+  }
+
   pump() {
     // Keep the second slot usable while draining a burst, but count
     // pictures as well as messages to bound work already in the decoder.
@@ -133,20 +171,20 @@ export class LiveVideoSink {
       // last single update on an otherwise idle desktop.
       if (this.queue.length > 1 && !this.queue[0].chunk.key &&
           this.now() - this.queue[0].time > MAX_AGE_MS * 2) {
-        this.queue.length = 0;
+        this.clearQueue();
         this.waitForKey = true;
         this.resets++;
         this.requestKey();
         break;
       }
-      const { chunk, time } = this.queue.shift();
+      const { chunk, time } = this.dequeue();
       // Never delay a lone frame to fill a batch. For a burst, the decoder
       // needs the references, but not a worker round trip for every delta.
       const batch = [chunk];
       const available = Math.min(MAX_BATCH, MAX_IN_FLIGHT - this.inFlight);
       while (batch.length < available && this.queue.length &&
           this.queue[0].chunk.codec === chunk.codec) {
-        batch.push(this.queue.shift().chunk);
+        batch.push(this.dequeue().chunk);
       }
       this.peakMs = Math.max(this.peakMs, this.now() - time);
       void this.decode(batch, this.generation);
@@ -162,7 +200,7 @@ export class LiveVideoSink {
       // A replacement key may already be decoding. Old errors cannot
       // invalidate its deltas, or trigger two refreshes for the same failure.
       if (generation !== this.generation || this.closed || this.waitForKey) return;
-      this.queue.length = 0;
+      this.clearQueue();
       this.resets++;
       this.waitForKey = true;
       this.requestKey();
@@ -213,7 +251,7 @@ export class LiveVideoSink {
 
   switchDisplay() {
     this.generation++;
-    this.queue.length = 0;
+    this.clearQueue();
     this.waitForKey = true;
     this.cancelRefresh();
     if (!this.closed) this.scheduleRefresh(1500);
@@ -249,15 +287,22 @@ export class FrameRate {
   resetPath() {
     this.delays = [];
     this.lastReport = undefined;
-    this.probeAfter = 0;
+    this.resetProbe();
     this.slow = this.good = 0;
+  }
+
+  resetProbe() {
+    this.probeAfter = 0;
+    this.lastRaise = -Infinity;
+    this.displayLimit = undefined;
+    this.clean = 0;
   }
 
   setCap(cap) {
     const limited = this.fps < this.cap || this.slow > 0;
     this.cap = cap;
     this.fps = limited ? Math.min(cap, this.fps) : cap;
-    this.probeAfter = 0;
+    this.resetProbe();
     this.good = this.slow = 0;
   }
 
@@ -272,7 +317,11 @@ export class FrameRate {
       this.delays.push(delay);
       if (this.delays.length > 20) this.delays.shift();
     }
-    const excess = this.delays.length ? this.delays.at(-1) - Math.min(...this.delays) : 0;
+    // One unusually short probe must not make a stable distant route
+    // appear congested for the next 20 reports. Keep real repeated lows.
+    const sorted = this.delays.slice().sort((a, b) => a - b);
+    const baseline = sorted[sorted.length >= 5 ? 1 : 0];
+    const excess = sorted.length ? Math.max(0, this.delays.at(-1) - baseline) : 0;
     // At 120 FPS an 80 ms wait is nearly ten pictures. Detect persistent
     // pressure in frame periods, including work discarded before rendering.
     // An idle desktop or a slower source alone is not decoder overload.
@@ -288,23 +337,38 @@ export class FrameRate {
     else if (fresh || excess < 120) this.slow = 0;
     const before = this.fps;
     if (resets || this.slow >= 2) {
+      // If an increase immediately failed, give the link time to drain.
+      if (now - this.lastRaise < 4000) this.probeAfter = Math.max(this.probeAfter, now + 8000);
       let target = Math.floor(before * (resets ? 0.6 : 0.75));
       // A high-refresh panel may still run browser animation frames at 60 Hz.
       // Give rendering time to settle before probing higher rates again.
       if (displayLimited && renderedFps >= 24) {
-        target = Math.min(target, Math.ceil(renderedFps / 5) * 5);
-        this.probeAfter = now + 15000;
+        const painted = Math.round(renderedFps / 5) * 5;
+        const onlyDisplay = !resets && !timeouts && !decoderBusy && peakMs < queueBudget / 2 &&
+          excess < 60 && decodeMs < period && painted < before;
+        // A failed 60 -> 75 probe on a 60 Hz browser should return to 60,
+        // not undershoot to 56 and keep oscillating. Never undo a network cut.
+        target = onlyDisplay ? painted : Math.min(target, painted);
+        const repeat = onlyDisplay && this.displayLimit === painted && now - this.lastRaise < 4000;
+        this.probeAfter = now + (repeat ? 60000 : 15000);
+        this.displayLimit = onlyDisplay ? painted : undefined;
       }
       this.fps = Math.min(this.cap, Math.max(10, target));
-      this.slow = this.good = 0;
-    } else if (!congested && now >= this.probeAfter && peakMs < queueBudget / 2 && excess < 60 &&
+      this.slow = this.good = this.clean = 0;
+    } else if (before < this.cap && !congested && now >= this.probeAfter && peakMs < queueBudget / 2 && excess < 60 &&
         renderedFps >= this.fps * 0.8 && dropped <= decoded * 0.1) {
-      if (++this.good >= 4) {
+      // Recover sooner only with fresh network *and* renderer evidence.
+      // Slower sources and missing RTT reports keep the conservative ramp.
+      const clear = fresh && excess < 30 && peakMs < period && renderedFps >= before * 0.9 &&
+        decoded >= 8 && dropped <= decoded * 0.02 && decodeMs < period;
+      this.clean = clear ? this.clean + 1 : 0;
+      if (++this.good >= 4 || this.clean >= 2) {
+        this.lastRaise = now;
         this.fps = Math.min(this.cap, before + Math.max(3, Math.round(before / 4)));
-        this.good = 0;
+        this.good = this.clean = 0;
       }
     } else {
-      this.good = 0;
+      this.good = this.clean = 0;
     }
     return this.fps === before ? undefined : this.fps;
   }

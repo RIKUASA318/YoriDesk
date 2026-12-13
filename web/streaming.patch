@@ -19,9 +19,20 @@ index 884cca8..a2eef60 100644
      option: opts.option,
      fileTransfer: opts.fileTransfer,
 diff --git a/core/src/video/pipeline.ts b/core/src/video/pipeline.ts
-index 8ff2a83..c80bc8a 100644
+index 8ff2a83..16fe600 100644
 --- a/core/src/video/pipeline.ts
 +++ b/core/src/video/pipeline.ts
+@@ -15,8 +15,8 @@
+ // browser offers it. If such a decoder then fails, that codec is configured without the hint
+ // from then on, so a broken hardware decoder costs one keyframe, not the session.
+ //
+-// Rendering: only the newest decoded frame is drawn, on the next animation frame; a frame
+-// superseded before then is closed undrawn (droppedStale). submit() resolves when the decoder
++// Rendering: paint immediately on startup and after idle. Continuous frames coalesce
++// until the next repaint (droppedStale). submit() resolves when the decoder
+ // has output its chunks (not when drawn), or after ackTimeoutMs at the latest, so the peer is
+ // never held up by a decoder that swallowed a chunk.
+
 @@ -36,6 +36,7 @@ export interface VideoPipelineOptions {
    onResize?: (width: number, height: number) => void;
    /** Default 1000. */
@@ -30,7 +41,107 @@ index 8ff2a83..c80bc8a 100644
    /** Default 250. */
    ackTimeoutMs?: number;
    /** From probeDecoders(). Without it: the default codec strings, no hardware hint. */
-@@ -296,7 +297,7 @@ export class VideoPipeline implements VideoSink {
+@@ -63,9 +64,11 @@ export class VideoPipeline implements VideoSink {
+   /** Codecs whose hardware decoder failed. */
+   private readonly noHardware = new Set<VideoCodec>();
+   /** One entry per chunk handed to the decoder, in decode order. */
+-  private fifo: { msg: PendingMessage; t0: number }[] = [];
++  private fifo: { msg: PendingMessage; t0: number; pts: number }[] = [];
++  private stalledSince: number | undefined;
+   private latest: VideoFrame | undefined;
+   private drawScheduled = false;
++  private lastOutput = -Infinity;
+   private closed = false;
+   private readonly ctx: Draw2D;
+   private readonly statsTimer: ReturnType<typeof setInterval> | undefined;
+@@ -116,6 +119,16 @@ export class VideoPipeline implements VideoSink {
+         timer: setTimeout(() => {
+           if (msg.settled) return;
+           this.totals.ackTimeouts++;
++          // Cold decoders may deliver a late frame. Retire its bookkeeping
++          // now. If output has stopped entirely, reject the current batch
++          // so the streaming sink can recover from a new independent key.
++          const now = performance.now();
++          this.stalledSince ??= now;
++          if (now - this.stalledSince >= 750) {
++            this.fail(new Error("decoder stopped producing frames"));
++            return;
++          }
++          this.fifo = this.fifo.filter((item) => item.msg !== msg);
+           msg.resolve();
+         }, this.ackTimeoutMs),
+       };
+@@ -173,7 +186,7 @@ export class VideoPipeline implements VideoSink {
+     }
+     this.needKey = false;
+     msg.remaining++;
+-    this.fifo.push({ msg, t0: performance.now() });
++    this.fifo.push({ msg, t0: performance.now(), pts: c.timestampUs });
+     return "queued";
+   }
+
+@@ -208,6 +221,7 @@ export class VideoPipeline implements VideoSink {
+   private resetDecoder(): void {
+     const d = this.decoder;
+     this.decoder = undefined;
++    this.stalledSince = undefined;
+     this.codec = undefined;
+     this.needKey = true;
+     if (d && d.state !== "closed") d.close();
+@@ -223,14 +237,24 @@ export class VideoPipeline implements VideoSink {
+     for (const p of pending) p.msg.reject(err);
+   }
+
++  private takeReordered(pts: number) {
++    const index = this.fifo.findIndex((item) => item.pts === pts);
++    return index < 0 ? undefined : this.fifo.splice(index, 1)[0];
++  }
++
+   private onOutput(from: VideoDecoder, frame: VideoFrame): void {
+     if (this.closed || from !== this.decoder) {
+       frame.close();
+       return;
+     }
+-    const p = this.fifo.shift();
++    const now = performance.now();
++    this.stalledSince = undefined;
++    // A late output for an expired input must not settle the next request.
++    const p = this.fifo[0]?.pts === frame.timestamp
++      ? this.fifo.shift()
++      : this.takeReordered(frame.timestamp);
+     if (p) {
+-      this.intervalDecodeMs += performance.now() - p.t0;
++      this.intervalDecodeMs += now - p.t0;
+       this.intervalDecoded++;
+       if (--p.msg.remaining <= 0) p.msg.resolve();
+     }
+@@ -240,7 +264,15 @@ export class VideoPipeline implements VideoSink {
+       this.totals.droppedStale++;
+     }
+     this.latest = frame;
++    const afterIdle = now - this.lastOutput >= 100;
++    this.lastOutput = now;
+     if (!this.drawScheduled) {
++      // A single interaction on a quiet desktop should not wait for a worker
++      // animation tick. Still draw only the newest frame of a continuous burst.
++      if (afterIdle) {
++        this.draw();
++        return;
++      }
+       this.drawScheduled = true;
+       const raf = (
+         globalThis as { requestAnimationFrame?: (cb: () => void) => number }
+@@ -264,6 +296,9 @@ export class VideoPipeline implements VideoSink {
+     if (canvas.width !== w || canvas.height !== h) {
+       canvas.width = w;
+       canvas.height = h;
++    }
++    // A pre-sized canvas still needs the initial geometry and telemetry.
++    if (this.totals.width !== w || this.totals.height !== h) {
+       this.totals.width = w;
+       this.totals.height = h;
+       this.opts.onResize?.(w, h);
+@@ -296,7 +331,7 @@ export class VideoPipeline implements VideoSink {
        decodeMs: this.intervalDecoded
          ? this.intervalDecodeMs / this.intervalDecoded
          : 0,

@@ -1,6 +1,6 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import { FrameRate, LiveVideoSink, NetworkHealth, closeStatus } from './latency.mjs';
+import { FrameRate, LiveVideoSink, NetworkHealth, closeStatus, decoderProbe } from './latency.mjs';
 
 const frame = (id, key = false) => ({ id, key, data: new Uint8Array(1) });
 const flush = () => new Promise(resolve => setImmediate(resolve));
@@ -451,4 +451,165 @@ test('three hours of simulated status reports keep RTT state bounded and reset o
   fps.resetPath();
   assert.equal(network.stats, undefined);
   assert.equal(fps.delays.length, 0);
+});
+
+test('a connection reuses a pending local decoder probe, then refreshes after a minute', async () => {
+  let calls = 0, time = 0, complete;
+  const prepare = decoderProbe(() => {
+    calls++;
+    return new Promise(resolve => { complete = resolve; });
+  }, () => time);
+  const focus = prepare();
+  const connect = prepare();
+  assert.equal(focus, connect);
+  await flush();
+  assert.equal(calls, 1);
+  const choices = { h264: { hardware: true } };
+  complete(choices);
+  assert.equal(await connect, choices);
+  time = 59999;
+  assert.equal(await prepare(), choices);
+  assert.equal(calls, 1);
+  time++;
+  const later = prepare();
+  await flush();
+  assert.equal(calls, 2);
+  complete({ vp9: { hardware: false } });
+  assert.ok((await later).vp9);
+});
+
+test('failed and empty decoder probes do not disable hardware on the next attempt', async () => {
+  let calls = 0;
+  const prepare = decoderProbe(() => {
+    if (++calls === 1) throw Error('VideoDecoder unavailable');
+    return calls === 2 ? {} : { h265: { hardware: true } };
+  });
+  assert.deepEqual(await prepare(), {});
+  assert.deepEqual(await prepare(), {});
+  assert.ok((await prepare()).h265.hardware);
+  assert.equal(calls, 3);
+});
+
+test('a stuck capability check falls back, retries and ignores late replies', async t => {
+  t.mock.timers.enable({ apis: ['setTimeout'] });
+  let late;
+  const prepare = decoderProbe(() => late ? { vp9: {} } : new Promise(resolve => { late = resolve; }));
+  const first = prepare();
+  await flush();
+  t.mock.timers.tick(1500);
+  assert.deepEqual(await first, {});
+  assert.deepEqual(await prepare(), { vp9: {} });
+  late({ h264: {} });
+  await flush();
+  assert.deepEqual(await prepare(), { vp9: {} });
+});
+
+test('a single low RTT outlier cannot repeatedly throttle an otherwise steady long route', () => {
+  const r = new FrameRate(120);
+  const normal = { peakMs: 0, resets: 0 };
+  for (const delay of [...Array(10).fill(310), 18, ...Array(30).fill(310)]) {
+    assert.equal(r.sample(normal, r.fps, delay), undefined);
+  }
+  assert.equal(r.sample(normal, 120, 480), undefined);
+  assert.equal(r.sample(normal, 120, 510), 90);
+});
+
+test('a short stall recovers in six clean intervals; a failed probe backs off', () => {
+  let now = 0;
+  const r = new FrameRate(60, () => now);
+  const step = (resets = 0, delay = 280) => {
+    now += 1000;
+    return r.sample({ peakMs: 2, resets }, r.fps, delay, { decoded: r.fps, decodeMs: 3 });
+  };
+  assert.equal(step(1), 36);
+  assert.deepEqual(Array.from({ length: 6 }, () => step()), [undefined, 45, undefined, 56, undefined, 60]);
+  assert.equal(step(1), 36);
+  for (let i = 0; i < 7; i++) assert.equal(step(), undefined);
+  assert.equal(step(), undefined);
+  assert.equal(step(), 45);
+  assert.equal(step(0, 0), undefined);
+  assert.equal(step(), undefined);
+  assert.equal(step(), 56);
+});
+
+test('queued byte accounting follows drain, key replacement, worker error and teardown', async () => {
+  const f = fixture();
+  await fillBothSlots(f);
+  await f.sink.submit([frame(1), frame(2), frame(3), frame(4)]);
+  assert.equal(f.sink.queuedBytes, 4);
+  f.resolve();
+  await flush();
+  assert.equal(f.sink.queuedBytes, 1);
+  await f.sink.submit([frame(5, true), frame(6)]);
+  assert.equal(f.sink.queuedBytes, 2);
+  f.resolve();
+  await flush();
+  assert.equal(f.sink.queuedBytes, 1);
+  f.resolve();
+  await flush();
+  assert.equal(f.sink.queuedBytes, 0);
+  await f.sink.submit([frame(7)]);
+  f.reject();
+  await flush();
+  assert.equal(f.sink.queuedBytes, 0);
+  assert.ok(f.sink.waitForKey);
+  await f.sink.submit([frame(8, true), frame(9)]);
+  f.sink.close();
+  assert.equal(f.sink.queuedBytes, 0);
+});
+
+test('failed high-refresh probes hold the actual panel cadence without weakening network brakes', () => {
+  let now = 0;
+  const r = new FrameRate(120, () => now);
+  const step = (resets = 0) => {
+    now += 1000;
+    const painted = Math.min(r.fps, 60);
+    r.sample({ peakMs: 1, resets }, painted, 270, { decoded: r.fps, dropped: r.fps - painted, decodeMs: 4 });
+    return r.fps;
+  };
+  for (let i = 0; i < 20; i++) step();
+  assert.equal(r.fps, 60);
+  for (let i = 0; i < 55; i++) assert.equal(step(), 60);
+  for (let i = 0; i < 6; i++) step();
+  assert.equal(r.fps, 75);
+  assert.equal(step(1), 45);
+  r.resetPath();
+  assert.equal(r.probeAfter, 0);
+});
+
+test('repeated high-rate stalls bound memory and resume only from an independent picture', async () => {
+  let now = 0, refresh = 0, last = -1;
+  const jobs = [];
+  const sink = new LiveVideoSink({
+    submit(chunks) {
+      for (const chunk of chunks) {
+        if (!chunk.key) assert.equal(chunk.id, last + 1);
+        last = chunk.id;
+      }
+      return new Promise(resolve => jobs.push(resolve));
+    },
+    close() {},
+  }, () => refresh++, { now: () => now, rate: { cap: 120 } });
+  // Hold both decoder slots for 20 frames in every second, then deliver
+  // a new key. Repeat across alternating fast and distant network paths.
+  for (let second = 0; second < 60; second++) {
+    sink.network.add(second % 2 ? 380 : 28);
+    for (let i = 0; i < 120; i++) {
+      const id = second * 120 + i;
+      now = Math.round(id * 1000 / 120);
+      await sink.submit([frame(id, i === 0 || i === 24)]);
+      assert.ok(jobs.length <= 2 && sink.inFlight <= 4);
+      assert.ok(sink.queue.length <= 12 && sink.queuedBytes === sink.queue.length);
+      if (i >= 20 && jobs.length) jobs.shift()();
+    }
+    assert.equal(last, second * 120 + 119);
+    assert.equal(sink.takePressure().resets, 1);
+    assert.equal(sink.timer, undefined);
+  }
+  await flush();
+  assert.equal(sink.inFlight, 0);
+  assert.equal(jobs.length, 0);
+  sink.close();
+  assert.equal(refresh, 60);
+  assert.equal(sink.queuedBytes, 0);
 });
