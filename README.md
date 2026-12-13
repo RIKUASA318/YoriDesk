@@ -1,10 +1,12 @@
 # YoriDesk · Yori 远程
 
-通过 Windows 客户端或浏览器，远程操作一台已授权的 Windows 电脑。你可以协助他人排查问题，也可以连接自己的常用设备。
+用手机、平板或电脑的浏览器，远程操作一台已授权的 Windows 电脑。被控电脑需运行 Yori 远程，控制端也可使用 Windows 客户端。项目基于 [RustDesk](https://github.com/rustdesk/rustdesk) 开发，采用 AGPL v3 许可。
 
-**[下载 Windows x64 安装包](https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe)** · **[打开网页控制端](https://rikuasa318.github.io/YoriDesk/web-demo/)** · [官网](https://rikuasa318.github.io/YoriDesk/) · [更新日志](https://rikuasa318.github.io/YoriDesk/releases.html)
+**[下载 Windows x64 安装包](https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe)** · **[打开网页控制端](https://rikuasa318.github.io/YoriDesk/web-demo/)** · [23 秒平板演示](https://rikuasa318.github.io/YoriDesk/tablet.html) · [官网](https://rikuasa318.github.io/YoriDesk/) · [更新日志](https://rikuasa318.github.io/YoriDesk/releases.html)
 
 > 从 1.6.10 或更早版本升级时，请手动下载并运行一次 `YoriDesk-Setup.exe` 完成迁移。1.7.0 起支持客户端内更新。
+
+[![YoriDesk 手机和平板网页控制界面](docs/share.png)](https://rikuasa318.github.io/YoriDesk/tablet.html)
 
 ## 网页控制与客户端
 
@@ -15,7 +17,7 @@
 
 1. **被控端**在「开始协助」查看本机设备码，打开「允许远程协助」。
 2. **控制端**输入设备码，选择「请求对方允许」或输入验证码。网页端留空验证码即可发送手动请求。
-3. **被控端**收到请求时核对来源，点击「允许本次连接」。使用正确的验证码可直接连接，验证码连接启用两步验证时还须完成第二步。
+3. **被控端**收到请求时核对来源，点击「允许本次连接」。使用正确的验证码可直接连接。被控端要求两步验证时，请使用 Windows 客户端连接并完成第二步。
 
 使用 RustDesk 公共线路时，在**发起连接的一端**登录。Windows 用户可点击右上角的「登录服务器」，网页用户可选择 GitHub、Google 或 Microsoft，在新窗口授权后返回连接页。普通浏览器登录仅在当前页面有效。从主屏幕打开已安装的手机版可保持登录。共用设备请取消勾选「在此设备上保持登录」。连接自建服务器时，请确保两端使用同一线路。无论使用哪条线路，都需要被控端批准或通过设备验证。
 
