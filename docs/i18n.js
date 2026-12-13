@@ -256,6 +256,8 @@
       'faq.g4': '授权与账号',
       'faq.tocNote': '第一次上手？<br><a href="guide.html">查看分步连接指南 →</a>',
       'faq.searchLabel': '搜索问题',
+      'faq.clearSearch': '清空搜索',
+      'common.backTop': '回到顶部',
       'faq.searchPlaceholder': '例如：真彩、iPad、连接超时',
       'faq.q1': 'YoriDesk 有自己的网页控制端吗？',
       'faq.a1': '有。用 Safari、Chrome 或 Edge 打开<a href="web-demo/">网页控制</a>，登录公共线路，或切换到与对方相同的自建 WSS 服务器。输入对方设备码后，使用验证码或请求对方允许。<a href="guide.html#web">查看操作步骤</a>',
@@ -284,7 +286,9 @@
       'faq.q12': '被控电脑旁边没人，还能连上吗？',
       'faq.a12': '可以。请提前在被控电脑首页设置自定义验证码，保持电脑开机、联网且未休眠。1.8.1 不再接受旧配对授权。',
       'faq.q13': '连接过别人的电脑，为什么没出现在「我的设备」？',
-      'faq.a13': '通过设备码协助的电脑在「全部设备 → 连接历史」。只有账号设备目录确认属于你的其他电脑才出现在「我的设备」。公共服务可能限制设备目录。',
+      'faq.a13': '通过设备码协助的电脑在「全部设备 → 连接历史」。只有账号设备目录确认属于你的其他电脑才出现在「我的设备」。',
+      'faq.q15': '为什么同一账号的电脑没有自动出现在手机上？',
+      'faq.a15': 'RustDesk 公共线路目前不提供账号设备目录。手机和电脑登录同一账号也不会同步设备。请在手机「设备」页点右上角的「＋」，输入设备码或粘贴分享文字。收藏只保存在这台手机上。',
       'faq.ctaText': '想从头看一遍完整操作步骤？',
       'faq.ctaLink': '查看分步连接指南 →',
 
@@ -535,6 +539,8 @@
       'faq.g4': '承認とアカウント',
       'faq.tocNote': '初めて使いますか？<br><a href="guide.html">ステップ別接続ガイドを見る →</a>',
       'faq.searchLabel': '質問を検索',
+      'faq.clearSearch': '検索をクリア',
+      'common.backTop': 'ページの先頭へ',
       'faq.searchPlaceholder': '例：トゥルーカラー、iPad、タイムアウト',
       'faq.q1': 'YoriDesk 独自の Web コントロールはありますか？',
       'faq.a1': 'はい。Safari、Chrome または Edge で <a href="web-demo/">Web 操作</a> を開き、公開サーバーにログインするか、相手と同じ独自 WSS サーバーを選びます。相手の ID を入力し、確認コードまたは承認で接続します。<a href="guide.html#web">手順を見る</a>',
@@ -564,6 +570,8 @@
       'faq.a12': '接続先で固定コードを設定し、オンラインでスリープしないようにしてください。1.8.1 では従来のペアリングは無効です。',
       'faq.q13': '一度接続した相手の PC が「マイデバイス」に出ないのはなぜですか？',
       'faq.a13': 'デバイス ID で接続した相手は「すべてのデバイス → 接続履歴」に保存されます。「マイデバイス」にはアカウント所有が確認された端末のみ表示されます。',
+      'faq.q15': '同じアカウントでログインしてもスマホに PC が表示されないのはなぜですか？',
+      'faq.a15': '現在、RustDesk の公開サーバーではアカウントのデバイス一覧を同期できません。スマホの「デバイス」画面右上の「＋」をタップし、ID を入力するか招待文を貼り付けてください。お気に入りはその端末にのみ保存されます。',
       'faq.ctaText': '最初から手順を確認しますか？',
       'faq.ctaLink': 'ステップ別接続ガイドを見る →',
 
@@ -813,6 +821,8 @@
       'faq.g4': 'Authorization & Accounts',
       'faq.tocNote': 'New to YoriDesk?<br><a href="guide.html">Read the step-by-step guide →</a>',
       'faq.searchLabel': 'Search questions',
+      'faq.clearSearch': 'Clear search',
+      'common.backTop': 'Back to top',
       'faq.searchPlaceholder': 'e.g. true color, iPad, timeout',
       'faq.q1': 'Does YoriDesk have a browser web controller?',
       'faq.a1': 'Yes. Open <a href="web-demo/">Web Control</a> in Safari, Chrome or Edge. Sign in to the public service or use the same self-hosted WSS server as the host. Enter the host ID and a verification code or request approval. <a href="guide.html#web">See the steps</a>',
@@ -842,6 +852,8 @@
       'faq.a12': 'Yes. Set a custom code on the host first and keep it awake and online. Version 1.8.1 no longer accepts old pairing grants.',
       'faq.q13': 'Why isn\'t a PC I assisted listed under "My devices"?',
       'faq.a13': 'PCs assisted by device ID appear under All devices → Connection history. "My devices" lists only machines owned by your account directory.',
+      'faq.q15': 'Why can’t I see my PC on my phone after signing in to the same account?',
+      'faq.a15': 'The RustDesk public server currently disables the account device directory. On your phone, tap + in Devices and enter the PC’s ID or paste the invitation. Favorites stay on that phone.',
       'faq.ctaText': 'Want the full step-by-step walkthrough?',
       'faq.ctaLink': 'Read the connection guide →',
 
@@ -911,6 +923,9 @@
       var pkey = phEls[k].getAttribute('data-i18n-placeholder');
       if (dict[pkey] !== undefined) phEls[k].setAttribute('placeholder', dict[pkey]);
     }
+
+    var backTop = document.getElementById('backTop');
+    if (backTop) backTop.setAttribute('aria-label', dict['common.backTop']);
 
     // Dynamic latest release badge on index.html
     var pillVer = document.querySelector('.release-pill span:nth-child(2)');

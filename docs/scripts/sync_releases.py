@@ -164,7 +164,7 @@ def render_releases_html(releases: list[dict]) -> str:
   <title>更新日志 · YoriDesk</title>
   <meta name="description" content="YoriDesk Windows 客户端全部历史版本与更新日志。">
   <link rel="icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=1.8.4-web6">
 </head>
 <body data-page="releases">
   <header class="site-header">
@@ -176,7 +176,7 @@ def render_releases_html(releases: list[dict]) -> str:
       <nav class="nav-links" aria-label="主导航">
         <a href="guide.html" data-i18n="nav.guide">连接指南</a>
         <a href="faq.html" data-i18n="nav.faq">常见问题</a>
-        <a class="active" href="releases.html" data-i18n="nav.releases">更新日志</a>
+        <a class="active" aria-current="page" href="releases.html" data-i18n="nav.releases">更新日志</a>
       </nav>
     </div>
   </header>
@@ -220,7 +220,7 @@ def render_releases_html(releases: list[dict]) -> str:
       </div>
     </div>
   </footer>
-  <script src="i18n.js?v=1.8.4-web"></script>
+  <script src="i18n.js?v=1.8.4-web6"></script>
 </body>
 </html>
 """

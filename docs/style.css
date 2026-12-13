@@ -50,7 +50,7 @@ a:hover { text-decoration: underline; }
   padding: 0 28px;
 }
 
-/* ==================== Minimalist Sticky Header (UU Style) ==================== */
+/* ==================== Sticky header ==================== */
 .site-header {
   position: sticky;
   top: 0;
@@ -74,6 +74,7 @@ a:hover { text-decoration: underline; }
 }
 
 .nav-inner {
+  white-space: nowrap;
   height: 100%;
   display: flex;
   align-items: center;
@@ -100,6 +101,9 @@ a:hover { text-decoration: underline; }
 }
 
 .nav-links a {
+  display: inline-flex;
+  align-items: center;
+  min-height: 44px;
   color: var(--ink-soft);
   font-size: 0.94rem;
   font-weight: 500;
@@ -111,7 +115,7 @@ a:hover { text-decoration: underline; }
   text-decoration: none;
 }
 
-/* ==================== Centered UU-Style Hero (Sticky Fade + Complete 4-Sided Devices) ==================== */
+/* ==================== Hero ==================== */
 .hero-wrap {
   position: relative;
   overflow: clip;
@@ -122,7 +126,7 @@ a:hover { text-decoration: underline; }
   border-bottom: 1px solid var(--border);
 }
 
-/* Subtle UU-inspired oversized geometric background shapes */
+/* Background shapes */
 .hero-geo {
   position: absolute;
   border-radius: 50%;
@@ -140,7 +144,7 @@ a:hover { text-decoration: underline; }
   text-align: center;
 }
 
-/* Sticky Hero Header Layer: scales & fades cleanly behind the rising dual-device showcase (UU signature) */
+/* Intro fades behind the devices as the page scrolls. */
 .hero-head-sticky {
   position: sticky;
   top: 64px;
@@ -220,7 +224,7 @@ a:hover { text-decoration: underline; }
   gap: 14px;
 }
 
-/* Signature UU iridescent rainbow underglow on solid black CTA */
+/* Download button glow */
 .btn-glow-wrap {
   position: relative;
   display: inline-flex;
@@ -781,7 +785,7 @@ a:hover { text-decoration: underline; }
   max-width: 600px;
 }
 
-/* ==================== UU-Style Sticky-Pinned Scenario Scroll Theater ==================== */
+/* ==================== Sticky scenario panels ==================== */
 .theater-grid {
   display: grid;
   grid-template-columns: minmax(0, 1.24fr) minmax(0, 0.88fr);
@@ -1072,7 +1076,7 @@ a:hover { text-decoration: underline; }
 }
 .more-link:hover { color: var(--purple); gap: 9px; text-decoration: none; }
 
-/* ==================== UU-Style Dark Interactive Feature Showcase ==================== */
+/* ==================== Feature tabs ==================== */
 .dark-showcase {
   background: var(--bg-dark);
   color: #f3f2fb;
@@ -1152,6 +1156,7 @@ a:hover { text-decoration: underline; }
   transition: background 0.18s ease;
 }
 
+.cap-tab:focus-visible { outline: 2px solid #b7acff; outline-offset: 2px; }
 .cap-tab:hover { background: rgba(255, 255, 255, 0.04); color: #d6d4e8; }
 .cap-tab.active { background: rgba(255, 255, 255, 0.07); color: #ffffff; }
 .cap-tab.active::before { background: linear-gradient(180deg, #19d4b8, #8c6eff); }
@@ -1285,7 +1290,7 @@ a:hover { text-decoration: underline; }
 .trust-card h3 { margin: 0 0 8px; font-size: 1rem; font-weight: 700; }
 .trust-card p { margin: 0; font-size: 0.87rem; color: var(--muted); }
 
-/* ==================== Scroll-Triggered Reveal Motion (UU-Inspired) ==================== */
+/* ==================== Scroll animations ==================== */
 .reveal {
   opacity: 0;
   transform: translateY(34px);
@@ -1411,7 +1416,7 @@ a:hover { text-decoration: underline; }
   padding: 11px 14px;
   border-radius: 10px;
   border: 1px solid #dbd7e8;
-  font-size: 0.95rem;
+  font-size: 1rem;
   font-family: inherit;
   color: var(--ink);
   background: var(--bg-soft);
@@ -1419,7 +1424,18 @@ a:hover { text-decoration: underline; }
   transition: border-color 0.15s ease, background 0.15s ease;
 }
 .faq-search-input:focus { border-color: var(--purple); background: #ffffff; box-shadow: 0 0 0 3px rgba(91, 63, 209, 0.12); }
-.faq-count { margin: 8px 0 0; font-size: 0.84rem; color: var(--muted); }
+.faq-feedback { display: flex; flex-wrap: wrap; align-items: center; gap: 0 12px; margin-top: 8px; }
+.faq-feedback button {
+  background: none;
+  color: var(--purple);
+  font: inherit;
+  font-size: .89rem;
+  font-weight: 600;
+  cursor: pointer;
+  border: none;
+  padding: 8px 0;
+}
+.faq-count { margin: 0; font-size: 0.84rem; color: var(--muted); }
 
 .faq-group { scroll-margin-top: 86px; }
 .faq-group h2 { margin: 8px 0 12px; font-size: 1.22rem; font-weight: 800; }
@@ -1618,7 +1634,8 @@ code {
 /* ==================== Reduced Motion ==================== */
 @media (prefers-reduced-motion: reduce) {
   html { scroll-behavior: auto; }
-  .float-inner { animation: none; }
+  .float-inner, .cap-panel.active { animation: none; }
+  .theater-slide, .theater-chapter, .back-top { transition: none; }
   .cta-row .btn, .cta-row .btn-glow-wrap::before { transition: none; transform: none; }
   .reveal, .stagger > * { opacity: 1 !important; transform: none !important; transition: none !important; }
   .hero-head-sticky { position: static !important; opacity: 1 !important; transform: none !important; }
@@ -1651,7 +1668,11 @@ code {
 
 @media (max-width: 640px) {
   .container { padding: 0 18px; }
-  .nav-links { gap: 18px; }
+  .nav-inner { gap: 10px; }
+  .nav-inner .brand { gap: 6px; font-size: 1rem; }
+  .nav-inner .brand img { width: 25px; height: 25px; }
+  .nav-links { gap: clamp(12px, 3.5vw, 18px); }
+  .nav-links a { font-size: .875rem; }
   .desk-body { grid-template-columns: 1fr; min-height: auto; }
   .desk-sidebar { display: none; }
   .app-tile-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
@@ -1662,6 +1683,14 @@ code {
   .section { padding: 64px 0; }
   .trust-grid, .footer-grid { grid-template-columns: 1fr; }
   .scenario-visual { padding: 18px; }
+}
+
+@media (max-width: 22.5rem) {
+  .nav-inner .brand span { display: none; }
+  .nav-inner .brand { min-height: 44px; }
+}
+@media (max-width: 25.5rem) {
+  .nav-inner:lang(ja) .brand span { display: none; }
 }
 
 /* Keep the two primary actions aligned when a longer translation needs a row. */

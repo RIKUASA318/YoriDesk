@@ -5,6 +5,7 @@ import { cpSync, copyFileSync, mkdirSync, mkdtempSync, readdirSync, readFileSync
 import { join } from 'node:path';
 import { tmpdir } from 'node:os';
 import { runInNewContext } from 'node:vm';
+import { sessionViewport } from './mobile-session.mjs';
 
 const route = readFileSync(new URL('pwa/route.js', import.meta.url), 'utf8');
 const base = 'https://rikuasa318.github.io/YoriDesk/web-demo/';
@@ -92,4 +93,58 @@ test('phone search accepts grouped IDs, mixed case and full-width digits', async
   assert.deepEqual(filterDevices(ids, aliases, '办公室'), [ids[2]]);
   assert.deepEqual(filterDevices(ids, aliases, '77'), []);
   assert.deepEqual(filterDevices(ids, aliases, ''), ids);
+});
+
+test('the installed home pinch guard releases the gesture handlers for sessions and other tabs', async () => {
+  const { homePinchGuard } = await import('./pwa/mobile-ui.mjs');
+  const doc = new EventTarget();
+  const classes = new Set();
+  doc.body = { classList: {
+    toggle: (name, on) => on ? classes.add(name) : classes.delete(name),
+    contains: name => classes.has(name),
+  } };
+  let dialog = false;
+  doc.querySelector = () => dialog;
+  const lock = homePinchGuard(doc);
+  function blocked(type, count) {
+    const event = new Event(type, { cancelable: true });
+    if (count !== undefined) event.touches = Array(count);
+    doc.dispatchEvent(event);
+    return event.defaultPrevented;
+  }
+  lock(true);
+  assert.ok(classes.has('lock-home-zoom'));
+  for (const type of ['touchstart', 'touchmove']) {
+    assert.ok(!blocked(type, 1));
+    assert.ok(blocked(type, 2));
+  }
+  assert.ok(blocked('gesturestart'));
+  assert.ok(blocked('gesturechange'));
+  dialog = true;
+  assert.ok(!blocked('touchmove', 2));
+  dialog = false;
+  classes.add('in-session');
+  assert.ok(!blocked('gesturestart'));
+  classes.delete('in-session');
+  lock(false);
+  assert.ok(!classes.has('lock-home-zoom'));
+  assert.ok(!blocked('touchmove', 2));
+  assert.ok(!blocked('gesturechange'));
+  lock(true);
+  assert.ok(blocked('gesturestart'));
+});
+
+test('a rotated PWA never stacks a stale viewport offset on top of its safe area', () => {
+  const portrait = { innerWidth: 440, innerHeight: 956 };
+  const stale = { width: 440, height: 894, offsetTop: 62, offsetLeft: 0, scale: 1 };
+  const fixed = { width: '100vw', height: '100dvh', top: '0px', left: '0px' };
+  assert.deepEqual(sessionViewport(true, false, stale, portrait), fixed);
+  const wide = { width: 832, height: 440, offsetTop: 0, offsetLeft: 62, scale: 1 };
+  assert.deepEqual(sessionViewport(true, false, wide, { innerWidth: 956, innerHeight: 440 }), fixed);
+  const keyboard = { ...stale, height: 526, offsetTop: 38 };
+  assert.deepEqual(sessionViewport(true, true, keyboard, portrait),
+    { width: '440px', height: '526px', top: '38px', left: '0px' });
+  assert.deepEqual(sessionViewport(true, false, keyboard, portrait), fixed);
+  assert.equal(sessionViewport(false, false, stale, portrait).top, '62px');
+  assert.equal(sessionViewport(true, false, { ...wide, scale: 2 }, portrait).left, '62px');
 });

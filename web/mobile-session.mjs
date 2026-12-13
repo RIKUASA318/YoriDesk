@@ -6,9 +6,24 @@ export function isPhone() {
   return matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) and (max-width: 1100px)').matches;
 }
 
+// WebKit can retain an old visual offset after rotating a standalone app.
+// Let CSS size the fixed stage and apply its safe areas exactly once. Only
+// follow the visual viewport when editing, page-zoomed or in a browser tab.
+export function sessionViewport(standalone, editing, visual, frame) {
+  if (standalone && !editing && (visual?.scale ?? 1) === 1) {
+    return { width: '100vw', height: '100dvh', top: '0px', left: '0px' };
+  }
+  return {
+    width: (visual?.width || frame.innerWidth) + 'px',
+    height: (visual?.height || frame.innerHeight) + 'px',
+    top: (visual?.offsetTop || 0) + 'px',
+    left: (visual?.offsetLeft || 0) + 'px',
+  };
+}
+
 const labels = {
   'zh-cn': {
-    dock: '固定到顶部', fill: '铺满',
+    dock: '工具栏归位', fill: '铺满',
     direct: '触摸', pad: '触控板', live: '实时输入', scroll: '上下滑动滚屏', confirm: '断开远程连接？', stay: '继续控制',
     padHint: '单指移动鼠标，轻点单击，长按右键，按住再滑动可拖拽。双指滚屏，捏合缩放。',
     padQuick: '单指移动鼠标 · 轻点单击 · 双指滚屏',
@@ -17,7 +32,7 @@ const labels = {
     hint: '轻点单击，长按右键。双指滑动滚屏，捏合缩放。放大后双指移动画面，滑动右侧滚轮可滚屏。', quick: '双指缩放 · 长按右键 · 横屏看得更大', fit: '适应',
   },
   ja: {
-    dock: '上部に固定', fill: '全体に拡大',
+    dock: 'ツールバーを元の位置に戻す', fill: '全体に拡大',
     direct: 'タッチ', pad: 'トラックパッド', live: '即時入力', scroll: '上下にスクロール', confirm: '接続を終了しますか？', stay: '続ける',
     padHint: '1 本指で移動、タップでクリック、長押しで右クリック、長押し後に移動でドラッグ。2 本指でスクロール、ピンチで拡大。',
     padQuick: '1 本指で移動 · タップでクリック · 2 本指でスクロール',
@@ -26,7 +41,7 @@ const labels = {
     hint: 'タップでクリック、長押しで右クリック。2 本指でスクロール。ピンチで拡大後は 2 本指で移動し、右のホイールでスクロール。', quick: 'ピンチで拡大 · 長押しで右クリック', fit: '全体',
   },
   en: {
-    dock: 'Dock at top', fill: 'Fill',
+    dock: 'Dock toolbar', fill: 'Fill',
     direct: 'Touch', pad: 'Trackpad', live: 'Live typing', scroll: 'Slide to scroll', confirm: 'End this session?', stay: 'Keep connected',
     padHint: 'Slide to move, tap to click, hold to right-click or hold then slide to drag. Scroll with two fingers, pinch to zoom.',
     padQuick: 'Slide to move · Tap to click · Two fingers to scroll',
@@ -61,6 +76,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   const text = labels[lang] || labels.en;
   const get = id => document.getElementById(id);
   const stage = get('session-stage');
+  const standalone = document.documentElement.classList.contains('app-standalone');
   const bar = stage.querySelector('.session-bar');
   const menu = bar.querySelector('.session-center');
   const end = get('end');
@@ -76,18 +92,22 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   if (!originalViewport.includes('viewport-fit')) viewport.content = originalViewport + ', viewport-fit=cover';
   const visual = window.visualViewport;
   function size() {
+    // Keep the form stationary when focus moves from its input to Send.
+    const editing = standalone && (stage.classList.contains('typing') || !get('clip-pane').hidden);
+    const bounds = sessionViewport(standalone, editing, visual, window);
     stage.classList.toggle('short-viewport', (visual?.height || window.innerHeight) < 220);
     const style = document.body.style;
-    style.setProperty('--phone-width', (visual?.width || window.innerWidth) + 'px');
-    style.setProperty('--phone-left', (visual?.offsetLeft || 0) + 'px');
-    style.setProperty('--phone-height', (visual?.height || window.innerHeight) + 'px');
-    style.setProperty('--phone-top', (visual?.offsetTop || 0) + 'px');
+    for (const [key, value] of Object.entries(bounds)) style.setProperty('--phone-' + key, value);
+    if (standalone && !editing && (visual?.scale ?? 1) === 1 && (window.scrollX || window.scrollY)) {
+      window.scrollTo(0, 0);
+    }
   }
   if (visual) {
     on(visual, 'resize', size);
     on(visual, 'scroll', size);
   }
   on(window, 'resize', size);
+  if (standalone) on(window, 'pageshow', size);
   size();
 
   const offline = document.createElement('div');
@@ -98,6 +118,10 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   stage.append(offline);
   const status = document.createElement('span');
   status.className = 'phone-status';
+  const route = document.createElement('span');
+  route.className = 'phone-route';
+  const latency = document.createTextNode('');
+  status.append(route, latency);
   bar.querySelector('.session-left').append(status);
   const actions = document.createElement('div');
   actions.className = 'phone-actions';
@@ -105,6 +129,9 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   if (attachGrip) actions.insertAdjacentHTML('afterbegin', button('dock'));
   end.before(actions);
   const dockBar = attachGrip ? movableBar(stage, bar, get('phone-dock'), signal) : null;
+  if (standalone && dockBar) {
+    on(matchMedia('(orientation: landscape)'), 'change', dockBar);
+  }
   end.textContent = text.end;
   end.setAttribute('aria-label', t('disconnect'));
 
@@ -184,6 +211,11 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     else host.append(node);
   }
   move(menu, home, true);
+  const details = standalone ? document.createElement('div') : null;
+  if (details) {
+    details.className = 'phone-peer-details';
+    home.prepend(details);
+  }
   move(stats, home);
   move(get('quality-menu'), content);
   move(get('keys-menu'), content);
@@ -215,6 +247,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
       field.blur();
       resetKeyboard();
     }
+    if (standalone) size();
   }
   on(get('phone-keyboard'), 'click', () => showKeyboard(keyboard.hidden));
   on(get('phone-close'), 'click', () => showKeyboard(false));
@@ -239,6 +272,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
       dialog.showModal();
     }
     get('phone-title').focus({ preventScroll: true });
+    if (standalone) size();
   }
   function dismiss() {
     closePopovers();
@@ -247,6 +281,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     schedule();
     stage.after(toast);
     run.canvas.focus({ preventScroll: true });
+    if (standalone) size();
   }
   attachGrip?.(dialog.querySelector('.phone-head'), dialog.querySelector('.phone-card'), dismiss);
   on(get('phone-tools'), 'click', () => panel('tools'));
@@ -334,7 +369,11 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
       showKeyboard(false);
       confirm.showModal();
     },
-    status(rtt) { status.textContent = t('relay') + (rtt ? ` · ${rtt} ms` : ''); },
+    status(rtt) {
+      route.textContent = rtt ? t('relay') + ' · ' : '';
+      latency.data = rtt ? `${rtt} ms` : t('relay');
+      if (details) details.textContent = get('session-peer-id').textContent + ' · ' + status.textContent;
+    },
     dispose() {
       if (dialog.open) dismiss();
       if (confirm.open) confirm.close();

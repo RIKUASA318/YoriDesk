@@ -1,4 +1,4 @@
-import { mobileWord, feedback, filterDevices, swipeRows, connectingView } from './mobile-ui.mjs?v=3';
+import { mobileWord, feedback, filterDevices, swipeRows, connectingView, homePinchGuard } from './mobile-ui.mjs?v=4';
 
 // Phone-only view. Account state, code validation and connections stay in control.js.
 const copy = {
@@ -6,55 +6,55 @@ const copy = {
     expired: '公共线路登录已过期，请重新登录。',
     home: '连接', title: '远程控制', devices: '设备', prefs: '设置', saved: '收藏设备',
     favorite: '收藏设备', edit: '编辑设备', remove: '取消收藏', alias: '设备名称', aliasHint: '例如，家里的电脑',
-    save: '保存', add: '添加设备', local: '仅保存在本机，不保存验证码。', noSaved: '还没有收藏设备',
-    recent: '最近连接', empty: '暂无连接记录', emptyHint: '连接过的电脑会显示在这里', more: '全部',
+    save: '保存', add: '添加设备', local: '可粘贴分享文字。只在本机保存设备码和名称。', noSaved: '还没有收藏设备',
+    recent: '最近连接', more: '全部',
     clear: '清空连接记录？', clearNote: '收藏的设备会保留。', close: '关闭',
     paste: '粘贴', pasteError: '请长按设备码输入框，选择「粘贴」。', optional: '验证码', placeholder: '留空由对方确认',
     login: '登录后连接', waiting: '查看登录进度', account: '公共线路账号', signed: '已登录', guest: '未登录',
-    route: '连接线路', confirmRoute: '使用公共线路', auth: 'RustDesk 公共线路',
+    route: '连接线路', auth: 'RustDesk 公共线路',
     operation: '默认操控方式', touch: '触摸', pad: '触控板', language: '语言', help: '使用帮助', about: '关于 YoriDesk',
     general: '通用', privacy: '本机记录', controlHint: '下次连接时生效。连接中也可以随时从控制工具切换。',
     codeHelp: '在对方电脑打开 YoriDesk，在「开始协助」中查看设备码。请先核对设备，再输入验证码或让对方确认。',
     touchHelp: '轻点单击，长按右键。双指捏合缩放，放大后双指移动画面，滑动右侧滚轮滚屏。',
     padHelp: '单指滑动移动鼠标，轻点单击，长按再移动可拖拽。双指滑动滚屏。',
-    storeError: '本机存储不可用，请检查浏览器设置。', show: '显示验证码', hide: '隐藏验证码',
-    num: '设备码', savedHint: '添加常用电脑，连接时不用再输入设备码',
+    storeError: '本机存储不可用，请检查浏览器设置。',
+    num: '设备码', savedHint: '输入设备码，把常用电脑保存在这台手机上。',
   },
   en: {
     expired: 'Your public server session expired. Sign in again.',
     home: 'Connect', title: 'Remote control', devices: 'Devices', prefs: 'Settings', saved: 'Favorites',
     favorite: 'Add to favorites', edit: 'Edit device', remove: 'Remove from favorites', alias: 'Device name', aliasHint: 'e.g. Home PC',
-    save: 'Save', add: 'Add device', local: 'Saved on this device only. Codes are never stored.', noSaved: 'No favorites yet',
-    recent: 'Recent connections', empty: 'No recent connections', emptyHint: 'Computers you connect to will appear here.', more: 'All',
+    save: 'Save', add: 'Add device', local: 'You can paste an invitation. Only the ID and name are saved on this device.', noSaved: 'No favorites yet',
+    recent: 'Recent connections', more: 'All',
     clear: 'Clear recent connections?', clearNote: 'Your favorites will be kept.', close: 'Close',
     paste: 'Paste', pasteError: 'Touch and hold the device ID field and choose Paste.', optional: 'Code', placeholder: 'Leave blank for approval',
     login: 'Sign in to connect', waiting: 'Check sign-in', account: 'Public server account', signed: 'Signed in', guest: 'Signed out',
-    route: 'Connection', confirmRoute: 'Use public server', auth: 'RustDesk public server',
+    route: 'Connection', auth: 'RustDesk public server',
     operation: 'Default input', touch: 'Touch', pad: 'Trackpad', language: 'Language', help: 'Help', about: 'About YoriDesk',
     general: 'General', privacy: 'On this device', controlHint: 'Applies to new sessions. You can change this from the controls at any time.',
     codeHelp: 'Find the ID in the YoriDesk assistance screen on the computer. Verify the device, then enter its code or ask the other person to approve.',
     touchHelp: 'Tap to click, hold to right-click. Pinch to zoom, pan with two fingers and scroll with the wheel on the right.',
     padHelp: 'Slide one finger to move, tap to click or hold and slide to drag. Scroll with two fingers.',
-    storeError: 'Storage unavailable. Check your browser settings.', show: 'Show code', hide: 'Hide code',
-    num: 'Device ID', savedHint: 'Save a computer to reuse its ID.',
+    storeError: 'Storage unavailable. Check your browser settings.',
+    num: 'Device ID', savedHint: 'Enter a device ID to save a computer on this phone.',
   },
   ja: {
     expired: '認証の有効期限が切れました。もう一度ログインしてください。',
     home: '接続', title: 'リモート操作', devices: 'デバイス', prefs: '設定', saved: 'お気に入り',
     favorite: 'お気に入りに追加', edit: 'デバイスを編集', remove: 'お気に入りから削除', alias: 'デバイス名', aliasHint: '例：自宅のパソコン',
-    save: '保存', add: 'デバイスを追加', local: 'この端末にのみ保存されます。認証コードは保存しません。', noSaved: 'お気に入りはありません',
-    recent: '最近の接続', empty: '接続履歴はありません', emptyHint: '接続したパソコンがここに表示されます', more: 'すべて',
+    save: '保存', add: 'デバイスを追加', local: '招待文を貼り付けられます。ID と名前だけをこの端末に保存します。', noSaved: 'お気に入りはありません',
+    recent: '最近の接続', more: 'すべて',
     clear: '接続履歴を消去しますか？', clearNote: 'お気に入りは残ります。', close: '閉じる',
     paste: 'ペースト', pasteError: 'デバイス ID 欄を長押ししてペーストしてください。', optional: '認証コード', placeholder: '空欄で承認を依頼',
     login: 'ログインして接続', waiting: 'ログイン状況', account: '公開アカウント', signed: 'ログイン中', guest: '未ログイン',
-    route: '接続先', confirmRoute: '公開サーバーを使用', auth: 'RustDesk 公開サーバー',
+    route: '接続先', auth: 'RustDesk 公開サーバー',
     operation: '操作モード', touch: 'タッチ', pad: 'トラックパッド', language: '言語', help: '使い方', about: 'YoriDesk について',
     general: '一般', privacy: 'この端末', controlHint: '次の接続から適用されます。接続中もツールから変更できます。',
     codeHelp: '相手のパソコンで YoriDesk の接続画面を開き、デバイス ID を確認してください。認証コードを入力するか、相手に承認を依頼してください。',
     touchHelp: 'タップでクリック、長押しで右クリック。ピンチで拡大後は 2 本指で移動し、右のホイールでスクロール。',
     padHelp: '指を滑らせて移動、タップでクリック、長押しして移動でドラッグ。2 本指でスクロール。',
-    storeError: '保存できません。ブラウザの設定をご確認ください。', show: 'コードを表示', hide: 'コードを隠す',
-    num: 'デバイス ID', savedHint: 'よく使うパソコンを追加して、ID の再入力を省略できます',
+    storeError: '保存できません。ブラウザの設定をご確認ください。',
+    num: 'デバイス ID', savedHint: 'デバイス ID を入力して、この端末にパソコンを保存します。',
   },
 };
 const paths = {
@@ -114,7 +114,7 @@ function attachGrip(grip, sheet, dismiss) {
   grip.onlostpointercapture = () => { sheet.style.translate = ''; };
 }
 
-export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent, removeRecent, setStatus, prefs, usePublic }) {
+export function mountHome({ t, lang, installed, formatDeviceId, pastedDeviceId, loadRecent, removeRecent, setStatus, renderServerPanel, maskCode }) {
   const tr = key => copy[lang][key] || mobileWord(lang, key) || t(key);
   const text = key => `<span data-copy="${key}"></span>`;
   const row = (id, key = id) => `<button type="button" class="app-row" data-open="${id}">
@@ -140,7 +140,7 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
   pages.innerHTML = `
     <section data-page="home">
       <div class="app-hero">
-        <div><h1>${text('title')}</h1>
+        <div><div class="app-heading-line"><h1>${text('title')}</h1></div>
           <button class="app-route" data-open="route">${icon('route')}<span id="app-route"></span>${icon('down')}</button>
         </div>
         <img src="./devices.svg?v=2" alt="" width="174" height="126">
@@ -157,6 +157,11 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     </section>
     <section data-page="devices" hidden>
       <div class="app-title"><h1>${text('devices')}</h1><button class="app-round" data-label="add" id="app-add">${icon('add')}</button></div>
+      <div id="app-empty" class="app-empty" hidden>
+        <div class="app-empty-icon">${icon('saved')}</div>
+        <strong>${text('noSaved')}</strong>${text('savedHint')}
+        <button id="app-first-add">${icon('add')}${text('add')}</button>
+      </div>
       <div class="device-search">${icon('search')}<input id="app-search" type="search" data-label="search" maxlength="64" autocomplete="off" enterkeyhint="search"></div>
       <p id="app-no-result" role="status" hidden>${text('nothing')}</p>
       ${heading('saved')}<div id="app-saved"></div>
@@ -178,7 +183,7 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
       <button type="button" class="app-round" data-label="close" id="app-close">${icon('close')}</button>
     </div>
     <div class="app-sheet-body">
-      <section data-panel="route">${action('public', 'confirmRoute')}</section>
+      <section data-panel="route"></section>
       <section data-panel="account"></section>
       <section data-panel="language"></section>
       <section data-panel="appearance">
@@ -212,11 +217,17 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
   const panel = name => sheet.querySelector(`[data-panel="${name}"]`);
   const nav = pages.querySelector('nav');
   document.body.append(sheet);
-  header.innerHTML = `<div class="app-brand">YoriDesk</div>
-    <button class="app-round" data-label="help" data-open="help">${icon('help')}</button>`;
-  logo.alt = '';
-  header.firstElementChild.prepend(logo);
-  if (install) header.lastElementChild.before(install);
+  document.documentElement.classList.toggle('app-standalone', installed);
+  header.innerHTML = `<button class="app-round" data-label="help" data-open="help">${icon('help')}</button>`;
+  if (installed) {
+    pages.querySelector('.app-heading-line').append(header.lastElementChild);
+    header.hidden = true;
+  } else {
+    header.insertAdjacentHTML('afterbegin', '<div class="app-brand">YoriDesk</div>');
+    logo.alt = '';
+    header.firstElementChild.prepend(logo);
+    if (install) header.lastElementChild.before(install);
+  }
   panel('language').append(languageButtons);
   panel('account').append(accountPanel);
   const marks = {
@@ -253,7 +264,6 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
   const label = connect.querySelector('label[for=password]');
   label.removeAttribute('data-i18n');
   label.dataset.copy = 'optional';
-  const eye = byId('toggle-password');
   const idInput = byId('app-id');
   const nameInput = byId('app-name');
   const editorError = byId('app-error');
@@ -264,6 +274,7 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
   let busy = false;
   const page = id => pages.querySelector(`[data-page="${id}"]`);
   const resetSwipe = swipeRows(pages);
+  const lockHomeZoom = installed ? homePinchGuard(document) : null;
   const progress = connectingView();
   const query = byId('app-search');
   const themeKey = 'yoridesk-mobile-theme';
@@ -277,8 +288,8 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     for (const item of sheet.querySelectorAll('[data-look]')) {
       item.setAttribute('aria-pressed', String(item.dataset.look === choice));
     }
-    document.querySelector('meta[name=theme-color]').content =
-      document.body.classList.contains('in-session') ? '#151524' : dark ? '#161527' : '#f0efff';
+    const top = getComputedStyle(document.documentElement).getPropertyValue('--app-top').trim();
+    if (top) document.querySelector('meta[name=theme-color]').content = top;
   };
   new MutationObserver(setTheme).observe(document.body, { attributes: true, attributeFilter: ['class'] });
   for (const item of sheet.querySelectorAll('[data-look]')) {
@@ -291,17 +302,16 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     };
   }
   scheme.addEventListener('change', setTheme);
-  setTheme();
 
   function select(tab) {
     if (busy) return;
     resetSwipe();
     if (tab !== active) {
       feedback();
-      password.type = 'password';
-      eyeLabel();
+      maskCode();
     }
     active = tab;
+    lockHomeZoom?.(tab === 'home');
     for (const item of nav.children) {
       const selected = item.dataset.tab === tab;
       page(item.dataset.tab).hidden = !selected;
@@ -311,25 +321,11 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     window.scrollTo(0, 0);
   }
   function dismiss() { sheet.close(); }
-  function mode(custom) {
-    byId('mode-public').classList.toggle('active', !custom);
-    byId('mode-custom').classList.toggle('active', custom);
-    byId('server-public-note').hidden = custom;
-    byId('server-custom-fields').hidden = !custom;
-    byId('app-public').hidden = custom;
-    byId('server-saved-msg').textContent = '';
-  }
   function open(name, title = name) {
     if (busy) return;
     resetSwipe();
-    if (name === 'route') {
-      const server = prefs();
-      mode(server.mode === 'custom');
-      byId('custom-gateway').value = server.gatewayOrigin || '';
-      byId('custom-key').value = server.publicKey || '';
-    }
-    password.type = 'password';
-    eyeLabel();
+    if (name === 'route') renderServerPanel();
+    maskCode();
     for (const pane of sheet.querySelectorAll('[data-panel]')) pane.hidden = pane.dataset.panel !== name;
     byId('app-heading').textContent = tr(name === 'account' ? 'auth' : title);
     editorError.hidden = true;
@@ -344,7 +340,6 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     btn.setAttribute('aria-haspopup', 'dialog');
     btn.onclick = () => open(btn.dataset.open);
   }
-  byId('app-public').onclick = () => { usePublic(); dismiss(); };
   byId('app-close').onclick = dismiss;
   sheet.addEventListener('click', e => {
     if (e.target !== sheet) return;
@@ -357,7 +352,6 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     devices();
     select('devices');
   };
-  byId('app-quick-add').onclick = () => edit();
   byId('app-clear').onclick = () => clearHistory();
   function clearHistory(id) {
     if (!removeRecent(id)) return error(tr('errorStorage'));
@@ -392,14 +386,8 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     };
   }
 
-  function resetCode() {
-    password.value = '';
-    password.type = 'password';
-    eyeLabel();
-  }
   function fill(id) {
     if (busy) return;
-    resetCode();
     select('home');
     field.value = formatDeviceId(id);
     field.dispatchEvent(new Event('input'));
@@ -428,8 +416,21 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     devices();
     dismiss();
   }
-  byId('app-add').onclick = () => edit();
-  idInput.oninput = () => { idInput.value = formatDeviceId(idInput.value); };
+  for (const id of ['app-add', 'app-quick-add', 'app-first-add']) byId(id).onclick = () => edit();
+  idInput.oninput = () => {
+    editorError.hidden = true;
+    idInput.value = formatDeviceId(idInput.value);
+  };
+  // Parse before the single-line field strips newlines or truncates a shared
+  // invitation. A verification code must never become part of a saved ID.
+  idInput.onpaste = event => {
+    event.preventDefault();
+    if (idInput.readOnly) return;
+    const id = pastedDeviceId(event.clipboardData?.getData('text/plain') || '');
+    idInput.value = id;
+    editorError.hidden = true;
+    if (!idPattern.test(id.replace(/\s/g, ''))) error(t('errInvalidId'));
+  };
   byId('app-editor').onsubmit = event => {
     event.preventDefault();
     store(idInput.value.replace(/\s/g, ''));
@@ -438,12 +439,7 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
 
   function list(host, ids, saved = false) {
     host.replaceChildren();
-    host.className = ids.length ? 'app-list' : 'app-empty';
-    if (!ids.length) {
-      host.innerHTML = `<div class="app-empty-icon">${icon(saved ? 'saved' : 'recent')}</div>
-        <strong>${tr(saved ? 'noSaved' : 'empty')}</strong><span>${tr(saved ? 'savedHint' : 'emptyHint')}</span>`;
-      return;
-    }
+    host.className = 'app-list';
     for (const id of ids) {
       const item = document.createElement('div');
       item.className = 'app-device';
@@ -474,15 +470,18 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
   }
   function library(recent) {
     resetSwipe();
+    const empty = !recent.length && !favorites.size;
+    if (empty) query.value = '';
+    query.parentElement.hidden = empty;
+    byId('app-empty').hidden = !empty;
     const saved = filterDevices([...favorites.keys()], favorites, query.value);
     const history = filterDevices(recent, favorites, query.value);
     const none = !saved.length && !history.length;
-    const blank = !query.value.trim() && none;
-    byId('app-no-result').hidden = !none || blank;
+    byId('app-no-result').hidden = !none || empty;
     byId('app-swipe-hint').hidden = none;
     for (const [host, ids, pinned] of [[byId('app-saved'), saved, true], [byId('app-history'), history, false]]) {
       list(host, ids, pinned);
-      host.hidden = !ids.length && !(pinned && blank);
+      host.hidden = !ids.length;
       host.previousElementSibling.hidden = host.hidden;
     }
   }
@@ -502,34 +501,18 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     byId('app-more').hidden = empty;
     byId('app-data').hidden = !recent.length;
   }
-  function eyeLabel() {
-    const hidden = password.type === 'password';
-    eye.setAttribute('aria-label', tr(hidden ? 'show' : 'hide'));
-    eye.title = eye.getAttribute('aria-label');
-    eye.classList.toggle('revealed', !hidden);
-  }
   function updateField() {
     paste.hidden = !navigator.clipboard?.readText || !!field.value;
     field.classList.toggle('long-code', field.value.length > 13);
     if (!busy && active === 'home') controls.hidden = true;
   }
-  document.addEventListener('visibilitychange', () => {
-    if (document.hidden) { password.type = 'password'; eyeLabel(); }
-  });
-  field.addEventListener('input', () => { resetCode(); updateField(); });
-  field.addEventListener('paste', () => {
-    resetCode();
-    if (field.value) updateField();
-    else paste.hidden = !navigator.clipboard?.readText;
-  });
+  field.addEventListener('input', updateField);
   field.addEventListener('keydown', e => {
     if (e.key === 'Enter' && !e.isComposing) {
       e.preventDefault();
       password.focus();
     }
   });
-  byId('clear-device').addEventListener('click', () => { resetCode(); updateField(); });
-  eye.addEventListener('click', eyeLabel);
   paste.onclick = async () => {
     try {
       const value = pastedDeviceId(await navigator.clipboard.readText());
@@ -552,7 +535,6 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     password.placeholder = tr('placeholder');
     nameInput.placeholder = tr('aliasHint');
     updateMode();
-    eyeLabel();
     devices();
   }
   function account({ custom, signedIn, pending, busy: connecting, expired }) {
@@ -567,10 +549,10 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     if (signedIn && !connected && sheet.open && sheet.dataset.view === 'account') dismiss();
     byId('app-signed').hidden = !signedIn || custom;
     connected = signedIn;
-    eyeLabel();
   }
   function status(idle) {
     busy = !byId('end').hidden;
+    lockHomeZoom?.(active === 'home' && !busy && !document.body.classList.contains('in-session'));
     const waiting = busy && !document.body.classList.contains('in-session');
     progress(waiting, lang, t, field.value);
     controls.hidden = idle || waiting;
@@ -581,8 +563,6 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     byId('app-recent').inert = busy;
     byId('app-more').disabled = busy;
     paste.disabled = busy;
-    eye.disabled = busy;
-    byId('clear-device').disabled = busy;
     if (!idle && !busy && !document.body.classList.contains('in-session') && !sheet.open) {
       controls.scrollIntoView({ block: 'nearest' });
     }
@@ -607,6 +587,7 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
   document.addEventListener('focusin', keyboard);
   document.addEventListener('focusout', () => requestAnimationFrame(keyboard));
   document.documentElement.classList.add('app-ready');
+  setTheme();
   select('home');
   updateField();
   function afterLogin() {
@@ -615,5 +596,5 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     if (!field.value) field.focus({ preventScroll: true });
     else byId('start').focus({ preventScroll: true });
   }
-  return { devices, account, language, status, trackpad, mode, open, dismiss, attachGrip, afterLogin };
+  return { devices, account, language, status, trackpad, open, dismiss, attachGrip, afterLogin };
 }

@@ -18,14 +18,14 @@ import {
 import { beginLogin, queryLogin, endLogin, needsPublicLogin, loginRejected } from './account.mjs';
 import { installedMobile, mobileLoginStore } from './mobile-login.mjs';
 import { FrameRate, LiveVideoSink, closeStatus } from './latency.mjs';
-import { desktopBar } from './session-bars.mjs';
+import { desktopBar, fitDesktopMenu } from './session-bars.mjs';
 import { connectionError } from './connection-errors.mjs';
 import { retireDesktopWorker, setupMobileInstall } from './install.mjs';
 import { isPhone, mountPhoneSession } from './mobile-session.mjs';
+import { I18N } from './controller-i18n.mjs';
+import { buildPublicConnection, buildCustomConnection, serverPreferences } from './connection-config.mjs';
 import { formatDeviceId, pastedDeviceId } from './device.mjs';
 
-const PUBLIC_ID_SERVER = 'rs-ny.rustdesk.com';
-const PUBLIC_SERVER_KEY = 'OeVuKk5nlHiXp+APNn0Y3pC1Iwpwn44JGqrQCsWqmBw=';
 const LANG_KEY = 'yoridesk-lang';
 const SITE_LANG_KEY = 'yoridesk_lang'; // Shared with the website in the hosted build.
 const app = document.documentElement.dataset.app;
@@ -36,375 +36,6 @@ const SERVER_KEY = storagePrefix + 'server';
 
 const isPublicDemo = document.documentElement.hasAttribute('data-public-demo');
 const get = id => document.getElementById(id);
-
-const I18N = {
-  'zh-cn': {
-    pageTitle: '网页控制 · YoriDesk',
-    brand: 'Yori 远程',
-    badge: '网页控制',
-    title: '连接远程电脑',
-    subtitle: '输入对方「开始协助」页面的完整设备码。',
-    subtitleSelf: '在对方电脑的 YoriDesk 中打开「开始协助」，输入本机设备码即可发起端到端加密协助。',
-    deviceLabel: '对方设备码',
-    deviceHint: '9 位数字，兼容旧码',
-    passwordLabel: '验证码（可选）',
-    passwordHint: '留空将请求对方允许',
-    passwordPlaceholder: '留空表示请求对方手动允许',
-    connectBtn: '请求连接',
-    connectingBtn: '连接中…',
-    recentTitle: '最近连接',
-    clearRecent: '清空记录',
-    serverSummary: '连接线路与自建服务器',
-    modePublic: '默认公共线路',
-    modeCustom: '自建 WSS 服务器',
-    pillPublic: '公共线路',
-    pillCustom: '自建线路',
-    publicNote: '公共线路由 RustDesk 提供，登录仅在当前页面有效。使用自建线路时，双方需接入同一服务器。',
-    customGatewayLabel: 'WSS 网关地址',
-    customKeyLabel: '服务器公钥（Ed25519 Key）',
-    saveServer: '保存服务器配置',
-    savedServer: '已保存自建服务器配置',
-    invalidGateway: '请输入有效的 https:// 网关地址',
-    invalidKey: '服务器公钥应为 44 位 Base64（以 = 结尾）',
-    idlePublic: '请确认对方已打开 YoriDesk 并允许远程协助。',
-    idleSelf: '被控电脑需先接入 YoriDesk 网页控制服务。',
-    cancelRequest: '取消请求',
-    disconnect: '断开连接',
-    tbQuality: '画质',
-    qualityTitle: '画面清晰度',
-    qBest: '高清优先',
-    qBalanced: '智能均衡',
-    qLow: '流畅省流',
-    fpsTitle: '帧率上限',
-    tbFit: '适应窗口',
-    tbOriginal: '原始比例',
-    tbAudioOn: '声音已开',
-    tbAudioOff: '已静音',
-    tbKeys: '快捷键',
-    keysSend: '发送组合键',
-    keyModeTitle: '输入模式',
-    keyModeMap: '键位映射',
-    keyModeTranslate: '字符直传',
-    tbClip: '剪贴板',
-    tbShot: '截屏',
-    tbFullscreen: '全屏',
-    tbExitFullscreen: '退出全屏',
-    clipRemoteLabel: '远端剪贴板内容',
-    clipCopyLocal: '复制到本机',
-    clipSendLabel: '发送文字到远端剪贴板',
-    clipSendBtn: '发送到远端',
-    footerHome: '返回官网',
-    footerGuide: '使用步骤',
-    footerSource: '网页端源码',
-    footerLicense: '开源许可',
-    capHttpsOk: 'HTTPS 安全上下文已就绪',
-    capHttpsWarn: '非 HTTPS 环境（仅 localhost 可用）',
-    capVideoOk: '浏览器支持 WebCodecs 视频解码',
-    relay: '中继',
-    requestedRate: '请求帧率',
-    decodeQueue: '解码队列峰值',
-    decodeTime: '平均解码耗时',
-    roundTrip: '网络往返时间',
-    capVideoWarn: '浏览器不支持 WebCodecs 视频解码',
-    capEncryption: '端到端加密',
-    errInvalidId: '请输入完整的数字设备码（6–16 位）。',
-    errNoVideo: '请用最新版 Safari、Chrome 或 Edge 通过 HTTPS 打开此页。当前浏览器无法解码画面。',
-    errTransport: '无法连接中继，请检查网络和连接线路后重试。',
-    errIdentity: '身份验证未通过。请核对设备码和服务器公钥，确认无误后再连接。',
-    errRateLimit: '尝试次数过多，请稍后再试。',
-    errApproval: '请向对方索取有效验证码，或请对方在电脑上允许连接。',
-    errScreen: '远端暂无可用画面，请对方检查显示器和屏幕访问权限。',
-    errUnsupported: '对方暂不支持网页中继，请更新被控端或使用电脑客户端。',
-    statusRequesting: '正在请求连接…',
-    statusWaiting: '等待对方允许本次连接…',
-    statusApproved: '对方已允许，正在接收画面…',
-    statusConnected: '已连接',
-    statusEnded: '连接已结束。',
-    statusRemoteEnded: '对方已结束会话。',
-    statusTimedOut: '长时间未收到对方响应，连接已超时。请检查双方网络后重新连接。',
-    statusInterrupted: '网络连接中断。设备码已保留，请重新输入验证码或请求对方允许。',
-    statusSessionError: '会话数据异常，连接已关闭。请核对设备后重新连接。',
-    statusOffline: '网络已断开，正在等待恢复…',
-    statusResuming: '网络已恢复，正在刷新画面…',
-    rttP95: '近 30 秒往返延迟 P95',
-    rttJitter: '延迟波动',
-    targetRate: '目标码率',
-    statusVideoFatal: '浏览器无法显示远程画面，连接已结束。',
-    statusFailedPrefix: '连接未完成。',
-    errOffline: '对方设备不在线或设备码不存在，请确认对方已打开 YoriDesk。',
-    errRejected: '对方拒绝了本次连接请求，或验证码不正确。',
-    errTimeout: '连接超时，请检查双方网络后重试。',
-    errPublicAuth: '公共服务器要求重新登录。请在上方选择登录方式，授权后再连接。',
-    signInFirst: '请先登录公共线路',
-    accountTitle: 'RustDesk 公共线路',
-    keepLogin: '在此设备上保持登录',
-    accountPersonal: '请选择登录方式。共用设备请取消勾选。',
-    accountRemembered: '已在此设备上保持登录。每次远控仍需验证。',
-    accountTemporary: '此设备无法保存登录，仅本次有效。',
-    accountReady: '连接前，请选择一种方式登录。登录仅在本页有效。',
-    accountStarting: '正在获取授权链接…',
-    accountWaiting: '请在新窗口完成授权，然后返回本页。',
-    accountSuccess: '已登录，仍需对方允许或提供验证码。',
-    accountFailed: '登录未完成。请重试或换一种登录方式。若账号需要额外验证，请使用 Windows 客户端。',
-    accountExpired: '授权已超时，请重新登录。',
-    authLink: '打开授权页',
-    cancelLogin: '取消登录',
-    signOut: '退出登录',
-    errWrongCode: '验证码不正确，请核对后重试。',
-    errTwoFactor: '这台电脑要求两步验证，请改用 Windows 客户端连接。',
-    toastClipCopied: '已复制到本机剪贴板',
-    toastClipSent: '已发送到远端剪贴板',
-    toastClipEmpty: '请输入要发送的文字',
-    toastShotSaved: '已保存远程画面截图',
-    toastKeySent: '已发送快捷键',
-    toastQualityUpdated: '画质参数已更新',
-    monitorLabel: '屏幕',
-  },
-  ja: {
-    pageTitle: 'Web 操作 · YoriDesk',
-    brand: 'YoriDesk',
-    badge: 'Web 操作',
-    title: 'リモート PC に接続',
-    subtitle: '相手のサポート画面に表示されるデバイス ID をすべて入力してください。',
-    subtitleSelf: '相手 PC の YoriDesk で「サポートを開始」を開き、デバイス ID を入力してください。',
-    deviceLabel: '相手のデバイス ID',
-    deviceHint: '9 桁、従来の ID も有効',
-    passwordLabel: '認証コード（任意）',
-    passwordHint: '空欄の場合は相手側で「許可」を押します',
-    passwordPlaceholder: '空欄で相手側の承認をリクエスト',
-    connectBtn: '接続をリクエスト',
-    connectingBtn: '接続中…',
-    recentTitle: '最近の接続',
-    clearRecent: '履歴をクリア',
-    serverSummary: '接続回線と独自サーバー',
-    modePublic: '標準の公開回線',
-    modeCustom: '独自 WSS サーバー',
-    pillPublic: '公開回線',
-    pillCustom: '独自回線',
-    publicNote: '公開サーバーは RustDesk が提供し、ログインはこのページでのみ有効です。独自サーバーの場合は両方の端末で同じサーバーを使ってください。',
-    customGatewayLabel: 'WSS ゲートウェイ URL',
-    customKeyLabel: 'サーバー公開鍵（Ed25519 Key）',
-    saveServer: 'サーバー設定を保存',
-    savedServer: '独自サーバー設定を保存しました',
-    invalidGateway: '有効な https:// URL を入力してください',
-    invalidKey: '公開鍵は 44 文字の Base64（末尾 =）で入力してください',
-    idlePublic: '相手側で YoriDesk を開き、リモート操作を許可してください。',
-    idleSelf: '接続先 PC は YoriDesk Web サービスに接続している必要があります。',
-    cancelRequest: 'リクエストをキャンセル',
-    disconnect: '切断',
-    tbQuality: '画質',
-    qualityTitle: '画質プリセット',
-    qBest: '高画質',
-    qBalanced: 'バランス',
-    qLow: '低遅延・軽量',
-    fpsTitle: '最大フレームレート',
-    tbFit: '画面に合わせる',
-    tbOriginal: '等倍 (1:1)',
-    tbAudioOn: '音声オン',
-    tbAudioOff: 'ミュート中',
-    tbKeys: 'ショートカット',
-    keysSend: '特殊キーを送信',
-    keyModeTitle: '入力モード',
-    keyModeMap: 'キーマップ',
-    keyModeTranslate: '文字変換',
-    tbClip: 'クリップボード',
-    tbShot: 'スクショ',
-    tbFullscreen: '全画面',
-    tbExitFullscreen: '全画面終了',
-    clipRemoteLabel: 'リモート側クリップボード',
-    clipCopyLocal: '手元にコピー',
-    clipSendLabel: 'リモート側へテキストを送信',
-    clipSendBtn: 'リモートへ送信',
-    footerHome: '公式サイト',
-    footerGuide: '接続ガイド',
-    footerSource: 'Web ソースコード',
-    footerLicense: 'ライセンス',
-    capHttpsOk: 'HTTPS セキュア環境 OK',
-    capHttpsWarn: '非 HTTPS 環境（localhost のみ動作）',
-    capVideoOk: 'WebCodecs 動画デコード対応',
-    relay: 'リレー',
-    requestedRate: '要求フレームレート',
-    decodeQueue: 'デコード待ち時間の最大値',
-    decodeTime: '平均デコード時間',
-    roundTrip: 'ネットワーク往復時間',
-    capVideoWarn: 'WebCodecs 非対応ブラウザ',
-    capEncryption: 'エンドツーエンド暗号化',
-    errInvalidId: '6〜16 桁の数字デバイス ID を入力してください。',
-    errNoVideo: '最新の Safari、Chrome、Edge で HTTPS 経由で開いてください。映像をデコードできません。',
-    errTransport: '中継に接続できません。ネットワークと接続先を確認してください。',
-    errIdentity: '認証に失敗しました。デバイス ID とサーバーの公開鍵を確認してください。',
-    errRateLimit: '試行回数が多すぎます。しばらく待ってから再試行してください。',
-    errApproval: '有効な確認コードを取得するか、相手に接続の許可を依頼してください。',
-    errScreen: '相手側の画面と画面共有権限を確認してください。',
-    errUnsupported: '相手側を更新するか、PC 版をご利用ください。',
-    statusRequesting: '接続をリクエストしています…',
-    statusWaiting: '相手側で「許可」が押されるのを待っています…',
-    statusApproved: '許可されました。映像を受信しています…',
-    statusConnected: '接続済み',
-    statusEnded: '接続を終了しました。',
-    statusRemoteEnded: '相手がセッションを終了しました。',
-    statusTimedOut: '相手からの応答がなく、タイムアウトしました。双方のネットワークを確認して再接続してください。',
-    statusInterrupted: '通信が途切れました。デバイス ID は保持されています。確認コードを再入力するか、相手に許可を求めてください。',
-    statusSessionError: 'セッションデータに異常があるため切断しました。接続先を確認して再接続してください。',
-    statusOffline: 'ネットワークの復旧を待っています…',
-    statusResuming: 'ネットワークが復旧しました。画面を更新しています…',
-    rttP95: '直近30秒の往復時間 P95',
-    rttJitter: '遅延の揺れ',
-    targetRate: '目標ビットレート',
-    statusVideoFatal: 'リモート映像を表示できないため接続を終了しました。',
-    statusFailedPrefix: '接続できませんでした。',
-    errOffline: '対象デバイスがオフラインか、ID が存在しません。',
-    errRejected: '相手側で拒否されたか、パスワードが一致しません。',
-    errTimeout: '接続がタイムアウトしました。ネットワークを確認して再試行してください。',
-    errPublicAuth: '公開サーバーへの再ログインが必要です。上で認証してから再接続してください。',
-    signInFirst: '先にログインしてください',
-    accountTitle: 'RustDesk 公開サーバー',
-    keepLogin: 'この端末でログイン状態を保持',
-    accountPersonal: 'ログイン方法を選んでください。共用端末ではチェックを外してください。',
-    accountRemembered: 'この端末でログイン状態を保持しています。接続には相手の承認または確認コードが必要です。',
-    accountTemporary: 'この端末ではログイン状態を保存できません。今回のみ有効です。',
-    accountReady: '接続前にログインしてください。このページでのみ有効です。',
-    accountStarting: '認証リンクを取得中…',
-    accountWaiting: '新しいウィンドウで認証し、このページに戻ってください。',
-    accountSuccess: 'ログイン済み。接続には相手の承認または確認コードが必要です。',
-    accountFailed: 'ログインできません。再試行するか、別の方法をお試しください。追加認証には Windows 版をご利用ください。',
-    accountExpired: '認証がタイムアウトしました。もう一度ログインしてください。',
-    authLink: '認証ページを開く',
-    cancelLogin: 'キャンセル',
-    signOut: 'ログアウト',
-    errWrongCode: '確認コードが一致しません。',
-    errTwoFactor: 'この PC は二段階認証が必要です。Windows 版を使ってください。',
-    toastClipCopied: 'クリップボードにコピーしました',
-    toastClipSent: 'リモート側へ送信しました',
-    toastClipEmpty: '送信するテキストを入力してください',
-    toastShotSaved: 'スクリーンショットを保存しました',
-    toastKeySent: 'ショートカットを送信しました',
-    toastQualityUpdated: '画質設定を更新しました',
-    monitorLabel: 'モニター',
-  },
-  en: {
-    pageTitle: 'Web Control · YoriDesk',
-    brand: 'YoriDesk',
-    badge: 'Web Control',
-    title: 'Connect to Remote PC',
-    subtitle: 'Enter the full device ID shown on the remote PC.',
-    subtitleSelf: 'Open Start Assistance in YoriDesk on the remote PC and enter its Device ID below.',
-    deviceLabel: 'Partner Device ID',
-    deviceHint: '9 digits or legacy ID',
-    passwordLabel: 'Verification code (optional)',
-    passwordHint: 'Leave blank to request on-screen approval',
-    passwordPlaceholder: 'Leave empty for host approval prompt',
-    connectBtn: 'Request Connection',
-    connectingBtn: 'Connecting…',
-    recentTitle: 'Recent Devices',
-    clearRecent: 'Clear',
-    serverSummary: 'Connection Line & Custom Server',
-    modePublic: 'Public Relay',
-    modeCustom: 'Self-Hosted WSS',
-    pillPublic: 'Public Line',
-    pillCustom: 'Custom WSS',
-    publicNote: 'RustDesk provides the public service. Sign-in lasts only for this page. For self-hosting, connect both devices to the same server.',
-    customGatewayLabel: 'WSS Gateway Origin',
-    customKeyLabel: 'Server Public Key (Ed25519)',
-    saveServer: 'Save Server Settings',
-    savedServer: 'Custom server saved',
-    invalidGateway: 'Enter a valid https:// gateway URL',
-    invalidKey: 'Public key must be 44-char Base64 ending with =',
-    idlePublic: 'Make sure the host has opened YoriDesk and enabled remote assistance.',
-    idleSelf: 'The host PC must be connected to your YoriDesk web service.',
-    cancelRequest: 'Cancel Request',
-    disconnect: 'Disconnect',
-    tbQuality: 'Quality',
-    qualityTitle: 'Image Quality',
-    qBest: 'Best Quality',
-    qBalanced: 'Balanced',
-    qLow: 'Low Latency',
-    fpsTitle: 'Max Frame Rate',
-    tbFit: 'Fit Screen',
-    tbOriginal: 'Original 1:1',
-    tbAudioOn: 'Audio On',
-    tbAudioOff: 'Muted',
-    tbKeys: 'Shortcuts',
-    keysSend: 'Send Key Combo',
-    keyModeTitle: 'Keyboard Mode',
-    keyModeMap: 'Map Mode',
-    keyModeTranslate: 'Translate Mode',
-    tbClip: 'Clipboard',
-    tbShot: 'Screenshot',
-    tbFullscreen: 'Fullscreen',
-    tbExitFullscreen: 'Exit Fullscreen',
-    clipRemoteLabel: 'Remote Clipboard',
-    clipCopyLocal: 'Copy to Local',
-    clipSendLabel: 'Send Text to Remote Clipboard',
-    clipSendBtn: 'Send to Remote',
-    footerHome: 'Home',
-    footerGuide: 'Guide',
-    footerSource: 'Web Source',
-    footerLicense: 'License',
-    capHttpsOk: 'HTTPS secure context ready',
-    capHttpsWarn: 'Non-HTTPS context (localhost only)',
-    capVideoOk: 'WebCodecs video decoding supported',
-    relay: 'Relay',
-    requestedRate: 'Requested rate',
-    decodeQueue: 'Peak decode queue wait',
-    decodeTime: 'Average decode time',
-    roundTrip: 'Network round trip',
-    capVideoWarn: 'WebCodecs VideoDecoder unsupported',
-    capEncryption: 'End-to-end encryption',
-    errInvalidId: 'Please enter a valid 6–16 digit Device ID.',
-    errNoVideo: 'Video decoding is unavailable. Open this page over HTTPS in a recent Safari, Chrome or Edge browser.',
-    errTransport: 'Cannot reach the relay. Check your network and connection route, then try again.',
-    errIdentity: 'Identity verification failed. Verify the device ID and server public key before reconnecting.',
-    errRateLimit: 'Too many attempts. Please wait before trying again.',
-    errApproval: 'Ask for a valid code or ask the other person to approve the connection.',
-    errScreen: 'No remote screen is available. Check the display and screen sharing permissions on the other PC.',
-    errUnsupported: 'This device cannot use web relay. Update the remote app or use the desktop client.',
-    statusRequesting: 'Requesting connection…',
-    statusWaiting: 'Waiting for host approval…',
-    statusApproved: 'Approved, receiving remote desktop…',
-    statusConnected: 'Connected',
-    statusEnded: 'Connection ended.',
-    statusRemoteEnded: 'The other device ended the session.',
-    statusTimedOut: 'The other device stopped responding. Check both networks and reconnect.',
-    statusInterrupted: 'Connection interrupted. The device ID is still here. Re-enter the code or request approval.',
-    statusSessionError: 'Invalid session data. The connection was closed. Check the device before reconnecting.',
-    statusOffline: 'Offline. Waiting for the network…',
-    statusResuming: 'Back online. Refreshing the screen…',
-    rttP95: '30 s RTT P95',
-    rttJitter: 'RTT variation',
-    targetRate: 'Target bitrate',
-    statusVideoFatal: 'Browser could not render remote video. Connection ended.',
-    statusFailedPrefix: 'Connection failed. ',
-    errOffline: 'Target device is offline or the ID does not exist.',
-    errRejected: 'Connection was declined by the host or password was rejected.',
-    errTimeout: 'Connection timed out. Check both networks and try again.',
-    errPublicAuth: 'Sign in to the public service above and try connecting again.',
-    signInFirst: 'Sign in to connect',
-    accountTitle: 'RustDesk public service',
-    keepLogin: 'Stay signed in on this device',
-    accountPersonal: 'Choose how to sign in. Uncheck the box on a shared device.',
-    accountRemembered: 'Signed in on this device. Connections still require approval or a code.',
-    accountTemporary: 'This device cannot save your sign-in. It will last only for this session.',
-    accountReady: 'Sign in before connecting. You stay signed in only on this page.',
-    accountStarting: 'Requesting a sign-in link…',
-    accountWaiting: 'Finish signing in in the new window, then return here.',
-    accountSuccess: 'Signed in. The host must still approve or provide a code.',
-    accountFailed: 'Could not sign in. Retry or choose another provider. For extra verification, use the Windows app.',
-    accountExpired: 'Sign-in timed out. Please try again.',
-    authLink: 'Open sign-in page',
-    cancelLogin: 'Cancel sign-in',
-    signOut: 'Sign out',
-    errWrongCode: 'Incorrect verification code. Check the code and try again.',
-    errTwoFactor: 'This PC requires two-factor authentication. Use the Windows app.',
-    toastClipCopied: 'Copied to local clipboard',
-    toastClipSent: 'Sent to remote clipboard',
-    toastClipEmpty: 'Enter text to send first',
-    toastShotSaved: 'Screenshot downloaded',
-    toastKeySent: 'Shortcut sent',
-    toastQualityUpdated: 'Quality settings updated',
-    monitorLabel: 'Display',
-  },
-};
 
 function detectLang() {
   try {
@@ -459,18 +90,9 @@ function setStatus(message, tone = 'idle') {
 }
 
 /* Server settings (public-demo mode supports switching between public relay & custom WSS) */
-function loadServerPrefs() {
-  try {
-    const raw = localStorage.getItem(SERVER_KEY);
-    if (raw) {
-      const parsed = JSON.parse(raw);
-      if (parsed && (parsed.mode === 'public' || parsed.mode === 'custom')) return parsed;
-    }
-  } catch { /* ignore */ }
-  return { mode: 'public', gatewayOrigin: '', publicKey: '' };
-}
-
-let serverPrefs = loadServerPrefs();
+let serverPrefs;
+try { serverPrefs = serverPreferences(localStorage.getItem(SERVER_KEY)); }
+catch { serverPrefs = serverPreferences(null); }
 
 // Only the installed phone app can remember a public login. A browser tab
 // always owns a separate, memory-only login, including on the same phone.
@@ -520,8 +142,7 @@ function resetAccount(message = 'accountReady') {
   if (account && (!account.saveId || message !== 'errPublicAuth')) endLogin(account).catch(() => {});
   account = undefined;
   accountMessage = message;
-  passwordInput.value = '';
-  passwordInput.type = 'password';
+  clearCode();
   renderAccount();
 }
 
@@ -626,32 +247,56 @@ if (isPublicDemo) {
   get('sign-out').onclick = () => resetAccount();
 }
 
-function saveServerPrefs(next) {
-  if (current) return;
-  if (next.mode !== serverPrefs.mode) {
-    resetAccount();
-    setStatus(t(next.mode === 'public' ? 'idlePublic' : 'idleSelf'));
+// The active route stays unchanged while the user inspects or edits the form.
+// A route switch can sign out the public account, so commit only on confirmation.
+function showRoute(custom) {
+  for (const mode of ['public', 'custom']) {
+    const selected = (mode === 'custom') === custom;
+    const button = get('mode-' + mode);
+    button.classList.toggle('active', selected);
+    button.setAttribute('aria-pressed', String(selected));
   }
-  serverPrefs = next;
-  try { localStorage.setItem(SERVER_KEY, JSON.stringify(serverPrefs)); } catch { /* ignore */ }
-  renderServerPanel();
+  get('server-public-note').hidden = custom;
+  get('server-custom-fields').hidden = !custom;
+  get('app-public').hidden = custom || (!phoneHome && onPublicRoute());
+  get('server-saved-msg').textContent = '';
 }
 
 function renderServerPanel() {
-  if (!isPublicDemo || !get('server-panel')) return;
+  if (!isPublicDemo) return;
+  showRoute(!onPublicRoute());
+  get('server-current-pill').textContent = t(onPublicRoute() ? 'pillPublic' : 'pillCustom');
+  get('custom-gateway').value = serverPrefs.gatewayOrigin;
+  get('custom-key').value = serverPrefs.publicKey;
+}
+
+function routeMessage(key, error = true) {
+  const element = get('server-saved-msg');
+  element.classList.toggle('error', error);
+  element.textContent = t(key);
+}
+
+function saveServerPrefs(next) {
+  if (current) return;
+  try { localStorage.setItem(SERVER_KEY, JSON.stringify(next)); }
+  catch { return routeMessage('routeStoreError'); }
+  if (next.mode !== serverPrefs.mode) resetAccount();
+  else if (next.gatewayOrigin !== serverPrefs.gatewayOrigin || next.publicKey !== serverPrefs.publicKey) clearCode();
+  serverPrefs = next;
+  renderServerPanel();
   renderAccount();
-  const custom = serverPrefs.mode === 'custom';
-  get('mode-public').classList.toggle('active', !custom);
-  get('mode-custom').classList.toggle('active', custom);
-  get('server-public-note').hidden = custom;
-  get('server-custom-fields').hidden = !custom;
-  get('server-current-pill').textContent = custom ? t('pillCustom') : t('pillPublic');
-  if (get('custom-gateway') && !get('custom-gateway').value && serverPrefs.gatewayOrigin) {
-    get('custom-gateway').value = serverPrefs.gatewayOrigin;
-  }
-  if (get('custom-key') && !get('custom-key').value && serverPrefs.publicKey) {
-    get('custom-key').value = serverPrefs.publicKey;
-  }
+  setStatus(t(onPublicRoute() ? 'idlePublic' : 'idleSelf'));
+  routeMessage('savedServer', false);
+  phoneHome?.dismiss();
+}
+
+function unsavedRoute() {
+  if (!isPublicDemo || phoneHome || !get('server-panel').open) return false;
+  const custom = !get('server-custom-fields').hidden;
+  return custom === onPublicRoute() || (custom && (
+    get('custom-gateway').value.trim() !== serverPrefs.gatewayOrigin ||
+    get('custom-key').value.trim() !== serverPrefs.publicKey
+  ));
 }
 
 /* Recent devices */
@@ -683,8 +328,7 @@ function renderRecent() {
     chip.className = 'recent-chip';
     chip.textContent = formatDeviceId(id);
     chip.onclick = () => {
-      deviceInput.value = formatDeviceId(id);
-      updateClearButton();
+      selectDevice(id);
       deviceInput.focus();
     };
     listEl.appendChild(chip);
@@ -729,7 +373,9 @@ function applyLanguage(next, persist = false) {
     if (key && I18N[lang][key]) el.setAttribute('placeholder', I18N[lang][key]);
   });
   document.querySelectorAll('.lang-btn').forEach(btn => {
-    btn.classList.toggle('active', btn.getAttribute('data-set-lang') === lang);
+    const selected = btn.dataset.setLang === lang;
+    btn.classList.toggle('active', selected);
+    btn.setAttribute('aria-pressed', String(selected));
   });
   if (!current) {
     setStatus(onPublicRoute() ? t('idlePublic') : t('idleSelf'), 'idle');
@@ -740,8 +386,47 @@ function applyLanguage(next, persist = false) {
   updateFitButton();
   updateAudioButton();
   updateFullscreenButton();
-  renderServerPanel();
+  if (loginStore) get('server-public-note').textContent = t('appPublicNote');
+  if (isPublicDemo) get('server-current-pill').textContent = t(onPublicRoute() ? 'pillPublic' : 'pillCustom');
+  renderAccount();
   renderCapabilities();
+  if (current) get('start').textContent = t('connectingBtn');
+  get('display-select').setAttribute('aria-label', t('monitorLabel'));
+  get('drawer-close').setAttribute('aria-label', t('closePanel'));
+  get('clear-device').title = t('clearDevice');
+  get('clear-device').setAttribute('aria-label', t('clearDevice'));
+  maskCode();
+}
+
+function setFormBusy(busy) {
+  for (const id of ['device', 'password', 'start', 'clear-device', 'toggle-password']) {
+    get(id).disabled = busy;
+  }
+  for (const id of ['recent-wrap', 'server-panel', 'account']) {
+    const section = get(id);
+    if (section) section.inert = busy;
+  }
+}
+
+function setCodeVisibility(visible) {
+  passwordInput.type = visible ? 'text' : 'password';
+  const button = get('toggle-password');
+  button.title = t(visible ? 'hideCode' : 'showCode');
+  button.setAttribute('aria-label', button.title);
+  button.classList.toggle('revealed', visible);
+}
+
+function maskCode() { setCodeVisibility(false); }
+
+function clearCode() {
+  passwordInput.value = '';
+  maskCode();
+}
+
+function selectDevice(value) {
+  if (current) return;
+  deviceInput.value = value;
+  deviceInput.dispatchEvent(new Event('input'));
 }
 
 function updateClearButton() {
@@ -749,60 +434,12 @@ function updateClearButton() {
   if (clearBtn) clearBtn.hidden = !deviceInput.value;
 }
 
-/* Connection endpoint builders */
-function buildCustomConnection(gatewayOrigin, publicKey) {
-  let gateway;
-  try {
-    gateway = new URL(gatewayOrigin.trim());
-  } catch {
-    throw Error(t('invalidGateway'));
-  }
-  if (gateway.origin !== gatewayOrigin.trim().replace(/\/+$/, '') ||
-      (gateway.protocol !== 'https:' && gateway.origin !== location.origin)) {
-    throw Error(t('invalidGateway'));
-  }
-  const cleanKey = publicKey.trim();
-  if (!/^[a-zA-Z0-9+/]{43}=$/.test(cleanKey)) {
-    throw Error(t('invalidKey'));
-  }
-  return {
-    idServer: gateway.hostname,
-    serverKey: cleanKey,
-    endpoint(url) {
-      const port = new URL(url).port;
-      if (!['21118', '21119'].includes(port)) throw Error('Invalid service port');
-      const target = new URL(port === '21118' ? '/ws/id' : '/ws/relay', gateway.origin);
-      target.protocol = gateway.protocol === 'https:' ? 'wss:' : 'ws:';
-      return target.href;
-    },
-  };
-}
-
-function buildPublicConnection() {
-  return {
-    idServer: PUBLIC_ID_SERVER,
-    myId: account.id,
-    token: account.token,
-    serverKey: PUBLIC_SERVER_KEY,
-    endpoint(url) {
-      const addr = new URL(url);
-      if (addr.port === '21118' && addr.hostname === PUBLIC_ID_SERVER) {
-        return 'wss://' + PUBLIC_ID_SERVER + '/ws/id';
-      }
-      if (addr.port === '21119' && addr.hostname.endsWith('.rustdesk.com')) {
-        return 'wss://' + addr.hostname + '/ws/relay';
-      }
-      throw Error('Unsupported relay host: ' + addr.hostname);
-    },
-  };
-}
-
 async function resolveConnection() {
   if (isPublicDemo) {
     if (serverPrefs.mode === 'custom') {
       return buildCustomConnection(serverPrefs.gatewayOrigin, serverPrefs.publicKey);
     }
-    return buildPublicConnection();
+    return buildPublicConnection(account);
   }
   const response = await fetch('./config.json', { cache: 'no-store' });
   if (!response.ok) throw Error('连接服务未配置');
@@ -811,17 +448,51 @@ async function resolveConnection() {
 }
 
 function formatErrorMessage(error) {
-  if ([t('invalidKey'), t('invalidGateway')].includes(error?.message)) return error.message;
+  if (['invalidKey', 'invalidGateway'].includes(error?.message)) return t(error.message);
   return t(connectionError(error));
 }
 
 /* Session toolbar & drawer helpers */
+const menuKinds = ['quality', 'keys'];
 function closePopovers() {
-  const qm = get('quality-menu');
-  const km = get('keys-menu');
-  if (qm) qm.hidden = true;
-  if (km) km.hidden = true;
+  for (const kind of menuKinds) {
+    get(kind + '-menu').hidden = true;
+    get(kind + '-btn').setAttribute('aria-expanded', 'false');
+  }
 }
+
+for (const kind of menuKinds) {
+  const button = get(kind + '-btn');
+  const menu = get(kind + '-menu');
+  button.setAttribute('aria-controls', menu.id);
+  button.setAttribute('aria-expanded', 'false');
+  button.addEventListener('click', event => {
+    event.stopPropagation();
+    if (current?.phone) return current.phone.panel(kind);
+    const opening = menu.hidden;
+    closePopovers();
+    if (!opening) return;
+    menu.hidden = false;
+    button.setAttribute('aria-expanded', 'true');
+    fitDesktopMenu(menu);
+  });
+}
+
+// Escape belongs to the remote computer unless a local overlay is open.
+get('session-stage').addEventListener('keydown', event => {
+  if (event.key !== 'Escape' || !current || current.phone) return;
+  const open = menuKinds.find(kind => !get(kind + '-menu').hidden);
+  if (!open && !activeDrawer) return;
+  event.preventDefault();
+  event.stopPropagation();
+  if (open) {
+    closePopovers();
+    get(open + '-btn').focus();
+  } else {
+    setDrawer(null);
+    get('clip-btn').focus();
+  }
+}, true);
 
 function setDrawer(kind) {
   const drawer = get('side-drawer');
@@ -953,13 +624,9 @@ function finish(run, message, tone = 'idle') {
   document.body.classList.remove('in-session');
   get('connect').hidden = false;
   get('connect-shell').hidden = false;
-  deviceInput.disabled = false;
-  if (passwordInput) passwordInput.disabled = false;
-  get('start').disabled = false;
+  setFormBusy(false);
   get('start').textContent = t('connectBtn');
   if (isPublicDemo) {
-    get('server-panel').inert = false;
-    get('account').inert = false;
     if (account?.saveId && !loginStore.valid(account)) resetAccount('errPublicAuth');
     else renderAccount();
   }
@@ -983,11 +650,9 @@ window.addEventListener('offline', () => {
   const run = current;
   if (!run?.session || run.offline) return;
   run.offline = true;
-  if (phoneHome) {
-    clearTimeout(run.pathTimer);
-    run.phone?.networkOffline(true);
-    run.input?.setEnabled(false);
-  }
+  clearTimeout(run.pathTimer);
+  run.phone?.networkOffline(true);
+  run.input?.setEnabled(false);
   run.live.network.reset();
   updateStatsText(run);
   if (!phoneHome) showToast(t('statusOffline'));
@@ -1011,10 +676,8 @@ window.addEventListener('online', () => {
   const run = current;
   if (!run?.session || !run.offline) return;
   run.offline = false;
-  if (phoneHome) {
-    run.phone?.networkOffline(false);
-    run.input?.setEnabled(true);
-  }
+  run.phone?.networkOffline(false);
+  run.input?.setEnabled(true);
   refreshPath(run);
   if (!run.needsRefresh) showToast(t('statusResuming'));
 });
@@ -1036,6 +699,7 @@ if (app === 'mobile' && navigator.connection) {
 // Restore only the existing authenticated session. A dead socket still goes
 // through finish() and a new connection requires explicit user action.
 document.addEventListener('visibilitychange', () => {
+  if (document.hidden) maskCode();
   const run = current;
   if (!run?.session) return;
   if (document.hidden) {
@@ -1057,8 +721,7 @@ window.addEventListener('pagehide', () => {
   validation?.abort();
   if (!account?.saveId) return resetAccount();
   // Do not revoke a remembered login on close, even when iOS caches this page.
-  passwordInput.value = '';
-  passwordInput.type = 'password';
+  clearCode();
 });
 
 document.querySelectorAll('.lang-btn').forEach(btn => {
@@ -1066,6 +729,8 @@ document.querySelectorAll('.lang-btn').forEach(btn => {
 });
 
 deviceInput.addEventListener('input', () => {
+  // A verification code belongs only to the previously entered target.
+  clearCode();
   const formatted = formatDeviceId(deviceInput.value);
   if (deviceInput.value !== formatted) {
     deviceInput.value = formatted;
@@ -1077,20 +742,17 @@ deviceInput.addEventListener('paste', event => {
   const text = event.clipboardData?.getData('text');
   if (!text) return;
   event.preventDefault();
-  deviceInput.value = pastedDeviceId(text);
+  selectDevice(pastedDeviceId(text));
   if (!deviceInput.value) setStatus(t('errInvalidId'), 'error');
-  updateClearButton();
 });
 
 get('clear-device')?.addEventListener('click', () => {
-  deviceInput.value = '';
-  updateClearButton();
+  selectDevice('');
   deviceInput.focus();
 });
 
 get('toggle-password')?.addEventListener('click', () => {
-  if (!passwordInput) return;
-  passwordInput.type = passwordInput.type === 'password' ? 'text' : 'password';
+  setCodeVisibility(passwordInput.type === 'password');
 });
 
 get('clear-recent')?.addEventListener('click', () => {
@@ -1099,31 +761,19 @@ get('clear-recent')?.addEventListener('click', () => {
 });
 
 if (isPublicDemo) {
-  get('mode-public')?.addEventListener('click', () => {
-    if (phoneHome) return phoneHome.mode(false);
-    saveServerPrefs({ ...serverPrefs, mode: 'public' });
-    get('server-saved-msg').textContent = '';
+  get('server-panel').addEventListener('toggle', () => {
+    if (!get('server-panel').open) renderServerPanel();
   });
-  get('mode-custom')?.addEventListener('click', () => {
-    if (phoneHome) return phoneHome.mode(true);
-    saveServerPrefs({ ...serverPrefs, mode: 'custom' });
-    get('server-saved-msg').textContent = '';
-  });
-  get('save-server')?.addEventListener('click', () => {
-    const gw = get('custom-gateway').value.trim().replace(/\/+$/, '');
-    const key = get('custom-key').value.trim();
-    const msgEl = get('server-saved-msg');
-    try {
-      buildCustomConnection(gw, key);
-      saveServerPrefs({ mode: 'custom', gatewayOrigin: gw, publicKey: key });
-      msgEl.style.color = '#067d6c';
-      msgEl.textContent = t('savedServer');
-      phoneHome?.dismiss();
-    } catch (e) {
-      msgEl.style.color = '#b42333';
-      msgEl.textContent = e.message;
-    }
-  });
+  get('mode-public').onclick = () => showRoute(false);
+  get('mode-custom').onclick = () => showRoute(true);
+  get('app-public').onclick = () => saveServerPrefs({ ...serverPrefs, mode: 'public' });
+  get('save-server').onclick = () => {
+    const gatewayOrigin = get('custom-gateway').value.trim().replace(/\/+$/, '');
+    const publicKey = get('custom-key').value.trim();
+    try { buildCustomConnection(gatewayOrigin, publicKey); }
+    catch (e) { return routeMessage(e.message); }
+    saveServerPrefs({ mode: 'custom', gatewayOrigin, publicKey });
+  };
 }
 
 /* Session toolbar interactions */
@@ -1134,17 +784,9 @@ get('display-select')?.addEventListener('change', event => {
   if (!d) return;
   current.live.switchDisplay();
   current.video.switchDisplay(idx);
-  current.input?.setGeometry({ x: d.x, y: d.y, width: d.width, height: d.height });
+  current.geometry = { x: d.x, y: d.y, width: d.width, height: d.height };
+  current.input?.setGeometry(current.geometry);
   current.canvas?.focus();
-});
-
-get('quality-btn')?.addEventListener('click', event => {
-  event.stopPropagation();
-  if (current?.phone) return current.phone.panel('quality');
-  const menu = get('quality-menu');
-  const next = menu.hidden;
-  closePopovers();
-  menu.hidden = !next;
 });
 
 get('quality-menu')?.addEventListener('click', event => {
@@ -1191,21 +833,14 @@ get('audio-btn')?.addEventListener('click', () => {
   current.canvas?.focus();
 });
 
-get('keys-btn')?.addEventListener('click', event => {
-  event.stopPropagation();
-  if (current?.phone) return current.phone.panel('keys');
-  const menu = get('keys-menu');
-  const next = menu.hidden;
-  closePopovers();
-  menu.hidden = !next;
-});
-
 get('keys-menu')?.addEventListener('click', event => {
   const btn = event.target.closest('button');
   if (!btn) return;
   const action = btn.getAttribute('data-key-action');
   const mode = btn.getAttribute('data-key-mode');
-  if (action && current?.input) {
+  if (action && current?.offline) {
+    showToast(t('statusOffline'));
+  } else if (action && current?.input) {
     if (action === 'cad') current.input.sendCtrlAltDel();
     else if (action === 'win') current.input.sendKeys(['MetaLeft']);
     else if (action === 'alttab') current.input.sendKeys(['AltLeft', 'Tab']);
@@ -1237,19 +872,24 @@ get('drawer-close')?.addEventListener('click', () => {
 });
 
 get('clip-copy-local')?.addEventListener('click', async () => {
-  const text = get('clip-remote')?.value || '';
-  if (!text) return;
+  const run = current;
+  const field = get('clip-remote');
+  const text = field.value;
+  if (!run || !text) return;
+  let copied = false;
   try {
     await navigator.clipboard.writeText(text);
-    showToast(t('toastClipCopied'));
+    copied = true;
   } catch {
-    get('clip-remote').select();
-    document.execCommand('copy');
-    showToast(t('toastClipCopied'));
+    if (current !== run || field.value !== text || activeDrawer !== 'clip') return;
+    field.select();
+    try { copied = document.execCommand('copy'); } catch { /* Manual copy remains available. */ }
   }
+  if (current === run) showToast(t(copied ? 'toastClipCopied' : 'toastCopyFailed'));
 });
 
 get('clip-paste-send')?.addEventListener('click', () => {
+  if (current?.offline) return showToast(t('statusOffline'));
   const input = get('clip-send-text');
   const text = input?.value || '';
   if (!text) {
@@ -1270,7 +910,7 @@ get('shot-btn')?.addEventListener('click', () => {
     link.href = current.canvas.toDataURL('image/png');
     link.click();
     showToast(t('toastShotSaved'));
-  } catch { /* ignore */ }
+  } catch { showToast(t('toastShotFailed')); }
   current.canvas.focus();
 });
 
@@ -1280,7 +920,7 @@ get('fs-btn')?.addEventListener('click', async () => {
   try {
     if (document.fullscreenElement) await document.exitFullscreen();
     else await stage.requestFullscreen();
-  } catch { /* ignore */ }
+  } catch { showToast(t('fullscreenError')); }
   current?.canvas?.focus();
 });
 
@@ -1291,6 +931,11 @@ document.addEventListener('click', closePopovers);
 form.onsubmit = async event => {
   event.preventDefault();
   if (current) return;
+  if (unsavedRoute()) {
+    routeMessage('routeDraft');
+    get(get('server-custom-fields').hidden ? 'app-public' : 'save-server').focus();
+    return;
+  }
   if (account?.saveId && !loginStore.valid(account)) resetAccount('errPublicAuth');
   if (onPublicRoute() && !account) {
     if (phoneHome) return phoneHome.open('account');
@@ -1300,12 +945,12 @@ form.onsubmit = async event => {
     get('providers').querySelector('button').focus();
     return;
   }
-  if (phoneHome && !navigator.onLine) {
+  if (!navigator.onLine) {
     setStatus(t('errTransport'), 'error');
     return;
   }
   const peerId = deviceInput.value.replace(/\s+/g, '');
-  const password = passwordInput ? passwordInput.value.trim() : '';
+  const password = passwordInput.value.trim();
   if (!/^\d{6,16}$/.test(peerId)) {
     setStatus(t('errInvalidId'), 'error');
     return;
@@ -1323,17 +968,8 @@ form.onsubmit = async event => {
     videoStats: null,
   };
   current = run;
-  if (isPublicDemo) {
-    get('server-panel').inert = true;
-    get('account').inert = true;
-  }
-  deviceInput.disabled = true;
-  if (passwordInput) {
-    passwordInput.disabled = true;
-    passwordInput.value = '';
-    passwordInput.type = 'password';
-  }
-  get('start').disabled = true;
+  setFormBusy(true);
+  clearCode();
   get('start').textContent = t('connectingBtn');
   endBtn.textContent = t('cancelRequest');
   endBtn.hidden = false;
@@ -1574,7 +1210,7 @@ if (app === 'mobile') {
     const module = await import(entry.href).catch(() => null);
     if (module) {
       phoneHome = module.mountHome({
-        t, lang, formatDeviceId, pastedDeviceId, loadRecent, setStatus,
+        t, lang, formatDeviceId, pastedDeviceId, loadRecent, setStatus, installed: phoneApp,
         removeRecent(id) {
           try {
             if (!id) localStorage.removeItem(RECENT_KEY);
@@ -1582,14 +1218,14 @@ if (app === 'mobile') {
             return true;
           } catch { return false; }
         },
-        prefs: () => serverPrefs,
-        usePublic: () => saveServerPrefs({ ...serverPrefs, mode: 'public' }),
+        renderServerPanel, maskCode,
       });
     }
   }
   document.documentElement.classList.remove('app-loading');
 }
 renderRecent();
+renderServerPanel();
 applyLanguage(lang);
 updateClearButton();
 if (app === 'desktop') void retireDesktopWorker();

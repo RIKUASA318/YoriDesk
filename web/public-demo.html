@@ -7,8 +7,8 @@
   <meta name="referrer" content="no-referrer">
   <title>网页控制 · YoriDesk</title>
   <link rel="icon" href="reach.png">
-  <link rel="stylesheet" href="style.css?v=@VERSION@-web3">
-  <script type="module" src="control.js?v=@VERSION@-web3"></script>
+  <link rel="stylesheet" href="style.css?v=@VERSION@-web4">
+  <script type="module" src="control.js?v=@VERSION@-web4"></script>
 </head>
 <body>
   <header class="topbar">
@@ -76,7 +76,7 @@
               <span class="field-hint" data-i18n="passwordHint">留空将请求对方允许</span>
             </div>
             <div class="input-wrap">
-              <input id="password" type="password" autocomplete="off" placeholder="留空表示请求对方手动允许" data-i18n-placeholder="passwordPlaceholder">
+              <input id="password" type="password" autocomplete="off" placeholder="输入对方提供的验证码" data-i18n-placeholder="passwordPlaceholder">
               <button type="button" id="toggle-password" class="input-action" title="显示或隐藏验证码" aria-label="Toggle password">
                 <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7-10-7-10-7Z"/><circle cx="12" cy="12" r="3"/></svg>
               </button>
@@ -98,15 +98,16 @@
 
         <details id="server-panel" class="server-panel">
           <summary>
-            <span data-i18n="serverSummary">连接线路与自建服务器</span>
+            <span id="server-summary" data-i18n="serverSummary">连接线路与自建服务器</span>
             <span id="server-current-pill" class="server-current-pill">公共线路</span>
           </summary>
           <div class="server-body">
-            <div class="mode-tabs" role="tablist">
+            <div class="mode-tabs" role="group" aria-labelledby="server-summary">
               <button type="button" id="mode-public" class="mode-tab active" data-i18n="modePublic">默认公共线路</button>
               <button type="button" id="mode-custom" class="mode-tab" data-i18n="modeCustom">自建 WSS 服务器</button>
             </div>
             <p id="server-public-note" class="server-note" data-i18n="publicNote">公共线路由 RustDesk 提供，登录仅在当前页面有效。使用自建线路时，双方需接入同一服务器。</p>
+            <button type="button" id="app-public" class="btn btn-primary" data-i18n="confirmRoute" hidden>使用公共线路</button>
             <div id="server-custom-fields" class="server-custom-fields" hidden>
               <div class="field">
                 <label for="custom-gateway" data-i18n="customGatewayLabel">WSS 网关地址</label>
@@ -114,13 +115,13 @@
               </div>
               <div class="field">
                 <label for="custom-key" data-i18n="customKeyLabel">服务器公钥（Ed25519 Key）</label>
-                <input id="custom-key" type="text" placeholder="Base64 公钥（44 位，以 = 结尾）">
+                <input id="custom-key" data-i18n-placeholder="keyPlaceholder" type="text" placeholder="Base64 公钥（44 位，以 = 结尾）">
               </div>
               <div class="server-custom-actions">
                 <button type="button" id="save-server" class="btn btn-soft" data-i18n="saveServer">保存服务器配置</button>
-                <span id="server-saved-msg" class="server-saved-msg"></span>
               </div>
             </div>
+            <span id="server-saved-msg" role="status" class="server-saved-msg"></span>
           </div>
         </details>
       </section>
@@ -205,13 +206,13 @@
 
           <div id="clip-pane" class="drawer-pane" hidden>
             <label for="clip-remote" data-i18n="clipRemoteLabel">远端剪贴板内容</label>
-            <textarea id="clip-remote" rows="5" readonly placeholder="远端复制文字后会同步显示在这里"></textarea>
+            <textarea id="clip-remote" data-i18n-placeholder="remoteHint" rows="5" readonly placeholder="远端复制文字后会同步显示在这里"></textarea>
             <div class="drawer-row">
               <button type="button" id="clip-copy-local" class="btn btn-soft" style="flex:1;padding:.5rem .8rem;font-size:.82rem;" data-i18n="clipCopyLocal">复制到本机</button>
             </div>
 
             <label for="clip-send-text" data-i18n="clipSendLabel">发送文字到远端剪贴板</label>
-            <textarea id="clip-send-text" autocomplete="off" rows="4" placeholder="粘贴或输入文字，点击发送到对方电脑"></textarea>
+            <textarea id="clip-send-text" data-i18n-placeholder="sendHint" autocomplete="off" rows="4" placeholder="粘贴或输入文字，点击发送到对方电脑"></textarea>
             <div class="drawer-row">
               <button type="button" id="clip-paste-send" class="btn btn-primary" style="padding:.55rem .9rem;font-size:.84rem;" data-i18n="clipSendBtn">发送到远端</button>
             </div>

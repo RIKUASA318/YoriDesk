@@ -1,8 +1,24 @@
-// Fullscreen only. Leave the normal browser layout untouched.
+// Measure against the actual toolbar row. The button can wrap after a resize,
+// a language change or a longer latency reading.
+export function fitDesktopMenu(menu) {
+  const anchor = menu.parentElement.getBoundingClientRect();
+  const shift = Math.min(0, window.innerWidth - 8 - anchor.left - menu.offsetWidth);
+  menu.style.setProperty('--menu-left', Math.max(8 - anchor.left, shift) + 'px');
+  menu.style.setProperty('--menu-height', Math.max(0, window.innerHeight - anchor.bottom - 14) + 'px');
+}
+
 export function desktopBar(stage) {
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const bar = stage.querySelector('.session-bar');
+  const fitMenu = () => {
+    const open = bar.querySelector('.tb-popover:not([hidden])');
+    if (open) fitDesktopMenu(open);
+  };
+  const observer = new ResizeObserver(fitMenu);
+  observer.observe(bar);
+  observer.observe(bar.querySelector('.session-left'));
+  window.addEventListener('resize', fitMenu, { signal });
   let timer;
   function reveal() {
     clearTimeout(timer);
@@ -22,6 +38,7 @@ export function desktopBar(stage) {
   return () => {
     clearTimeout(timer);
     stage.classList.remove('desktop-hidden');
+    observer.disconnect();
     lifetime.abort();
   };
 }

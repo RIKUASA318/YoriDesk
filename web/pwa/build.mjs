@@ -26,29 +26,30 @@ mkdirSync(dir, { recursive: true });
 const mobile = nested
   .replace('data-public-demo>', 'data-public-demo data-app="mobile" class="app-loading">')
   .replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"')
-  .replace('control.js?v=', 'control.js?v=mobile4-')
+  .replace('control.js?v=', 'control.js?v=mobile6-')
   .replace('</head>', `  <link rel="manifest" href="./app.webmanifest">
   <link rel="apple-touch-icon" href="./touch.png">
   <meta name="apple-mobile-web-app-title" content="${name}">
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
-  <meta name="theme-color" content="#f5f6fb">
+  <meta name="theme-color" content="#f0efff">
   <script>
     try {
       const look = localStorage.getItem('yoridesk-mobile-theme');
       const dark = look === 'dark' || (look !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
       document.documentElement.dataset.look = dark ? 'dark' : 'light';
+      if (dark) document.querySelector('meta[name=theme-color]').content = '#161527';
     } catch {}
   </script>
-  <link rel="stylesheet" data-theme href="./home.css?v=4">
-  <link rel="modulepreload" data-home href="./home.mjs?v=3">
+  <link rel="stylesheet" data-theme href="./home.css?v=6">
+  <link rel="modulepreload" data-home href="./home.mjs?v=5">
 </head>`);
 writeFileSync(dir + '/index.html', mobile);
 writeFileSync(dir + '/app.webmanifest', JSON.stringify({
   id: '/YoriDesk/web-demo/mobile/',
   name, short_name: name,
   start_url: './', scope: './', display: 'standalone',
-  background_color: '#f5f6fb', theme_color: '#f5f6fb',
+  background_color: '#f5f6fb', theme_color: '#f0efff',
   icons: [
     { src: './app-192.png', sizes: '192x192', type: 'image/png' },
     { src: '../reach.png', sizes: '512x512', type: 'image/png' },

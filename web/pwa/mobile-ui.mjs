@@ -25,6 +25,30 @@ export function mobileWord(lang, key) {
   return words[key]?.[lang === 'zh-cn' ? 0 : lang === 'ja' ? 2 : 1];
 }
 
+// Scope the WebKit fallback to the installed app's connection page. Remove
+// the non-passive listeners before the remote canvas takes over touch input.
+export function homePinchGuard(doc) {
+  let listeners;
+  function preventZoom(event) {
+    if (event.touches && event.touches.length < 2) return;
+    if (!event.cancelable || doc.body.classList.contains('in-session') || doc.querySelector('dialog[open]')) return;
+    event.preventDefault();
+  }
+  return enabled => {
+    if (enabled === !!listeners) return;
+    doc.body.classList.toggle('lock-home-zoom', enabled);
+    if (!enabled) {
+      listeners.abort();
+      listeners = undefined;
+      return;
+    }
+    listeners = new AbortController();
+    for (const type of ['gesturestart', 'gesturechange', 'touchstart', 'touchmove']) {
+      doc.addEventListener(type, preventZoom, { passive: false, capture: true, signal: listeners.signal });
+    }
+  };
+}
+
 export function filterDevices(ids, aliases, query) {
   const normalize = value => value.normalize('NFKC').toLowerCase().replace(/\s/g, '');
   const needle = normalize(query);

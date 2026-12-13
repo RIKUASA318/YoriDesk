@@ -6,7 +6,7 @@
   <title>常见问题 · YoriDesk</title>
   <meta name="description" content="查找设备支持、画面设置、远程授权和连接错误的解答。">
   <link rel="icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="style.css">
+  <link rel="stylesheet" href="style.css?v=1.8.4-web6">
 </head>
 <body data-page="faq">
   <header class="site-header">
@@ -17,7 +17,7 @@
       </a>
       <nav class="nav-links" aria-label="主导航">
         <a href="guide.html" data-i18n="nav.guide">连接指南</a>
-        <a class="active" href="faq.html" data-i18n="nav.faq">常见问题</a>
+        <a class="active" aria-current="page" href="faq.html" data-i18n="nav.faq">常见问题</a>
         <a href="releases.html" data-i18n="nav.releases">更新日志</a>
       </nav>
     </div>
@@ -49,7 +49,10 @@
         <div class="faq-input-row">
           <input class="faq-search-input" id="faqSearch" type="search" data-i18n-placeholder="faq.searchPlaceholder" placeholder="例如：真彩、iPad、连接超时">
         </div>
-        <p class="faq-count" id="faqCount">共 13 条常见问题</p>
+        <div class="faq-feedback">
+          <p class="faq-count" id="faqCount" role="status">共 15 条常见问题</p>
+          <button type="button" id="faqReset" data-i18n="faq.clearSearch" hidden>清空搜索</button>
+        </div>
       </div>
 
       <section class="faq-group" id="platform">
@@ -134,7 +137,12 @@
 
         <details class="faq-item">
           <summary data-i18n="faq.q13">连接过别人的电脑，为什么没出现在「我的设备」？</summary>
-          <p data-i18n="faq.a13">通过设备码协助的电脑在「全部设备 → 连接历史」。只有账号设备目录确认属于你的其他电脑才出现在「我的设备」。公共服务可能限制设备目录。</p>
+          <p data-i18n="faq.a13">通过设备码协助的电脑在「全部设备 → 连接历史」。只有账号设备目录确认属于你的其他电脑才出现在「我的设备」。</p>
+        </details>
+
+        <details class="faq-item">
+          <summary data-i18n="faq.q15">为什么同一账号的电脑没有自动出现在手机上？</summary>
+          <p data-i18n="faq.a15">RustDesk 公共线路目前不提供账号设备目录。手机和电脑登录同一账号也不会同步设备。请在手机「设备」页点右上角的「＋」，输入设备码或粘贴分享文字。收藏只保存在这台手机上。</p>
         </details>
       </section>
 
@@ -159,39 +167,41 @@
     </div>
   </footer>
 
-  <script src="i18n.js?v=1.8.4-web4"></script>
+  <script src="i18n.js?v=1.8.4-web6"></script>
   <script>
     (function () {
-      var input = document.getElementById('faqSearch');
-      var countEl = document.getElementById('faqCount');
-      var groups = document.querySelectorAll('.faq-group');
-      var items = document.querySelectorAll('.faq-item');
-      var total = items.length;
+      const input = document.getElementById('faqSearch');
+      const reset = document.getElementById('faqReset');
+      const count = document.getElementById('faqCount');
+      const items = document.querySelectorAll('.faq-item');
+      const groups = document.querySelectorAll('.faq-group');
+      let previous;
 
       function runFilter() {
-        var q = input.value.trim().toLowerCase();
-        var matched = 0;
-        groups.forEach(function (group) {
-          var groupItems = group.querySelectorAll('.faq-item');
-          var visibleInGroup = 0;
-          groupItems.forEach(function (item) {
-            var hit = !q || item.textContent.toLowerCase().indexOf(q) !== -1;
-            item.style.display = hit ? '' : 'none';
-            if (hit) {
-              visibleInGroup++;
-              matched++;
-              if (q) item.open = true;
-            }
-          });
-          group.style.display = visibleInGroup > 0 ? '' : 'none';
-        });
-        if (window.YoriI18n) {
-          countEl.textContent = window.YoriI18n.formatFaqCount(matched, total, q);
+        const q = input.value.normalize('NFKC').trim().toLowerCase();
+        if (q && !previous) previous = new Set([...items].filter(item => item.open));
+        let matched = 0;
+        for (const item of items) {
+          item.hidden = !!q && !item.textContent.normalize('NFKC').toLowerCase().includes(q);
+          if (item.hidden) continue;
+          matched++;
+          if (q) item.open = true;
+          else if (previous) item.open = previous.has(item);
         }
+        for (const group of groups) group.hidden = !group.querySelector('.faq-item:not([hidden])');
+        if (!q) previous = null;
+        reset.hidden = !q;
+        count.textContent = YoriI18n.formatFaqCount(matched, items.length, q);
       }
-
+      function clearSearch() {
+        input.value = '';
+        runFilter();
+      }
+      reset.onclick = () => { clearSearch(); input.focus(); };
+      // A category link must work even when the current filter hides its target.
+      document.querySelectorAll('.doc-toc a').forEach(link => link.addEventListener('click', clearSearch));
       input.addEventListener('input', runFilter);
-      window.addEventListener('yori:langchange', runFilter);
+      window.addEventListener('yori:langchange', clearSearch);
       runFilter();
     })();
   </script>
