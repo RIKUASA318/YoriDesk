@@ -28,6 +28,35 @@ class _SettingsCard extends StatelessWidget {
   }
 }
 
+Widget _settingDetail(BuildContext context, String detail) {
+  final theme = Theme.of(context);
+  return Text(translate(detail),
+      style: theme.textTheme.bodyMedium?.copyWith(
+          fontSize: 13,
+          height: 1.4,
+          color: theme.colorScheme.onSurfaceVariant));
+}
+
+Widget _settingLabel(BuildContext context, ReachSettingIcon icon, String title,
+        String? detail) =>
+    Row(children: [
+      icon.build(context),
+      const SizedBox(width: 16),
+      Expanded(
+          child:
+              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+        Text(translate(title),
+            style: Theme.of(context)
+                .textTheme
+                .titleMedium
+                ?.copyWith(fontWeight: FontWeight.w500)),
+        if (detail != null) ...[
+          const SizedBox(height: 3),
+          _settingDetail(context, detail),
+        ],
+      ])),
+    ]);
+
 class _SettingRow extends StatelessWidget {
   final ReachSettingIcon icon;
   final String title;
@@ -39,26 +68,7 @@ class _SettingRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final label = Row(children: [
-      icon.build(context),
-      const SizedBox(width: 16),
-      Expanded(
-          child:
-              Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-        Text(translate(title),
-            style: theme.textTheme.titleMedium
-                ?.copyWith(fontWeight: FontWeight.w500)),
-        if (detail != null) ...[
-          const SizedBox(height: 3),
-          Text(translate(detail!),
-              style: theme.textTheme.bodyMedium?.copyWith(
-                  fontSize: 13,
-                  height: 1.4,
-                  color: theme.colorScheme.onSurfaceVariant)),
-        ],
-      ])),
-    ]);
+    final label = _settingLabel(context, icon, title, detail);
     return _SettingsCard([
       ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 68),

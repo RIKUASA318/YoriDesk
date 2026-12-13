@@ -1,5 +1,54 @@
 import 'package:flutter/material.dart';
 
+/// A full-row navigation target with a single, consistently aligned chevron.
+class YoriSettingsLink extends StatelessWidget {
+  const YoriSettingsLink({
+    super.key,
+    required this.actionLabel,
+    required this.onTap,
+    required this.child,
+    this.subrow = false,
+  });
+
+  final String actionLabel;
+  final VoidCallback onTap;
+  final Widget child;
+  final bool subrow;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
+    final vertical = subrow ? 8.0 : 12.0;
+    return Semantics(
+      container: true,
+      button: true,
+      label: actionLabel,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: subrow
+            ? const BorderRadius.vertical(bottom: Radius.circular(12))
+            : BorderRadius.circular(12),
+        hoverColor: theme.hoverColor,
+        focusColor: accent.withOpacity(.10),
+        child: ConstrainedBox(
+          constraints: BoxConstraints(minHeight: subrow ? 44 : 68),
+          child: Padding(
+            // Match the label inset and the center of the dropdown arrow.
+            padding: EdgeInsetsDirectional.fromSTEB(
+                subrow ? 56 : 18, vertical, 29, vertical),
+            child: Row(children: [
+              Expanded(child: child),
+              const SizedBox(width: 10),
+              Icon(Icons.chevron_right_rounded, size: 20, color: accent),
+            ]),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 /// One painted shape for hover, keyboard focus, press and selection.
 /// Spacing between tabs belongs to the parent, outside the hit target.
 class YoriSettingsTab extends StatelessWidget {

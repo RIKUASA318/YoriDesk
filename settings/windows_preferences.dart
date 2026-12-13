@@ -75,14 +75,6 @@ class _WindowsSafetyState extends _ProtectedPreferences<_Safety> {
   _SecurityPanel panel = _SecurityPanel.overview;
   void open(_SecurityPanel value) => setState(() => panel = value);
 
-  Widget link(String label, _SecurityPanel target) => TextButton(
-      onPressed: () => open(target),
-      child: Row(mainAxisSize: MainAxisSize.min, children: [
-        Flexible(child: Text(translate(label))),
-        const SizedBox(width: 4),
-        const Icon(Icons.chevron_right_rounded, size: 19),
-      ]));
-
   Widget pinRow() {
     final pin = bind.mainGetUnlockPin();
     final fixed = isOptionFixed(kOptionDisableUnlockPin);
@@ -154,31 +146,24 @@ class _WindowsSafetyState extends _ProtectedPreferences<_Safety> {
                       }
                     }),
           body: custom
-              ? Padding(
-                  padding: const EdgeInsets.fromLTRB(56, 6, 12, 6),
-                  child: Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 8,
-                      children: [
-                        Text(translate('Keyboard, clipboard, files and audio'),
-                            style: Theme.of(context)
-                                .textTheme
-                                .bodyMedium
-                                ?.copyWith(
-                                    fontSize: 13,
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .onSurfaceVariant)),
-                        link('Manage permissions', _SecurityPanel.permissions),
-                      ]),
+              ? YoriSettingsLink(
+                  subrow: true,
+                  actionLabel: translate('Manage permissions'),
+                  onTap: () => open(_SecurityPanel.permissions),
+                  child: _settingDetail(
+                      context, 'Keyboard, clipboard, files and audio'),
                 )
               : null),
       verificationRow(),
       if (bind.mainIsInstalled() && !isUnlockPinDisabled()) pinRow(),
-      _SettingRow(ReachSettingIcon.restrictions, 'Access restrictions',
-          link('Manage restrictions', _SecurityPanel.restrictions),
-          detail: 'Idle timeout and allowed devices'),
+      _SettingsCard([
+        YoriSettingsLink(
+          actionLabel: translate('Manage restrictions'),
+          onTap: () => open(_SecurityPanel.restrictions),
+          child: _settingLabel(context, ReachSettingIcon.restrictions,
+              'Access restrictions', 'Idle timeout and allowed devices'),
+        ),
+      ]),
       // Older versions offered opt-in forwarding between concurrent sessions.
       // Keep a local opt-out, independent of the host's clipboard permission.
       if (mainGetLocalBoolOptionSync(syncKey))

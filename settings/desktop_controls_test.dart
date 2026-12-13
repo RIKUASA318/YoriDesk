@@ -1,6 +1,9 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/common.dart' show SimpleWrapper;
+import 'package:flutter_hbb/common/widgets/setting_widgets.dart'
+    show TrackpadSpeedWidget;
 import 'package:flutter_hbb/desktop/widgets/desktop_controls.dart';
 import 'package:flutter_test/flutter_test.dart';
 
@@ -14,6 +17,70 @@ void main() {
           ),
         ),
       );
+
+  testWidgets(
+      'security links use the whole row and keep action names accessible',
+      (tester) async {
+    final opened = <int>[];
+    await tester.pumpWidget(page(
+      SizedBox(
+        width: 320,
+        child: Column(mainAxisSize: MainAxisSize.min, children: [
+          for (final index in [0, 1])
+            YoriSettingsLink(
+              subrow: index == 0,
+              actionLabel: ['Manage permissions', 'Manage restrictions'][index],
+              onTap: () => opened.add(index),
+              child: Text([
+                'Keyboard, clipboard, files and audio',
+                'Access restrictions'
+              ][index]),
+            ),
+        ]),
+      ),
+      scale: 1.5,
+    ));
+    final rows = find.byType(YoriSettingsLink);
+    final arrows = find.byIcon(Icons.chevron_right_rounded);
+    expect(arrows, findsNWidgets(2));
+    expect(tester.getCenter(arrows.first).dx, tester.getCenter(arrows.last).dx);
+    expect(find.textContaining('Manage'), findsNothing);
+    expect(
+        tester.getSemantics(rows.first).label, contains('Manage permissions'));
+    expect(
+        tester.getSemantics(rows.last).label, contains('Manage restrictions'));
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+    await tester.pumpAndSettle();
+    expect(opened, [0]);
+    opened.clear();
+    await tester.tapAt(tester.getTopLeft(rows.first) + const Offset(10, 20));
+    await tester.tap(arrows.last);
+    await tester.pumpAndSettle();
+    expect(opened, [0, 1]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('trackpad percentage stays at the trailing edge at any width',
+      (tester) async {
+    final speed = SimpleWrapper(100);
+    for (final width in [660.0, 300.0]) {
+      await tester.pumpWidget(page(
+        SizedBox(width: width, child: TrackpadSpeedWidget(value: speed)),
+        scale: width == 300 ? 1.5 : 1,
+      ));
+      final row = find.byType(TrackpadSpeedWidget);
+      expect(tester.getTopRight(find.text('%')).dx, tester.getTopRight(row).dx);
+      expect(tester.widget<Slider>(find.byType(Slider)).value, 100);
+      expect(tester.takeException(), isNull);
+    }
+    await tester.enterText(find.byType(TextField), '1000');
+    await tester.pump();
+    expect(speed.value, 1000);
+    expect(tester.widget<Slider>(find.byType(Slider)).value, 1000);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('tabs keep a single hover and selection footprint',
       (tester) async {
