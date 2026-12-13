@@ -1371,8 +1371,8 @@ body.phone-session {
   .phone-compose { flex: 1; margin: 0; }
 }
 
-/* The desktop download is a link. Only mobile has an install prompt. */
-.client-download, .install-entry {
+/* Mobile installation prompt. */
+.install-entry {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -1388,9 +1388,7 @@ body.phone-session {
   font-weight: 600;
   cursor: pointer;
 }
-.client-download:hover, .install-entry:hover { background: #e9e4ff; text-decoration: none; }
-.client-download { white-space: nowrap; }
-[data-app=desktop] .topbar, [data-app=desktop] .topbar-right { flex-wrap: wrap; }
+.install-entry:hover { background: #e9e4ff; }
 [data-app=mobile] .install-entry { min-height: 44px; }
 [data-app=mobile] main { padding: 16px 12px; }
 [data-app=mobile] body.in-session main { padding: 0; }

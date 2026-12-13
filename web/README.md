@@ -5,7 +5,7 @@
 ## 电脑网页控制和手机 PWA
 
 - [手机入口](https://rikuasa318.github.io/YoriDesk/web-demo/mobile/#install)支持 Safari「分享 → 添加到主屏幕」和 Android Chrome 的安装菜单。若 Safari 显示「作为网页 App 打开」，请保持开启。
-- [电脑入口](https://rikuasa318.github.io/YoriDesk/web-demo/desktop/)直接在浏览器中使用。需要本地安装时可点「下载 Windows 客户端」。被控电脑仍需运行 Windows 客户端。
+- [电脑入口](https://rikuasa318.github.io/YoriDesk/web-demo/desktop/)直接在浏览器中使用。如需安装 Windows 客户端，可从[官网首页](https://rikuasa318.github.io/YoriDesk/)下载。被控电脑仍需运行 Windows 客户端。
 - 默认入口按设备分流。只有 `mobile/` 生成应用清单和 Service Worker，离线时提示恢复联网，不缓存连接数据。两端分别保存最近设备和线路，沿用官网语言。
 - 网页控制需要联网、浏览器视频解码和对方授权。若会话已关闭，请重新验证。
 

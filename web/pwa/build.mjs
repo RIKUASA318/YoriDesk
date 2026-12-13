@@ -17,12 +17,7 @@ const nested = entry
 
 // Keep the desktop URL for existing bookmarks and shortcuts.
 mkdirSync('dist/desktop', { recursive: true });
-const desktop = nested.replace('data-public-demo>', 'data-public-demo data-app="desktop">')
-  .replace('<div class="topbar-right">', `<div class="topbar-right">
-      <a class="client-download" href="https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe">
-        <svg width="18" height="18" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true"><path d="M3 5.5 10.8 4.4v7.1H3V5.5zm0 13 7.8 1.1v-7.1H3v6zm8.8 1.2L21 21v-8.5h-9.2v7.2zm0-15.4v7.2H21V3l-9.2 1.3z"/></svg>
-        <span data-i18n="downloadWindows">下载 Windows 客户端</span>
-      </a>`);
+const desktop = nested.replace('data-public-demo>', 'data-public-demo data-app="desktop">');
 writeFileSync('dist/desktop/index.html', desktop);
 
 const dir = 'dist/mobile';

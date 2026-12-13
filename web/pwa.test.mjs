@@ -9,7 +9,7 @@ import { runInNewContext } from 'node:vm';
 const route = readFileSync(new URL('pwa/route.js', import.meta.url), 'utf8');
 const base = 'https://rikuasa318.github.io/YoriDesk/web-demo/';
 
-test('the desktop page links to the Windows client and only mobile ships a PWA', t => {
+test('desktop Web Control has no installer and only mobile ships a PWA', t => {
   const cwd = mkdtempSync(join(tmpdir(), 'yoridesk-pwa-'));
   t.after(() => rmSync(cwd, { recursive: true, force: true }));
   cpSync(new URL('pwa/', import.meta.url), join(cwd, 'pwa'), { recursive: true });
@@ -22,7 +22,9 @@ test('the desktop page links to the Windows client and only mobile ships a PWA',
   const web = readFileSync(join(desktop, 'index.html'), 'utf8');
   assert.match(web, /data-app="desktop"/);
   assert.match(web, /src="\.\.\/control\.js\?/);
-  assert.match(web, /href="https:\/\/github\.com\/RIKUASA318\/YoriDesk\/releases\/latest\/download\/YoriDesk-Setup\.exe"/);
+  assert.doesNotMatch(web, /Setup\.exe|client-download|install-entry/i);
+  assert.match(web, /class="brand-link" href="\.\.\/\.\.\/index\.html"/);
+  assert.match(web, /class="lang-switcher"/);
   assert.doesNotMatch(web, /rel="manifest"|apple-touch-icon|mobile-web-app|home\.mjs|home\.css|app-loading|viewport-fit=cover/);
 
   const dir = join(dist, 'mobile');
