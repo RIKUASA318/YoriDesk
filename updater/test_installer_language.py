@@ -101,7 +101,17 @@ general = find_label("Theme", embedded=True).top_level_parent()
 assert not any("Pause incoming" in c.window_text() for c in general.descendants())
 general.capture_as_image().save("reach-general.png")
 activate("Security")
-if int(os.environ["SOURCE_BUILD"]) >= 44:
+source = int(os.environ["SOURCE_BUILD"])
+if source >= 86:
+    # Security now has an overview and separate permission/restriction pages.
+    # Inspect the overview without changing permissions or unlocking anything.
+    security = find_label("Remote permissions", embedded=True).top_level_parent()
+    find_label("Access restrictions", embedded=True)
+    labels = [node.window_text() for node in security.descendants()]
+    for removed in ("Advanced security", "Advanced settings", "Manage authorized computers"):
+        assert not any(removed in label for label in labels), removed
+    security.capture_as_image().save("reach-security.png")
+elif source >= 44:
     security = find_label("Session permissions", embedded=True).top_level_parent()
     security.capture_as_image().save("reach-security.png")
     # Management now lives in the Advanced security disclosure.
@@ -113,7 +123,7 @@ if int(os.environ["SOURCE_BUILD"]) >= 44:
                     and el.element_info.control_type == "Button")
     advanced.click_input()
     mouse.scroll(coords=scroll_at, wheel_dist=-2)
-    if int(os.environ["SOURCE_BUILD"]) >= 80:
+    if source >= 80:
         assert not any("Manage authorized computers" in el.window_text() for el in security.descendants())
     else:
         find_label("Manage authorized computers", embedded=True)
