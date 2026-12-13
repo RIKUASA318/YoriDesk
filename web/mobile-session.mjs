@@ -53,7 +53,7 @@ function icon(name) {
   return `<svg xmlns="http://www.w3.org/2000/svg" aria-hidden="true" width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.75" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 }
 
-export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disconnect }) {
+export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disconnect, startPad = false, attachGrip }) {
   const text = labels[lang] || labels.en;
   const get = id => document.getElementById(id);
   const stage = get('session-stage');
@@ -69,7 +69,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   const button = (name, id = name) => `<button type="button" class="phone-icon" id="phone-${id}" aria-label="${text[name]}">${icon(name)}</button>`;
 
   document.body.classList.add('phone-session');
-  viewport.content = originalViewport + ', viewport-fit=cover';
+  if (!originalViewport.includes('viewport-fit')) viewport.content = originalViewport + ', viewport-fit=cover';
   const visual = window.visualViewport;
   function size() {
     stage.classList.toggle('short-viewport', (visual?.height || window.innerHeight) < 220);
@@ -235,6 +235,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     stage.after(toast);
     run.canvas.focus({ preventScroll: true });
   }
+  attachGrip?.(dialog.querySelector('.phone-head'), dialog.querySelector('.phone-card'), dismiss);
   on(get('phone-tools'), 'click', () => panel('tools'));
   on(get('phone-back'), 'click', () => panel('tools'));
   on(get('phone-dismiss'), 'click', dismiss);
@@ -284,13 +285,17 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     lastY = event.clientY;
   });
   const modeButtons = controls.querySelectorAll('[data-pad]');
-  for (const btn of modeButtons) on(btn, 'click', () => {
-    pad = btn.dataset.pad === 'true';
+  function setMode(trackpad) {
+    pad = trackpad;
     for (const item of modeButtons) item.setAttribute('aria-pressed', String(item.dataset.pad === String(pad)));
     home.querySelector('p').textContent = pad ? text.padHint : text.hint;
     zoom.querySelector('span').textContent = pad ? text.padQuick : text.quick;
     wheel.hidden = pad || !zoomed;
     touch.setTrackpad(pad);
+  }
+  if (startPad) setMode(true);
+  for (const btn of modeButtons) on(btn, 'click', () => {
+    setMode(btn.dataset.pad === 'true');
     if (dialog.open) dismiss();
   });
   on(zoom, 'click', event => {

@@ -18,13 +18,25 @@ for (const app of ['mobile', 'desktop']) {
   <meta name="apple-mobile-web-app-capable" content="yes">
   <meta name="mobile-web-app-capable" content="yes">
   <meta name="theme-color" content="#f5f6fb">`;
-  const page = html.replace('data-public-demo>', `data-public-demo data-app="${app}">`)
+  let page = html.replace('data-public-demo>', `data-public-demo data-app="${app}">`)
     .replace('<title>', head + '\n  <title>')
     .replaceAll('href="../index.html"', 'href="../../index.html"')
     .replace('href="../guide.html', 'href="../../guide.html')
     .replace('href="Ferry-LICENSE.txt"', 'href="../Ferry-LICENSE.txt"')
     .replaceAll('"reach.png"', '"../reach.png"')
     .replace('"style.css?', '"../style.css?').replace('"control.js?', '"../control.js?');
+  if (app === 'mobile') {
+    // Only phones fetch the app shell. Keep iOS safe areas even before a session starts.
+    page = page.replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"')
+      .replace('data-app="mobile"', 'data-app="mobile" class="app-loading"')
+      .replace('control.js?v=', 'control.js?v=mobile2-')
+      .replace('</head>', `  <link rel="stylesheet" data-theme href="./home.css?v=2">
+  <link rel="modulepreload" data-home href="./home.mjs?v=2">
+</head>`);
+    for (const file of ['home.mjs', 'home.css', 'devices.svg']) {
+      copyFileSync('pwa/' + file, dir + '/' + file);
+    }
+  }
   writeFileSync(dir + '/index.html', page);
   writeFileSync(dir + '/app.webmanifest', JSON.stringify({
     id: '/YoriDesk/web-demo/' + app + '/',

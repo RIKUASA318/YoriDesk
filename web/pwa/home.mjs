@@ -1,0 +1,515 @@
+// Phone-only view. Account state, code validation and connections stay in control.js.
+const copy = {
+  'zh-cn': {
+    expired: '公共线路登录已过期，请重新登录。',
+    home: '连接', title: '远程控制', devices: '设备', prefs: '设置', saved: '收藏设备',
+    favorite: '收藏设备', edit: '编辑设备', remove: '取消收藏', alias: '设备名称', aliasHint: '例如，家里的电脑',
+    save: '保存', add: '添加设备', local: '仅保存在本机，不保存验证码。', noSaved: '还没有收藏设备',
+    recent: '最近连接', empty: '暂无连接记录', emptyHint: '连接过的电脑会显示在这里', more: '全部',
+    clear: '清空连接记录？', clearNote: '收藏的设备会保留。', close: '关闭',
+    paste: '粘贴', pasteError: '请长按设备码输入框，选择「粘贴」。', optional: '验证码', placeholder: '留空由对方确认',
+    login: '登录后连接', waiting: '查看登录进度', account: '公共线路账号', signed: '已登录', guest: '未登录',
+    route: '连接线路', confirmRoute: '使用公共线路', auth: 'RustDesk 公共线路',
+    operation: '默认操控方式', touch: '触摸', pad: '触控板', language: '语言', help: '使用帮助', about: '关于 YoriDesk',
+    general: '通用', privacy: '本机记录', controlHint: '下次连接时生效。连接中也可以随时从控制工具切换。',
+    codeHelp: '在对方电脑打开 YoriDesk，在「开始协助」中查看设备码。请先核对设备，再输入验证码或让对方确认。',
+    touchHelp: '轻点单击，长按右键。双指捏合缩放，放大后双指移动画面，滑动右侧滚轮滚屏。',
+    padHelp: '单指滑动移动鼠标，轻点单击，长按再移动可拖拽。双指滑动滚屏。',
+    storeError: '本机存储不可用，请检查浏览器设置。', show: '显示验证码', hide: '隐藏验证码',
+    num: '设备码', savedHint: '添加常用电脑，连接时不用再输入设备码',
+  },
+  en: {
+    expired: 'Your public server session expired. Sign in again.',
+    home: 'Connect', title: 'Remote control', devices: 'Devices', prefs: 'Settings', saved: 'Favorites',
+    favorite: 'Add to favorites', edit: 'Edit device', remove: 'Remove from favorites', alias: 'Device name', aliasHint: 'e.g. Home PC',
+    save: 'Save', add: 'Add device', local: 'Saved on this device only. Codes are never stored.', noSaved: 'No favorites yet',
+    recent: 'Recent connections', empty: 'No recent connections', emptyHint: 'Computers you connect to will appear here.', more: 'All',
+    clear: 'Clear recent connections?', clearNote: 'Your favorites will be kept.', close: 'Close',
+    paste: 'Paste', pasteError: 'Touch and hold the device ID field and choose Paste.', optional: 'Code', placeholder: 'Leave blank for approval',
+    login: 'Sign in to connect', waiting: 'Check sign-in', account: 'Public server account', signed: 'Signed in', guest: 'Signed out',
+    route: 'Connection', confirmRoute: 'Use public server', auth: 'RustDesk public server',
+    operation: 'Default input', touch: 'Touch', pad: 'Trackpad', language: 'Language', help: 'Help', about: 'About YoriDesk',
+    general: 'General', privacy: 'On this device', controlHint: 'Applies to new sessions. You can change this from the controls at any time.',
+    codeHelp: 'Find the ID in the YoriDesk assistance screen on the computer. Verify the device, then enter its code or ask the other person to approve.',
+    touchHelp: 'Tap to click, hold to right-click. Pinch to zoom, pan with two fingers and scroll with the wheel on the right.',
+    padHelp: 'Slide one finger to move, tap to click or hold and slide to drag. Scroll with two fingers.',
+    storeError: 'Storage unavailable. Check your browser settings.', show: 'Show code', hide: 'Hide code',
+    num: 'Device ID', savedHint: 'Save a computer to reuse its ID.',
+  },
+  ja: {
+    expired: '認証の有効期限が切れました。もう一度ログインしてください。',
+    home: '接続', title: 'リモート操作', devices: 'デバイス', prefs: '設定', saved: 'お気に入り',
+    favorite: 'お気に入りに追加', edit: 'デバイスを編集', remove: 'お気に入りから削除', alias: 'デバイス名', aliasHint: '例：自宅のパソコン',
+    save: '保存', add: 'デバイスを追加', local: 'この端末にのみ保存されます。認証コードは保存しません。', noSaved: 'お気に入りはありません',
+    recent: '最近の接続', empty: '接続履歴はありません', emptyHint: '接続したパソコンがここに表示されます', more: 'すべて',
+    clear: '接続履歴を消去しますか？', clearNote: 'お気に入りは残ります。', close: '閉じる',
+    paste: 'ペースト', pasteError: 'デバイス ID 欄を長押ししてペーストしてください。', optional: '認証コード', placeholder: '空欄で承認を依頼',
+    login: 'ログインして接続', waiting: 'ログイン状況', account: '公開アカウント', signed: 'ログイン中', guest: '未ログイン',
+    route: '接続先', confirmRoute: '公開サーバーを使用', auth: 'RustDesk 公開サーバー',
+    operation: '操作モード', touch: 'タッチ', pad: 'トラックパッド', language: '言語', help: '使い方', about: 'YoriDesk について',
+    general: '一般', privacy: 'この端末', controlHint: '次の接続から適用されます。接続中もツールから変更できます。',
+    codeHelp: '相手のパソコンで YoriDesk の接続画面を開き、デバイス ID を確認してください。認証コードを入力するか、相手に承認を依頼してください。',
+    touchHelp: 'タップでクリック、長押しで右クリック。ピンチで拡大後は 2 本指で移動し、右のホイールでスクロール。',
+    padHelp: '指を滑らせて移動、タップでクリック、長押しして移動でドラッグ。2 本指でスクロール。',
+    storeError: '保存できません。ブラウザの設定をご確認ください。', show: 'コードを表示', hide: 'コードを隠す',
+    num: 'デバイス ID', savedHint: 'よく使うパソコンを追加して、ID の再入力を省略できます',
+  },
+};
+const paths = {
+  home: 'M4.5 3.5h15q2 0 2 2v10q0 2-2 2h-15q-2 0-2-2v-10q0-2 2-2zM8 21h8m-4-3.5V21M7.8 10.5h8m-3-3 3 3-3 3',
+  devices: 'M15 9V5a1.5 1.5 0 0 0-1.5-1.5h-10A1.5 1.5 0 0 0 2 5v10a1.5 1.5 0 0 0 1.5 1.5H9M5 20h4m-2-3v3m6-11h7a1.5 1.5 0 0 1 1.5 1.5V20a1.5 1.5 0 0 1-1.5 1.5h-7a1.5 1.5 0 0 1-1.5-1.5v-9.5A1.5 1.5 0 0 1 13 9zm3 9.5h1',
+  prefs: 'M9 4l.8-2h4.4l.8 2 2.1 1.2 2.3-.3 2.1 3.7-1.4 1.8v3.2l1.4 1.8-2.1 3.7-2.3-.3L15 20l-.8 2H9.8L9 20l-2.1-1.2-2.3.3-2.1-3.7 1.4-1.8v-3.2L2.5 8.6l2.1-3.7 2.3.3zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
+  route: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M2 12h20M12 2c-6 5-6 15 0 20 6-5 6-15 0-20',
+  down: 'm6 9 6 6 6-6', next: 'm9 6 6 6-6 6', add: 'M5 12h14M12 5v14', close: 'M6 6l12 12M18 6 6 18',
+  help: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M9 9a3 3 0 1 1 4 2.8c-.8.4-1 1-1 2.2M12 17h.01',
+  recent: 'M3 11a9 9 0 1 1 2.2 7M3 6v5h5m4-4v5l3 2',
+  saved: 'M12 3l2.9 5.8 6.5 1-4.7 4.6 1.1 6.5L12 17.8l-5.8 3.1 1.1-6.5-4.7-4.6 6.5-1z',
+  account: 'M8 7a4 4 0 1 0 8 0 4 4 0 1 0-8 0M4 21v-1a8 6 0 0 1 16 0v1',
+  operation: 'M9 13V5a2 2 0 1 1 4 0v5-1a2 2 0 0 1 4 0v2a2 2 0 0 1 4 0v4q0 7-7 7-4 0-6-3l-5-6q-1-3 2-3z',
+  language: 'M2 5h12M8 2v3m3 0q0 7-9 11m3-8q1 4 6 6m0 7 5-13 5 13m-8-4h6',
+  about: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 11v6M12 7h.01',
+  paste: 'M8 5H6a2 2 0 0 0-2 2v12q0 2 2 2h12q2 0 2-2V7q0-2-2-2h-2M9 3h6q1 0 1 1v2q0 1-1 1H9q-1 0-1-1V4q0-1 1-1zM8 12h8M8 16h5',
+  lock: 'M6 10h12a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2v-8a2 2 0 0 1 2-2zM7 10V7a5 5 0 1 1 10 0v3M12 15v2',
+  clear: 'M3 6h18M10 3h4M6 6l1 15h10l1-15M10 10v7m4-7v7',
+  check: 'm5 12 4 4L19 6',
+  menu: 'M5 12h.01M12 12h.01M19 12h.01',
+};
+const icon = name => `<svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
+const byId = id => document.getElementById(id);
+const favoritesKey = 'yoridesk-mobile-favorites';
+const modeKey = 'yoridesk-mobile-control';
+const idPattern = /^\d{6,16}$/;
+function read(key) {
+  try { return localStorage.getItem(key); } catch { return null; }
+}
+function readFavorites() {
+  const records = new Map();
+  try {
+    for (const [id, label] of JSON.parse(read(favoritesKey) || '[]')) {
+      if (typeof id === 'string' && idPattern.test(id) && typeof label === 'string') records.set(id, label.slice(0, 32));
+    }
+  } catch { /* Discard malformed entries. */ }
+  return records;
+}
+
+// Gesture input is confined to the local title bar. The remote canvas never receives it.
+function attachGrip(grip, sheet, dismiss) {
+  let startY;
+  grip.onpointerdown = e => {
+    if (!e.isPrimary || e.target.closest('button')) return;
+    startY = e.clientY;
+    grip.setPointerCapture(e.pointerId);
+  };
+  grip.onpointermove = e => {
+    if (grip.hasPointerCapture(e.pointerId)) sheet.style.translate = '0 ' + Math.max(0, e.clientY - startY) + 'px';
+  };
+  grip.onpointerup = e => {
+    if (grip.hasPointerCapture(e.pointerId) && e.clientY - startY > 70) dismiss();
+  };
+  grip.onlostpointercapture = () => { sheet.style.translate = ''; };
+}
+
+export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent, setStatus, prefs, usePublic }) {
+  const tr = key => copy[lang][key] || t(key);
+  const text = key => `<span data-copy="${key}"></span>`;
+  const row = (id, key = id) => `<button type="button" class="app-row" data-open="${id}">
+    <i>${icon(id)}</i>${text(key)}<small id="app-${id}-value"></small>${icon('next')}</button>`;
+  const action = (id, key) => `<button type="button" class="btn btn-primary" id="app-${id}">${text(key)}</button>`;
+  const heading = key => `<h2>${text(key)}</h2>`;
+  const shell = byId('connect-shell');
+  const connect = byId('connect');
+  const field = byId('device');
+  const password = byId('password');
+  const accountPanel = byId('account');
+  const routePanel = byId('server-panel');
+  const install = shell.querySelector('.install-entry');
+  const header = document.querySelector('.topbar');
+  const languageButtons = header.querySelector('.lang-switcher');
+  const logo = header.querySelector('img');
+  const footer = document.querySelector('footer');
+  const controls = byId('controls');
+  const strip = byId('cap-strip');
+  const tabs = ['home', 'devices', 'prefs'];
+  const pages = document.createElement('div');
+  pages.className = 'app-pages';
+  pages.innerHTML = `
+    <section data-page="home">
+      <div class="app-hero">
+        <div><h1>${text('title')}</h1>
+          <button class="app-route" data-open="route">${icon('route')}<span id="app-route"></span>${icon('down')}</button>
+        </div>
+        <img src="./devices.svg?v=2" alt="" width="174" height="126">
+      </div>
+      <div id="app-form"></div>
+      <div class="app-security">${icon('lock')}${text('capEncryption')}</div>
+      <div class="app-section">${heading('recent')}<button id="app-more">${text('more')}${icon('next')}</button></div>
+      <div id="app-recent"></div>
+    </section>
+    <section data-page="devices" hidden>
+      <div class="app-title"><h1>${text('devices')}</h1><button class="app-round" data-label="add" id="app-add">${icon('add')}</button></div>
+      ${heading('saved')}<div id="app-saved"></div>
+      ${heading('recent')}<div id="app-history"></div>
+    </section>
+    <section data-page="prefs" hidden>
+      <div class="app-title"><h1>${text('prefs')}</h1></div>
+      ${heading('home')}<div class="app-list">${row('route')}${row('account')}${row('operation')}</div>
+      ${heading('general')}<div class="app-list">${row('language')}${row('help')}${row('about')}</div>
+      <div id="app-data">${heading('privacy')}<div class="app-list">${row('clear', 'clearRecent')}</div></div>
+    </section>
+    <nav class="app-nav">${tabs.map(id => `<button data-tab="${id}">${icon(id)}${text(id)}</button>`).join('')}</nav>`;
+  const sheet = document.createElement('dialog');
+  sheet.className = 'app-sheet';
+  sheet.setAttribute('aria-labelledby', 'app-heading');
+  sheet.innerHTML = `
+    <div class="app-handle"><div></div><h2 id="app-heading" tabindex="-1"></h2>
+      <button type="button" class="app-round" data-label="close" id="app-close">${icon('close')}</button>
+    </div>
+    <div class="app-sheet-body">
+      <section data-panel="route">${action('public', 'confirmRoute')}</section>
+      <section data-panel="account"></section>
+      <section data-panel="language"></section>
+      <section data-panel="operation">
+        <button class="app-choice" data-trackpad="false">${text('touch')}${icon('check')}</button>
+        <button class="app-choice" data-trackpad="true">${text('pad')}${icon('check')}</button>
+        <p>${text('controlHint')}</p>
+      </section>
+      <section data-panel="help">
+        ${heading('num')}<p>${text('codeHelp')}</p>
+        ${heading('touch')}<p>${text('touchHelp')}</p>
+        ${heading('pad')}<p>${text('padHelp')}</p>
+      </section>
+      <section data-panel="about"><div class="app-about"><img src="./touch.png" width="60" height="60" alt="">YoriDesk Mobile</div></section>
+      <section data-panel="clear"><p>${text('clearNote')}</p>${action('clear', 'clearRecent')}</section>
+      <section data-panel="favorite">
+        <form id="app-editor" autocomplete="off">
+          <label class="field">${text('num')}<input type="text" required id="app-id" inputmode="numeric" placeholder="000 000 000" maxlength="21"></label>
+          <label class="field">${text('alias')}<input type="text" id="app-name" maxlength="32"></label>
+          <small>${text('local')}</small>
+          <button class="btn btn-primary" type="submit">${text('save')}</button>
+          <button class="app-remove" type="button" id="app-remove">${text('remove')}</button>
+        </form>
+      </section>
+      <p id="app-error" role="alert" hidden></p>
+    </div>`;
+  const panel = name => sheet.querySelector(`[data-panel="${name}"]`);
+  const nav = pages.querySelector('nav');
+  document.body.append(sheet);
+  header.innerHTML = `<div class="app-brand">YoriDesk</div>
+    <button class="app-round" data-label="help" data-open="help">${icon('help')}</button>`;
+  logo.alt = '';
+  header.firstElementChild.prepend(logo);
+  if (install) header.lastElementChild.before(install);
+  panel('language').append(languageButtons);
+  panel('account').append(accountPanel);
+  const marks = {
+    microsoft: '<path fill="#f35325" d="M1 1h10.4v10.4H1z"/><path fill="#81bc06" d="M12.6 1H23v10.4H12.6z"/><path fill="#05a6f0" d="M1 12.6h10.4V23H1z"/><path fill="#ffba08" d="M12.6 12.6H23V23H12.6z"/>',
+    google: '<path fill="#4285f4" d="M22.6 12.2c0-.8-.1-1.5-.2-2.2H12v4.2h6c-.3 1.4-1.1 2.5-2.2 3.2V20h3.6c2.1-1.9 3.2-4.5 3.2-7.8"/><path fill="#34a853" d="M12 23c3 0 5.5-1 7.4-3l-3.6-2.6c-1 .7-2.3 1-3.8 1a6.5 6.5 0 0 1-6.1-4.5H2.2v2.8A11 11 0 0 0 12 23"/><path fill="#fbbc05" d="M5.9 13.9a6.6 6.6 0 0 1 0-3.9V7.2H2.2a11 11 0 0 0 0 9.5z"/><path fill="#ea4335" d="M12 5.4q2.6 0 4.6 1.8l3.2-3.1A11 11 0 0 0 2.2 7.2L5.9 10A6.5 6.5 0 0 1 12 5.4"/>',
+    github: '<path fill="currentColor" d="M12 1a11 11 0 0 0-3.5 21.4c.6.1.8-.2.8-.5v-2c-3 .7-3.7-1.3-3.7-1.3-.5-1.2-1.2-1.5-1.2-1.5-1-.7.1-.7.1-.7 1.1.1 1.7 1.2 1.7 1.2 1 1.6 2.6 1.2 3.2.9.1-.7.4-1.1.7-1.4-2.4-.3-5-1.2-5-5.4q0-1.8 1.1-3c-.1-.3-.5-1.4.1-3 0 0 .9-.3 3 1a10.7 10.7 0 0 1 5.5 0c2.1-1.3 3-1 3-1 .6 1.6.2 2.7.1 3q1.1 1.2 1.1 3c0 4.2-2.6 5.1-5 5.4.4.3.7 1 .7 2v2.8c0 .3.2.6.8.5A11 11 0 0 0 12 1"/>',
+  };
+  for (const btn of accountPanel.querySelectorAll('[data-provider]')) {
+    btn.insertAdjacentHTML('afterbegin', `<svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24">${marks[btn.dataset.provider]}</svg>`);
+  }
+  panel('route').prepend(routePanel);
+  routePanel.open = true;
+  panel('about').append(strip);
+  for (const link of [...footer.querySelectorAll('a')]) {
+    link.target = '_blank';
+    link.rel = 'noopener noreferrer';
+    panel('about').append(link);
+  }
+  footer.remove();
+  shell.append(pages);
+  byId('app-form').append(connect, controls);
+  connect.querySelector('.card-head').remove();
+  const paste = document.createElement('button');
+  paste.type = 'button';
+  paste.className = 'app-paste';
+  paste.innerHTML = icon('paste') + text('paste');
+  field.after(paste);
+  byId('app-more').setAttribute('aria-controls', 'app-history');
+  field.enterKeyHint = 'next';
+  password.enterKeyHint = 'go';
+  password.autocapitalize = 'none';
+  password.spellcheck = false;
+  password.removeAttribute('data-i18n-placeholder');
+  const label = connect.querySelector('label[for=password]');
+  label.removeAttribute('data-i18n');
+  label.dataset.copy = 'optional';
+  const eye = byId('toggle-password');
+  const idInput = byId('app-id');
+  const nameInput = byId('app-name');
+  const editorError = byId('app-error');
+  const trackpad = () => read(modeKey) === 'pad';
+  let favorites = readFavorites();
+  let active = 'home';
+  let connected = false;
+  let busy = false;
+  const page = id => pages.querySelector(`[data-page="${id}"]`);
+  const setTheme = () => {
+    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    document.querySelector('meta[name=theme-color]').content =
+      document.body.classList.contains('in-session') ? '#151524' : dark ? '#161527' : '#f0efff';
+  };
+  new MutationObserver(setTheme).observe(document.body, { attributes: true, attributeFilter: ['class'] });
+  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setTheme);
+  setTheme();
+
+  function select(tab) {
+    if (busy) return;
+    if (tab !== active) {
+      password.type = 'password';
+      eyeLabel();
+    }
+    active = tab;
+    for (const item of nav.children) {
+      const selected = item.dataset.tab === tab;
+      page(item.dataset.tab).hidden = !selected;
+      if (selected) item.setAttribute('aria-current', 'page');
+      else item.removeAttribute('aria-current');
+    }
+    window.scrollTo(0, 0);
+  }
+  function dismiss() { sheet.close(); }
+  function mode(custom) {
+    byId('mode-public').classList.toggle('active', !custom);
+    byId('mode-custom').classList.toggle('active', custom);
+    byId('server-public-note').hidden = custom;
+    byId('server-custom-fields').hidden = !custom;
+    byId('app-public').hidden = custom;
+    byId('server-saved-msg').textContent = '';
+  }
+  function open(name, title = name) {
+    if (busy) return;
+    if (name === 'route') {
+      const server = prefs();
+      mode(server.mode === 'custom');
+      byId('custom-gateway').value = server.gatewayOrigin || '';
+      byId('custom-key').value = server.publicKey || '';
+    }
+    password.type = 'password';
+    eyeLabel();
+    for (const pane of sheet.querySelectorAll('[data-panel]')) pane.hidden = pane.dataset.panel !== name;
+    byId('app-heading').textContent = tr(name === 'account' ? 'auth' : title);
+    editorError.hidden = true;
+    sheet.dataset.view = name;
+    sheet.showModal();
+    resizeSheet();
+    byId('app-heading').focus({ preventScroll: true });
+    sheet.querySelector('.app-sheet-body').scrollTop = 0;
+  }
+  for (const btn of nav.children) btn.onclick = () => select(btn.dataset.tab);
+  for (const btn of document.querySelectorAll('[data-open]')) {
+    btn.setAttribute('aria-haspopup', 'dialog');
+    btn.onclick = () => open(btn.dataset.open);
+  }
+  byId('app-public').onclick = () => { usePublic(); dismiss(); };
+  byId('app-close').onclick = dismiss;
+  sheet.addEventListener('click', e => {
+    if (e.target !== sheet) return;
+    const box = sheet.getBoundingClientRect();
+    if (e.clientY < box.top || e.clientX < box.left || e.clientX > box.right) dismiss();
+  });
+  attachGrip(sheet.firstElementChild, sheet, dismiss);
+  byId('app-more').onclick = () => select('devices');
+  byId('app-clear').onclick = () => { byId('clear-recent').click(); dismiss(); };
+  languageButtons.addEventListener('click', e => { if (e.target.closest('button')) dismiss(); });
+  function error(message) {
+    editorError.textContent = message;
+    editorError.hidden = false;
+    editorError.scrollIntoView({ block: 'nearest' });
+  }
+  function updateMode() {
+    byId('app-operation-value').textContent = tr(trackpad() ? 'pad' : 'touch');
+    for (const option of sheet.querySelectorAll('[data-trackpad]')) {
+      option.setAttribute('aria-pressed', String(option.dataset.trackpad === String(trackpad())));
+    }
+  }
+  for (const option of sheet.querySelectorAll('[data-trackpad]')) {
+    option.onclick = () => {
+      try { localStorage.setItem(modeKey, option.dataset.trackpad === 'true' ? 'pad' : 'touch'); }
+      catch { return error(tr('storeError')); }
+      updateMode();
+      dismiss();
+    };
+  }
+
+  function resetCode() {
+    password.value = '';
+    password.type = 'password';
+    eyeLabel();
+  }
+  function fill(id) {
+    if (busy) return;
+    resetCode();
+    select('home');
+    field.value = formatDeviceId(id);
+    field.dispatchEvent(new Event('input'));
+    // Choosing a saved PC should not bring up the numeric keyboard.
+    field.blur();
+  }
+  function edit(id = '') {
+    const saved = favorites.has(id);
+    idInput.value = formatDeviceId(id);
+    idInput.readOnly = !!id;
+    nameInput.value = favorites.get(id) || '';
+    byId('app-remove').hidden = !saved;
+    open('favorite', saved ? 'edit' : 'favorite');
+  }
+  function store(id, remove = false) {
+    if (!idPattern.test(id)) return error(t('errInvalidId'));
+    const next = new Map(favorites);
+    if (remove) next.delete(id);
+    else next.set(id, nameInput.value.trim());
+    try { localStorage.setItem(favoritesKey, JSON.stringify([...next])); }
+    catch { return error(tr('storeError')); }
+    favorites = next;
+    devices();
+    dismiss();
+  }
+  byId('app-add').onclick = () => edit();
+  idInput.oninput = () => { idInput.value = formatDeviceId(idInput.value); };
+  byId('app-editor').onsubmit = event => {
+    event.preventDefault();
+    store(idInput.value.replace(/\s/g, ''));
+  };
+  byId('app-remove').onclick = () => store(idInput.value.replace(/\s/g, ''), true);
+
+  function list(host, ids, saved = false) {
+    host.replaceChildren();
+    host.className = ids.length ? 'app-list' : 'app-empty';
+    if (!ids.length) {
+      host.innerHTML = `<div class="app-empty-icon">${icon(saved ? 'saved' : 'recent')}</div>
+        <strong>${tr(saved ? 'noSaved' : 'empty')}</strong><span>${tr(saved ? 'savedHint' : 'emptyHint')}</span>`;
+      return;
+    }
+    for (const id of ids) {
+      const item = document.createElement('div');
+      item.className = 'app-device';
+      const label = favorites.get(id);
+      const pick = document.createElement('button');
+      pick.innerHTML = `<i>${icon('home')}</i><span><strong></strong><small></small></span>`;
+      pick.querySelector('strong').textContent = label || formatDeviceId(id);
+      pick.querySelector('small').textContent = label ? formatDeviceId(id) : '';
+      pick.onclick = () => fill(id);
+      const manage = document.createElement('button');
+      manage.className = favorites.has(id) ? 'is-saved' : '';
+      manage.innerHTML = icon(saved ? 'menu' : 'saved');
+      manage.setAttribute('aria-label', tr(favorites.has(id) ? 'edit' : 'favorite') + ' ' + formatDeviceId(id));
+      manage.onclick = () => edit(id);
+      item.append(pick, manage);
+      host.append(item);
+    }
+  }
+  function devices() {
+    const recent = loadRecent().filter(id => typeof id === 'string');
+    list(byId('app-recent'), recent.slice(0, 3));
+    list(byId('app-history'), recent);
+    byId('app-history').hidden = !recent.length;
+    byId('app-history').previousElementSibling.hidden = !recent.length;
+    list(byId('app-saved'), [...favorites.keys()], true);
+    byId('app-more').hidden = !recent.length;
+    byId('app-data').hidden = !recent.length;
+  }
+  function eyeLabel() {
+    const hidden = password.type === 'password';
+    eye.setAttribute('aria-label', tr(hidden ? 'show' : 'hide'));
+    eye.title = eye.getAttribute('aria-label');
+    eye.classList.toggle('revealed', !hidden);
+  }
+  function updateField() {
+    paste.hidden = !navigator.clipboard?.readText || !!field.value;
+    field.classList.toggle('long-code', field.value.length > 13);
+    if (!busy && active === 'home') controls.hidden = true;
+  }
+  document.addEventListener('visibilitychange', () => {
+    if (document.hidden) { password.type = 'password'; eyeLabel(); }
+  });
+  field.addEventListener('input', () => { resetCode(); updateField(); });
+  field.addEventListener('paste', () => {
+    resetCode();
+    if (field.value) updateField();
+    else paste.hidden = !navigator.clipboard?.readText;
+  });
+  field.addEventListener('keydown', e => {
+    if (e.key === 'Enter' && !e.isComposing) {
+      e.preventDefault();
+      password.focus();
+    }
+  });
+  byId('clear-device').addEventListener('click', () => { resetCode(); updateField(); });
+  eye.addEventListener('click', eyeLabel);
+  paste.onclick = async () => {
+    try {
+      const value = pastedDeviceId(await navigator.clipboard.readText());
+      if (field.value || active !== 'home' || busy || sheet.open) return;
+      if (value && idPattern.test(value.replace(/\s/g, ''))) return fill(value);
+      setStatus(t('errInvalidId'), 'error');
+    } catch {
+      if (active === 'home' && !busy) setStatus(tr('pasteError'), 'error');
+    }
+    field.focus();
+  };
+  function language(next) {
+    lang = next;
+    document.title = 'YoriDesk Mobile';
+    for (const el of document.querySelectorAll('[data-copy]')) el.textContent = tr(el.dataset.copy);
+    for (const el of document.querySelectorAll('[data-label]')) el.setAttribute('aria-label', tr(el.dataset.label));
+    byId('app-language-value').textContent = languageButtons.querySelector(`[data-set-lang="${lang}"]`).textContent;
+    password.placeholder = tr('placeholder');
+    nameInput.placeholder = tr('aliasHint');
+    updateMode();
+    eyeLabel();
+    devices();
+  }
+  function account({ custom, signedIn, pending, busy: connecting, expired }) {
+    if (expired) byId('account-status').textContent = tr('expired');
+    const routeName = t(custom ? 'pillCustom' : 'pillPublic');
+    byId('app-route').textContent = routeName;
+    byId('app-route').parentNode.setAttribute('aria-label', tr('route') + ' · ' + routeName);
+    byId('app-route-value').textContent = routeName;
+    byId('app-account-value').textContent = tr(signedIn ? 'signed' : pending ? 'waiting' : 'guest');
+    pages.querySelector('[data-open=account]').hidden = custom;
+    if (!connecting && !custom && !signedIn) byId('start').textContent = tr(pending ? 'waiting' : 'login');
+    if (signedIn && !connected && sheet.open && sheet.dataset.view === 'account') dismiss();
+    connected = signedIn;
+    eyeLabel();
+  }
+  function status(idle) {
+    busy = !byId('end').hidden;
+    controls.hidden = idle;
+    nav.inert = busy;
+    header.inert = busy;
+    page('home').querySelector('.app-hero').inert = busy;
+    byId('app-recent').inert = busy;
+    byId('app-more').disabled = busy;
+    paste.disabled = busy;
+    eye.disabled = busy;
+    byId('clear-device').disabled = busy;
+    if (!idle && !document.body.classList.contains('in-session') && !sheet.open) {
+      controls.scrollIntoView({ block: 'nearest' });
+    }
+  }
+  // A focused input inside a sheet must remain above the soft keyboard on iOS.
+  function resizeSheet() {
+    const view = window.visualViewport;
+    if (!view || !sheet.open) return;
+    const inset = Math.max(0, window.innerHeight - view.height - view.offsetTop);
+    sheet.style.setProperty('--ime-inset', inset + 'px');
+    sheet.style.setProperty('--ime-height', view.height + 'px');
+  }
+  window.visualViewport?.addEventListener('resize', resizeSheet);
+  window.visualViewport?.addEventListener('scroll', resizeSheet);
+  // Keep the bottom toolbar out of the keyboard area when typing on small phones.
+  function keyboard() {
+    const typing = shell.contains(document.activeElement) && document.activeElement.matches('input');
+    const reduced = window.visualViewport && window.visualViewport.height < window.innerHeight - 110;
+    nav.hidden = !!(typing && reduced);
+  }
+  window.visualViewport?.addEventListener('resize', keyboard);
+  document.addEventListener('focusin', keyboard);
+  document.addEventListener('focusout', () => requestAnimationFrame(keyboard));
+  document.documentElement.classList.add('app-ready');
+  select('home');
+  updateField();
+  return { devices, account, language, status, trackpad, mode, open, dismiss, attachGrip };
+}

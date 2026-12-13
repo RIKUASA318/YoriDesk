@@ -25,6 +25,16 @@ test('phone and desktop launch pages have disjoint app identities and worker dir
     for (const path of [manifest.id, manifest.start_url, manifest.scope]) {
       assert.equal(new URL(path, url).href, url);
     }
+    if (app === 'mobile') {
+      assert.match(page, /viewport-fit=cover/);
+      assert.match(page, /data-home href="\.\/home\.mjs\?/);
+      assert.match(page, /data-theme href="\.\/home\.css\?/);
+      for (const file of ['home.mjs', 'home.css', 'devices.svg']) {
+        assert.deepEqual(readFileSync(join(dir, file)), readFileSync(new URL('pwa/' + file, import.meta.url)));
+      }
+    } else {
+      assert.doesNotMatch(page, /home\.mjs|home\.css|app-loading|viewport-fit=cover/);
+    }
     assert.equal(manifest.display, 'standalone');
     assert.match(page, new RegExp('data-app="' + app + '"'));
     assert.match(page, /href="\.\/app\.webmanifest"/);

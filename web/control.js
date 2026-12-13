@@ -414,6 +414,7 @@ let lang = detectLang();
 const t = key => (I18N[lang] && I18N[lang][key]) || I18N['zh-cn'][key] || key;
 
 let current;
+let phoneHome;
 let qualitySetting = { quality: 'balanced', fps: 60 };
 let keyboardMode = 'map';
 let scaleOriginal = false;
@@ -439,6 +440,7 @@ function showToast(msg) {
 
 function setStatus(message, tone = 'idle') {
   statusEl.textContent = message;
+  phoneHome?.status(message === t('idlePublic') || message === t('idleSelf'));
   controlsEl.classList.toggle('is-waiting', tone === 'waiting');
   controlsEl.classList.toggle('is-error', tone === 'error');
 }
@@ -478,10 +480,14 @@ function renderAccount() {
   if (pendingLogin?.url) link.href = pendingLogin.url;
   else link.removeAttribute('href');
   if (!current) {
-    get('start').disabled = !!pendingLogin;
+    get('start').disabled = !!pendingLogin && !phoneHome;
     get('start').formNoValidate = visible && !account;
     get('start').textContent = t(visible && !account ? 'signInFirst' : 'connectBtn');
   }
+  phoneHome?.account({
+    custom: !visible, signedIn: !!account, pending: !!pendingLogin,
+    busy: !!current, expired: accountMessage === 'errPublicAuth',
+  });
 }
 
 function resetAccount(message = 'accountReady') {
@@ -593,6 +599,7 @@ function saveRecent(peerId) {
 }
 
 function renderRecent() {
+  if (phoneHome) return phoneHome.devices();
   const wrap = get('recent-wrap');
   const listEl = get('recent-list');
   if (!wrap || !listEl) return;
@@ -638,6 +645,7 @@ function applyLanguage(next, persist = false) {
   lang = Object.hasOwn(I18N, next) ? next : 'zh-cn';
   document.documentElement.lang = lang === 'zh-cn' ? 'zh-CN' : lang;
   document.title = t('pageTitle');
+  phoneHome?.language(lang);
   if (persist) {
     try { localStorage.setItem(isPublicDemo ? SITE_LANG_KEY : LANG_KEY, lang); } catch { /* ignore */ }
   }
@@ -982,10 +990,12 @@ get('clear-recent')?.addEventListener('click', () => {
 
 if (isPublicDemo) {
   get('mode-public')?.addEventListener('click', () => {
+    if (phoneHome) return phoneHome.mode(false);
     saveServerPrefs({ ...serverPrefs, mode: 'public' });
     get('server-saved-msg').textContent = '';
   });
   get('mode-custom')?.addEventListener('click', () => {
+    if (phoneHome) return phoneHome.mode(true);
     saveServerPrefs({ ...serverPrefs, mode: 'custom' });
     get('server-saved-msg').textContent = '';
   });
@@ -998,6 +1008,7 @@ if (isPublicDemo) {
       saveServerPrefs({ mode: 'custom', gatewayOrigin: gw, publicKey: key });
       msgEl.style.color = '#067d6c';
       msgEl.textContent = t('savedServer');
+      phoneHome?.dismiss();
     } catch (e) {
       msgEl.style.color = '#b42333';
       msgEl.textContent = e.message;
@@ -1169,8 +1180,10 @@ document.addEventListener('click', closePopovers);
 /* Main connection handler */
 form.onsubmit = async event => {
   event.preventDefault();
-  if (current || pendingLogin) return;
+  if (current) return;
   if (onPublicRoute() && !account) {
+    if (phoneHome) return phoneHome.open('account');
+    if (pendingLogin) return;
     get('account-status').className = 'error';
     get('account').scrollIntoView({ block: 'center' });
     get('providers').querySelector('button').focus();
@@ -1402,6 +1415,7 @@ form.onsubmit = async event => {
     updateAudioButton();
     if (phone) {
       run.phone = mountPhoneSession(run, { lang, t, setDrawer, closePopovers,
+        startPad: phoneHome?.trackpad(), attachGrip: phoneHome?.attachGrip,
         disconnect: () => finish(run, t('statusEnded'), 'idle') });
     } else run.disposeBar = desktopBar(get('session-stage'));
     updateStatsText(run);
@@ -1417,8 +1431,9 @@ form.onsubmit = async event => {
     if (current !== run) return;
     if (run.publicRoute && needsPublicLogin(error)) {
       resetAccount('errPublicAuth');
-      finish(run, t('errPublicAuth'), 'error');
-      get('providers').querySelector('button').focus();
+      finish(run, phoneHome ? t('signInFirst') : t('errPublicAuth'), 'error');
+      if (phoneHome) phoneHome.open('account');
+      else get('providers').querySelector('button').focus();
     } else {
       finish(run, t('statusFailedPrefix') + formatErrorMessage(error), 'error');
     }
@@ -1426,7 +1441,22 @@ form.onsubmit = async event => {
 };
 
 /* Initial hydration */
+if (app === 'mobile') {
+  setupInstall(app);
+  const entry = document.querySelector('link[data-home]');
+  if (entry && document.querySelector('link[data-theme]')?.sheet) {
+    const module = await import(entry.href).catch(() => null);
+    if (module) {
+      phoneHome = module.mountHome({
+        t, lang, formatDeviceId, pastedDeviceId, loadRecent, setStatus,
+        prefs: () => serverPrefs,
+        usePublic: () => saveServerPrefs({ ...serverPrefs, mode: 'public' }),
+      });
+    }
+  }
+  document.documentElement.classList.remove('app-loading');
+}
 renderRecent();
 applyLanguage(lang);
 updateClearButton();
-setupInstall(app);
+if (app !== 'mobile') setupInstall(app);
