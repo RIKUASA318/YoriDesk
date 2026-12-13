@@ -38,6 +38,8 @@ test('desktop Web Control has no installer and only mobile ships a PWA', t => {
   assert.match(page, /viewport-fit=cover/);
   assert.match(page, /data-home href="\.\/home\.mjs\?/);
   assert.match(page, /data-theme href="\.\/home\.css\?/);
+  assert.ok(page.indexOf('data-theme href=') < page.indexOf('src="../control.js?'),
+    'declare the mobile theme before the controller');
   for (const file of ['home.mjs', 'mobile-ui.mjs', 'home.css', 'devices.svg']) {
     assert.deepEqual(readFileSync(join(dir, file)), readFileSync(new URL('pwa/' + file, import.meta.url)));
   }

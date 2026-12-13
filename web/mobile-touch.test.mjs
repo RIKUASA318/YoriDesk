@@ -14,7 +14,7 @@ test('fit and pan keep the desktop in view in both orientations', () => {
     { width: 640, height: 360, scale: 6, x: -1520, y: 900 });
 });
 
-function session(t) {
+function session(t, display = geometry) {
   let resize;
   for (const key of ['window', 'document', 'ResizeObserver']) {
     t.after(() => { delete globalThis[key]; });
@@ -31,7 +31,7 @@ function session(t) {
   screen.getBoundingClientRect = () => ({ ...view });
   const sent = [], clicks = [];
   const abort = new AbortController();
-  let zoom;
+  let zoom, filling;
   const input = {
     pointerButton(at, down) {
       if (down) clicks.push([at.clientX, at.clientY]);
@@ -41,14 +41,17 @@ function session(t) {
     scroll: (x, y) => sent.push(['scroll', x, y]),
   };
   screen.style = {};
-  const phone = mountTouch({ canvas: screen, input, geometry }, screen, abort.signal, scale => { zoom = scale; });
+  const phone = mountTouch({ canvas: screen, input, geometry: display }, screen, abort.signal, (scale, margin, fill) => {
+    zoom = scale;
+    filling = fill;
+  });
   function emit(type, points, time = 0) {
     const event = new Event('touch' + type, { cancelable: true });
     event.touches = points.map(([clientX, clientY]) => ({ clientX, clientY }));
     Object.defineProperty(event, 'timeStamp', { value: time });
     screen.dispatchEvent(event);
   }
-  return { emit, sent, clicks, abort, phone, view, resize, zoom: () => zoom };
+  return { emit, sent, clicks, abort, phone, view, resize, zoom: () => zoom, filling: () => filling };
 }
 
 test('pinching and lifting fingers separately does not click the peer', t => {
@@ -95,7 +98,7 @@ test('two-finger swipes scroll only over the fitted image and pan when enlarged'
   }
   swipe(150);
   swipe(400);
-  phone.toggleZoom();
+  phone.setZoom(2);
   swipe(400);
   assert.deepEqual(sent, [['move', 200, 400], ['scroll', 0, 40]]);
 });
@@ -176,5 +179,66 @@ test('fill zoom covers a portrait viewport and can be reset without remote input
   assert.equal(zoom(), 800 / 225);
   phone.setZoom(1);
   assert.equal(zoom(), 1);
+  assert.deepEqual(sent, []);
+});
+
+test('fill follows rotation and the keyboard, even through a perfect fit', t => {
+  const { phone, zoom, filling, view, resize, sent } = session(t);
+  phone.setZoom('fill');
+  view.width = 800;
+  view.height = 450;
+  resize();
+  assert.equal(zoom(), 1);
+  assert.ok(filling());
+  view.height = 360;
+  resize();
+  assert.equal(zoom(), 1.25);
+  view.width = 400;
+  view.height = 800;
+  resize();
+  assert.equal(zoom(), 800 / 225);
+  phone.resize();
+  assert.equal(zoom(), 1);
+  assert.ok(!filling());
+  assert.deepEqual(sent, []);
+});
+
+test('fill covers a portrait phone even with a 32:9 remote desktop', t => {
+  const { phone, zoom, view, resize } = session(t, { width: 3840, height: 1080 });
+  phone.setZoom('fill');
+  assert.equal(zoom(), 800 / 112.5);
+  [view.width, view.height] = [800, 400];
+  resize();
+  assert.equal(zoom(), 400 / 225);
+});
+
+test('two-finger pan preserves fill, a pinch switches back to manual zoom', t => {
+  const { phone, emit, zoom, filling, view, resize, sent } = session(t);
+  phone.setZoom('fill');
+  emit('start', [[150, 400], [250, 400]]);
+  emit('move', [[175, 400], [276, 400]]);
+  assert.ok(filling());
+  assert.equal(zoom(), 800 / 225);
+  emit('move', [[200, 400], [250, 400]]);
+  emit('end', []);
+  assert.ok(!filling());
+  view.width = 800;
+  view.height = 360;
+  resize();
+  assert.equal(zoom(), 400 / 225);
+  assert.deepEqual(sent, []);
+});
+
+test('fixed presets replace fill and retain their ratios when rotating a trackpad session', t => {
+  const { phone, zoom, filling, view, resize, sent } = session(t);
+  phone.setTrackpad(true);
+  for (const scale of [1.5, 2, 3, 1]) {
+    phone.setZoom('fill');
+    phone.setZoom(scale);
+    [view.width, view.height] = [view.height, view.width];
+    resize();
+    assert.equal(zoom(), scale);
+    assert.ok(!filling());
+  }
   assert.deepEqual(sent, []);
 });

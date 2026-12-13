@@ -818,7 +818,7 @@ get('quality-menu')?.addEventListener('click', event => {
 });
 
 get('fit-btn')?.addEventListener('click', () => {
-  if (current?.phone) return current.phone.toggleZoom();
+  if (current?.phone) return current.phone.panel('zoom');
   scaleOriginal = !scaleOriginal;
   updateFitButton();
   current?.canvas?.focus();
@@ -1206,7 +1206,14 @@ if (app === 'mobile') {
     } else loginStore.clear();
   }
   const entry = document.querySelector('link[data-home]');
-  if (entry && document.querySelector('link[data-theme]')?.sheet) {
+  const theme = document.querySelector('link[data-theme]');
+  // WebKit can run this module while the phone stylesheet is still loading.
+  // A missing stylesheet can also produce a sheet with zero rules.
+  const themeReady = () => theme?.sheet?.cssRules?.length > 0;
+  if (theme && !themeReady() && document.readyState !== 'complete') {
+    await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
+  }
+  if (entry && themeReady()) {
     const module = await import(entry.href).catch(() => null);
     if (module) {
       phoneHome = module.mountHome({

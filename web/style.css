@@ -1192,7 +1192,7 @@ body.phone-session {
   max-height: none;
   object-fit: contain;
 }
-.phone-session .bar-hidden .session-bar, #phone-show, .phone-session .typing .phone-zoom, .bar-hidden .phone-zoom { display: none; }
+.phone-session .bar-hidden .session-bar, #phone-show { display: none; }
 .bar-hidden #phone-show {
   display: flex;
   position: absolute;
@@ -1215,39 +1215,6 @@ body.phone-session {
   width: 44px;
 }
 .bar-hidden #phone-show::before { content: ''; position: absolute; inset: 0 0 -12px; }
-.phone-zoom {
-  position: absolute;
-  left: 50%;
-  transform: translateX(-50%);
-  bottom: calc(var(--safe-bottom) + 22px);
-  color: #abaac5;
-  font-size: 13px;
-  text-align: center;
-  white-space: nowrap;
-  user-select: none;
-}
-.phone-zoom div {
-  display: flex;
-  padding: 4px;
-  background: #222136;
-  border: 1px solid var(--session-border);
-  border-radius: 17px;
-  margin-bottom: 12px;
-}
-.phone-zoom button {
-  border: 0;
-  border-radius: 12px;
-  font: inherit;
-  font-size: 15px;
-  color: #d9d9eb;
-  background: none;
-  width: 65px;
-  height: 44px;
-}
-.phone-zoom [aria-pressed=true] { background: #443873; color: #e0daff; }
-.phone-zoom.compact { bottom: calc(var(--safe-bottom) + 6px); }
-.phone-zoom.compact div { margin: 0; }
-.phone-zoom.compact span { display: none; }
 
 .phone-sheet {
   position: fixed;
@@ -1275,7 +1242,7 @@ body.phone-session {
   flex-direction: column;
   width: 100%;
   max-height: 100%;
-  padding: 6px 16px calc(14px + var(--safe-bottom));
+  padding: 6px 18px calc(16px + var(--safe-bottom));
   background: #201f33;
   box-shadow: 0 -8px 32px #02021238;
   border-radius: 22px 22px 0 0;
@@ -1285,12 +1252,14 @@ body.phone-session {
   display: flex;
   gap: 6px;
   align-items: center;
-  padding-block: 2px 8px;
-  font-size: 17px;
+  padding-block: 2px 12px;
+  font-size: 18px;
   flex: none;
 }
 .phone-head strong { flex: 1; margin-left: 4px; outline: none; }
 .phone-head .phone-icon { color: #bdbbd4; }
+#phone-back { margin-inline: -8px -7px; }
+#phone-dismiss { margin-right: -4px; }
 .phone-content {
   overflow-y: auto;
   overscroll-behavior: contain;
@@ -1299,7 +1268,7 @@ body.phone-session {
 .phone-main .session-center {
   display: grid;
   grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 9px;
+  gap: 10px;
 }
 .phone-main .menu-anchor { display: contents; }
 .phone-main .tb-btn {
@@ -1308,11 +1277,12 @@ body.phone-session {
   text-align: center;
   height: auto;
   min-height: 78px;
-  padding: 9px 3px;
+  padding: 4px 3px;
+  text-wrap: balance;
   gap: 7px;
-  border-radius: 14px;
+  border-radius: 15px;
   border-color: #ffffff0d;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.25;
 }
 .phone-main #fs-btn { grid-column: 1/-1; min-height: 44px; flex-direction: row; }
@@ -1320,22 +1290,78 @@ body.phone-session {
 .phone-main .tb-btn::before {
   content: '';
   background: #c6baff;
-  width: 23px;
-  height: 23px;
+  width: 24px;
+  height: 24px;
   -webkit-mask: var(--phone-icon) center/contain no-repeat;
   mask: var(--phone-icon) center/contain no-repeat;
 }
 .phone-main .tb-select { grid-column: 1/-1; height: 44px; font-size: 16px; }
-.phone-main p { color: #bab9d2; font-size: 13px; margin: 15px 3px 10px; }
-.phone-main .session-stats {
+/* Session details belong to the quality panel. Override the compact desktop rule. */
+.phone-sheet #quality-menu .session-stats {
   display: block;
-  color: #afafcb;
-  padding: 10px 3px 0;
-  font-family: inherit;
-  font-size: 12px;
+  color: #bcbad3;
+  margin-top: 10px;
+  padding: 13px 7px 0;
+  border-top: 1px solid var(--session-border);
   border-radius: 0;
   background: transparent;
-  border-top: 1px solid var(--session-border);
+  font: inherit;
+  font-size: 13px;
+  font-variant-numeric: tabular-nums;
+  line-height: 1.65;
+  text-wrap: balance;
+}
+.phone-zoom-panel {
+  display: grid;
+  grid-template-columns: repeat(6, minmax(0, 1fr));
+  gap: 14px 10px;
+}
+.phone-zoom-panel button {
+  grid-column: span 2;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  position: relative;
+  gap: 10px;
+  min-width: 0;
+  min-height: 66px;
+  border-radius: 16px;
+  border: 1px solid #ffffff10;
+  background: #2d2c42;
+  color: #f2f1fc;
+  font: inherit;
+  font-weight: 550;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+}
+.phone-zoom-panel :is([data-zoom="1"], [data-zoom="fill"]) {
+  grid-column: span 3;
+  min-height: 152px;
+  font-size: 15px;
+}
+.phone-zoom-panel button > svg { width: 99px; color: #c2bddf; }
+.phone-zoom-panel [aria-pressed=true] {
+  border-color: #9a81ff;
+  background: #3e316e;
+  color: #fff;
+}
+.phone-zoom-panel [aria-pressed=true] > svg { color: #c0adff; }
+.phone-zoom-panel [aria-pressed=true]::after {
+  content: "";
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: #8667ff url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 20 20' fill='none'%3E%3Cpath d='m5.5 10 3.2 3.2 5.9-6.3' stroke='white' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") center/contain no-repeat;
+}
+.phone-zoom-panel button:not(:has(svg))[aria-pressed=true]::after {
+  top: 6px;
+  right: 6px;
+  width: 15px;
+  height: 15px;
 }
 .phone-sheet .tb-popover, .phone-sheet .side-drawer {
   position: static;
@@ -1352,16 +1378,66 @@ body.phone-session {
 .phone-sheet textarea { font-size: 16px; resize: none; height: 88px; }
 .phone-sheet .btn { min-height: 44px; width: 100%; }
 .phone-session .session-toast { bottom: calc(var(--safe-bottom) + 16px); width: max-content; max-width: 90%; }
+@media (orientation: portrait) {
+  /* Each optional control adds a 44px row and a 10px gap to Tools.
+     Keep the title in place when switching to Zoom. */
+  .phone-content:has(#fs-btn:not([hidden])) { --fullscreen-row: 54px; }
+  .phone-content:has(#display-select:not([hidden])) { --monitor-row: 54px; }
+  .phone-zoom-panel {
+    min-height: calc(232px + var(--fullscreen-row, 0px) + var(--monitor-row, 0px));
+  }
+}
 @media (orientation: landscape) {
-  .phone-zoom { display: none; }
   .phone-session .session-bar { padding-block: 2px; }
   .phone-sheet[open] { justify-content: flex-end; }
+  /* Follow the installed app's dock edge, including on reversed phones. */
   .phone-card {
+    --panel-right: max(18px, var(--rail-edge, var(--safe-right)) + 8px);
+    width: min(100% - var(--safe-left), 360px + var(--panel-right));
     height: 100%;
-    padding-right: calc(16px + var(--safe-right));
-    width: min(100%, 376px + var(--safe-right));
-    border-radius: 18px 0 0 18px;
+    padding: clamp(4px, 20dvh - 68px, 18px) var(--panel-right) calc(8px + var(--safe-bottom)) 18px;
+    border-radius: 20px 0 0 20px;
   }
+  .phone-head { padding-block: 0 clamp(4px, 16dvh - 54px, 16px); }
+  .phone-main .session-center { gap: 8px; }
+  .phone-main .tb-btn { padding-block: 5px; min-height: clamp(58px, 18dvh, 82px); gap: 5px; }
+  .phone-main .phone-modes { margin-top: 10px; }
+  .phone-zoom-panel { gap: 12px 10px; }
+  .phone-zoom-panel button { min-height: clamp(44px, 15dvh, 68px); gap: 8px; }
+  .phone-zoom-panel :is([data-zoom="1"], [data-zoom="fill"]) { min-height: clamp(104px, 41dvh, 178px); }
+  .phone-zoom-panel button > svg { width: clamp(72px, 23dvh, 99px); }
+  .phone-sheet #quality-menu {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 2px 8px;
+  }
+  .phone-sheet #quality-menu > :not([data-fps]) { grid-column: 1 / -1; }
+  .phone-sheet #quality-menu [data-fps] { justify-content: center; }
+  .phone-sheet #quality-menu [data-fps]:not(.selected) { background: #ffffff0c; }
+  .phone-sheet #quality-menu .tb-popover-title { padding-block: 2px; }
+  .phone-sheet #quality-menu .session-stats { margin-top: 6px; padding-top: 7px; }
+}
+@media (orientation: landscape) and (max-height: 375px) {
+  .phone-main .session-center { gap: 5px; }
+  .phone-main .tb-btn { min-height: 54px; padding-block: 3px; gap: 3px; font-size: 13px; }
+  .phone-main .tb-btn::before { width: 21px; height: 21px; }
+  .phone-main .phone-modes { margin-top: 6px; }
+}
+@media (orientation: landscape) and (max-height: 360px) {
+  /* Keep the input switch and live stats in view on short screens. */
+  .phone-main .tb-btn { flex-direction: row; min-height: 44px; }
+  .phone-main .tb-btn::before { flex: none; width: 18px; height: 18px; }
+  .phone-sheet #quality-menu { grid-template-columns: repeat(6, minmax(0, 1fr)); }
+  .phone-sheet #quality-menu > [data-quality] {
+    grid-column: span 2;
+    justify-content: center;
+    padding-inline: 4px;
+    text-align: center;
+    font-size: 14px;
+  }
+  .phone-sheet #quality-menu [data-quality] span + span { display: none; }
+  .phone-sheet #quality-menu [data-quality]:not(.selected) { background: #ffffff0c; }
+  .phone-sheet #quality-menu [data-fps] { grid-column: span 3; }
 }
 
 .phone-type {
@@ -1489,16 +1565,13 @@ body:not(.phone-session) #session-stage:fullscreen.desktop-hidden .session-bar {
   user-select: none;
 }
 .phone-wheel:active { background: #5b3fd1; }
-.phone-zoom { width: min(318px, 92vw); }
-.phone-zoom div button { flex: 1; }
 .phone-modes {
   display: flex;
   background: #151524;
   border-radius: 14px;
   padding: 4px;
-  margin-bottom: 12px;
+  margin-top: 14px;
 }
-.phone-main .phone-modes { margin-top: 12px; }
 .phone-modes button, .phone-end button {
   border: 0;
   border-radius: 11px;
@@ -1513,8 +1586,7 @@ body:not(.phone-session) #session-stage:fullscreen.desktop-hidden .session-bar {
   background: #533eb4;
   color: white;
 }
-.phone-zoom.short .phone-modes { display: none; }
-.phone-zoom.compact { width: min(288px, 92vw); }
+.phone-modes button { font-size: 15px; font-weight: 500; }
 .phone-type button[data-live] { flex: 0 0 auto; padding-inline: 10px; font-size: 13px; }
 .phone-type button[data-live]:disabled { opacity: .5; }
 .phone-keys { overflow-x: auto; }

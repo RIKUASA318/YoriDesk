@@ -15,8 +15,9 @@ const copy = {
     operation: '默认操控方式', touch: '触摸', pad: '触控板', language: '语言', help: '使用帮助', about: '关于 YoriDesk',
     general: '通用', privacy: '本机记录', controlHint: '下次连接时生效。连接中也可以随时从控制工具切换。',
     codeHelp: '在对方电脑打开 YoriDesk，在「开始协助」中查看设备码。请先核对设备，再输入验证码或让对方确认。',
-    touchHelp: '轻点单击，长按右键。双指捏合缩放，放大后双指移动画面，滑动右侧滚轮滚屏。',
-    padHelp: '单指滑动移动鼠标，轻点单击，长按再移动可拖拽。双指滑动滚屏。',
+    touchHelp: '轻点单击，长按右键，双指滑动滚屏。放大后双指移动画面，滑动右侧滚轮滚屏。',
+    padHelp: '单指滑动移动鼠标，轻点单击，长按右键，长按再移动可拖拽。双指滑动滚屏。',
+    zoom: '画面缩放', zoomHelp: '双指捏合可自由缩放。点「控制工具」里的「画面缩放」可选择固定倍率。「适应」显示完整桌面，「铺满」填满可用区域，部分画面可能超出屏幕。',
     storeError: '本机存储不可用，请检查浏览器设置。',
     num: '设备码', savedHint: '输入设备码，把常用电脑保存在这台手机上。',
   },
@@ -33,8 +34,9 @@ const copy = {
     operation: 'Default input', touch: 'Touch', pad: 'Trackpad', language: 'Language', help: 'Help', about: 'About YoriDesk',
     general: 'General', privacy: 'On this device', controlHint: 'Applies to new sessions. You can change this from the controls at any time.',
     codeHelp: 'Find the ID in the YoriDesk assistance screen on the computer. Verify the device, then enter its code or ask the other person to approve.',
-    touchHelp: 'Tap to click, hold to right-click. Pinch to zoom, pan with two fingers and scroll with the wheel on the right.',
-    padHelp: 'Slide one finger to move, tap to click or hold and slide to drag. Scroll with two fingers.',
+    touchHelp: 'Tap to click, hold to right-click. Scroll with two fingers. When zoomed in, pan with two fingers and scroll with the wheel on the right.',
+    padHelp: 'Slide one finger to move, tap to click, hold to right-click or hold and slide to drag. Scroll with two fingers.',
+    zoom: 'Zoom', zoomHelp: 'Pinch to zoom, or open Zoom in Controls to choose a preset. Fit shows the entire desktop. Fill covers the available space and may crop the edges.',
     storeError: 'Storage unavailable. Check your browser settings.',
     num: 'Device ID', savedHint: 'Enter a device ID to save a computer on this phone.',
   },
@@ -52,7 +54,8 @@ const copy = {
     general: '一般', privacy: 'この端末', controlHint: '次の接続から適用されます。接続中もツールから変更できます。',
     codeHelp: '相手のパソコンで YoriDesk の接続画面を開き、デバイス ID を確認してください。認証コードを入力するか、相手に承認を依頼してください。',
     touchHelp: 'タップでクリック、長押しで右クリック。ピンチで拡大後は 2 本指で移動し、右のホイールでスクロール。',
-    padHelp: '指を滑らせて移動、タップでクリック、長押しして移動でドラッグ。2 本指でスクロール。',
+    padHelp: '指を滑らせて移動、タップでクリック、長押しで右クリック、長押しして移動でドラッグ。2 本指でスクロール。',
+    zoom: '画面のズーム', zoomHelp: 'ピンチ操作で拡大・縮小できます。「操作ツール」の「画面のズーム」で倍率を選べます。「全体表示」ではデスクトップ全体が表示され、「画面いっぱい」では端が隠れる場合があります。',
     storeError: '保存できません。ブラウザの設定をご確認ください。',
     num: 'デバイス ID', savedHint: 'デバイス ID を入力して、この端末にパソコンを保存します。',
   },
@@ -199,6 +202,7 @@ export function mountHome({ t, lang, installed, formatDeviceId, pastedDeviceId, 
         ${heading('num')}<p>${text('codeHelp')}</p>
         ${heading('touch')}<p>${text('touchHelp')}</p>
         ${heading('pad')}<p>${text('padHelp')}</p><p>${text('gestures')}</p>
+        ${heading('zoom')}<p>${text('zoomHelp')}</p>
       </section>
       <section data-panel="about"><div class="app-about"><img src="./touch.png" width="60" height="60" alt="">YoriDesk Mobile</div></section>
       <section data-panel="clear"><p>${text('clearNote')}</p>${action('clear', 'clearRecent')}</section>

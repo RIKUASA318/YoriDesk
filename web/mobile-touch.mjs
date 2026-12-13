@@ -1,10 +1,16 @@
+// A portrait phone may need more than 6× to cover the screen with a 32:9 desktop.
+function zoomScale(view, width, height, zoom) {
+  const cover = Math.max(view.width / width, view.height / height);
+  return zoom === 'fill' ? cover : Math.max(1, Math.min(Math.max(6, cover), zoom));
+}
+
 // The canvas is exactly the size of the fitted image. Ferry maps its transformed
 // bounding box back to the remote display, including the display's x/y offset.
 export function fitImage(view, image, zoom = 1, x = 0, y = 0) {
   const fit = Math.min(view.width / image.width, view.height / image.height);
   const width = image.width * fit;
   const height = image.height * fit;
-  const scale = Math.max(1, Math.min(6, zoom));
+  const scale = zoomScale(view, width, height, zoom);
   const bound = (value, overflow) => {
     if (overflow <= 0) return 0;
     const limit = overflow / 2;
@@ -20,6 +26,8 @@ export function fitImage(view, image, zoom = 1, x = 0, y = 0) {
 export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
   const { canvas, input } = run;
   let view, image;
+  // Fill follows the viewport, even when its current ratio happens to match a preset.
+  let filling = false;
   let single, pair, previousTap, frame, lift;
   function stopScroll() {
     if (frame !== undefined) window.cancelAnimationFrame(frame);
@@ -83,14 +91,22 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
     canvas.style.height = image.height + 'px';
     canvas.style.transform = `translate(${image.x}px, ${image.y}px) scale(${image.scale})`;
     if (pad) pointer();
-    onZoom(image.scale, (view.height - image.height * image.scale) / 2 - image.y,
-      (view.width - image.width * image.scale) / 2 - image.x);
+    onZoom(image.scale, (view.width - image.width * image.scale) / 2 - image.x, filling);
   }
   function cancel() {
     stopScroll();
     previousTap = lift = undefined;
     if (single?.drag) input.pointerButton(single.last, false);
     single = pair = null;
+  }
+  function scaleAroundFocus(fitted, zoom) {
+    const scale = zoomScale(view, fitted.width, fitted.height, filling ? 'fill' : zoom);
+    if (pad) {
+      draw(scale, -cursor.x * fitted.width * scale, -cursor.y * fitted.height * scale);
+    } else {
+      const ratio = fitted.width * scale / (image.width * image.scale);
+      draw(scale, image.x * ratio, image.y * ratio);
+    }
   }
   function resize(preserve = false) {
     cancel();
@@ -102,9 +118,9 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
     // Keep the same point under the centre on rotation. Only switching the
     // remote display or resolution resets the zoom and cursor.
     if (preserve && image) {
-      const ratio = fitImage(view, run.geometry).width / image.width;
-      draw(image.scale, image.x * ratio, image.y * ratio);
+      scaleAroundFocus(fitImage(view, run.geometry), image.scale);
     } else {
+      filling = false;
       cursor = { x: 0, y: 0 };
       draw(1, 0, 0);
     }
@@ -166,7 +182,10 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
         pair.time = e.timeStamp;
         input.scroll(dx, dy);
       } else {
-        const scale = Math.min(6, Math.max(1, initial.scale * next.span / origin.span));
+        // Panning can change finger spacing slightly. Keep fill until an intentional pinch.
+        if (Math.abs(next.span - origin.span) > 8) filling = false;
+        const scale = filling ? initial.scale :
+          zoomScale(view, initial.width, initial.height, initial.scale * next.span / origin.span);
         const ratio = scale / initial.scale;
         draw(scale, next.x + (initial.x - origin.x) * ratio, next.y + (initial.y - origin.y) * ratio);
       }
@@ -230,9 +249,8 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
   function setZoom(scale) {
     if (!image) return;
     cancel();
-    if (scale === 'fill') scale = Math.min(6, Math.max(view.width / image.width, view.height / image.height));
-    if (pad) draw(scale, -cursor.x * image.width * scale, -cursor.y * image.height * scale);
-    else draw(scale, image.x * scale / image.scale, image.y * scale / image.scale);
+    filling = scale === 'fill';
+    scaleAroundFocus(image, scale);
   }
   return {
     resize, setZoom, cancel,
@@ -249,6 +267,5 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
       input.pointerMove(pad ? pointer() : { clientX: view.left + view.width / 2, clientY: view.top + view.height / 2 });
       input.scroll(0, dy);
     },
-    toggleZoom() { setZoom(image?.scale > 1 ? 1 : 2); },
   };
 }

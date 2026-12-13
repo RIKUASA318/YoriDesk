@@ -491,7 +491,7 @@ html[data-look=dark] .app-sheet #account-status.success { color: #68dcca; }
      Only the inner .phone-content should ever be a scroll container. */
   overflow: clip;
 }
-.app-ready .phone-sheet::backdrop { backdrop-filter: blur(3px); }
+.app-ready .phone-sheet::backdrop { -webkit-backdrop-filter: blur(3px); backdrop-filter: blur(3px); }
 @media (orientation: portrait) {
   .app-ready .phone-card { border-radius: 28px 28px 0 0; }
   .app-ready .phone-head { position: relative; padding-top: 10px; }
@@ -506,8 +506,19 @@ html[data-look=dark] .app-sheet #account-status.success { color: #68dcca; }
     background: #6b6980;
   }
 }
-@media (orientation: portrait) and (prefers-reduced-motion: no-preference) {
-  .app-ready .phone-sheet[open] .phone-card { animation: app-sheet .22s ease-out; }
+@media (prefers-reduced-motion: no-preference) {
+  /* A single entrance per open. Rotating an open sheet keeps it in view. */
+  @keyframes phone-enter {
+    from { top: var(--slide-y, 48px); left: var(--slide-x, 0); opacity: 0; }
+    to { top: 0; left: 0; opacity: 1; }
+  }
+  .app-ready .phone-sheet[open] .phone-card {
+    position: relative;
+    animation: phone-enter .2s ease-out;
+  }
+}
+@media (orientation: landscape) {
+  .app-ready .phone-card { --slide-x: 48px; --slide-y: 0; }
 }
 
 #app-quick { display: grid; gap: 12px; grid-template-columns: repeat(2,minmax(0,1fr)); }
@@ -833,9 +844,6 @@ html.app-ready:has(body.phone-session) {
 @media (orientation: landscape) and (max-height: 299px) {
   .app-standalone .session-bar:not(.floating) .session-left { display: none; }
 }
-.app-ready .phone-session .phone-zoom { width: min(340px, 94vw); }
-.app-ready .phone-session .phone-zoom [data-zoom="fill"] { font-size: 14px; }
-.app-ready:lang(ja) .phone-zoom [data-zoom="fill"] { flex: 1.5; font-size: 13px; }
 .app-ready .phone-session .phone-offline {
   position: absolute;
   z-index: 18;

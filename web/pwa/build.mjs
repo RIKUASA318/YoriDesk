@@ -26,8 +26,9 @@ mkdirSync(dir, { recursive: true });
 const mobile = nested
   .replace('data-public-demo>', 'data-public-demo data-app="mobile" class="app-loading">')
   .replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"')
-  .replace('control.js?v=', 'control.js?v=mobile7-')
-  .replace('</head>', `  <link rel="manifest" href="./app.webmanifest">
+  .replace('control.js?v=', 'control.js?v=mobile8-')
+  // Declare the phone resources before the shared controller.
+  .replace('<script type="module"', `<link rel="manifest" href="./app.webmanifest">
   <link rel="apple-touch-icon" href="./touch.png">
   <meta name="apple-mobile-web-app-title" content="${name}">
   <meta name="apple-mobile-web-app-capable" content="yes">
@@ -41,9 +42,9 @@ const mobile = nested
       if (dark) document.querySelector('meta[name=theme-color]').content = '#161527';
     } catch {}
   </script>
-  <link rel="stylesheet" data-theme href="./home.css?v=7">
-  <link rel="modulepreload" data-home href="./home.mjs?v=6">
-</head>`);
+  <link rel="stylesheet" data-theme href="./home.css?v=8">
+  <link rel="modulepreload" data-home href="./home.mjs?v=7">
+  <script type="module"`);
 writeFileSync(dir + '/index.html', mobile);
 writeFileSync(dir + '/app.webmanifest', JSON.stringify({
   id: '/YoriDesk/web-demo/mobile/',
