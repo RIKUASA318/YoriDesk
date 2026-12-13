@@ -1,3 +1,5 @@
+import { mobileWord, feedback, filterDevices, swipeRows, connectingView } from './mobile-ui.mjs?v=3';
+
 // Phone-only view. Account state, code validation and connections stay in control.js.
 const copy = {
   'zh-cn': {
@@ -56,6 +58,9 @@ const copy = {
   },
 };
 const paths = {
+  search: 'M3 10a7 7 0 1 0 14 0 7 7 0 1 0-14 0m12 5 6 6',
+  appearance: 'M2 12a10 10 0 1 0 20 0 10 10 0 1 0-20 0M12 2v20m3-17v14m3-10v6',
+  book: 'M12 6C9 4 6 4 2 5v14q6-2 10 0 4-2 10 0V5q-6-1-10 1v13',
   home: 'M4.5 3.5h15q2 0 2 2v10q0 2-2 2h-15q-2 0-2-2v-10q0-2 2-2zM8 21h8m-4-3.5V21M7.8 10.5h8m-3-3 3 3-3 3',
   devices: 'M15 9V5a1.5 1.5 0 0 0-1.5-1.5h-10A1.5 1.5 0 0 0 2 5v10a1.5 1.5 0 0 0 1.5 1.5H9M5 20h4m-2-3v3m6-11h7a1.5 1.5 0 0 1 1.5 1.5V20a1.5 1.5 0 0 1-1.5 1.5h-7a1.5 1.5 0 0 1-1.5-1.5v-9.5A1.5 1.5 0 0 1 13 9zm3 9.5h1',
   prefs: 'M9 4l.8-2h4.4l.8 2 2.1 1.2 2.3-.3 2.1 3.7-1.4 1.8v3.2l1.4 1.8-2.1 3.7-2.3-.3L15 20l-.8 2H9.8L9 20l-2.1-1.2-2.3.3-2.1-3.7 1.4-1.8v-3.2L2.5 8.6l2.1-3.7 2.3.3zM15.5 12a3.5 3.5 0 1 1-7 0 3.5 3.5 0 1 1 7 0',
@@ -109,8 +114,8 @@ function attachGrip(grip, sheet, dismiss) {
   grip.onlostpointercapture = () => { sheet.style.translate = ''; };
 }
 
-export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent, setStatus, prefs, usePublic }) {
-  const tr = key => copy[lang][key] || t(key);
+export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent, removeRecent, setStatus, prefs, usePublic }) {
+  const tr = key => copy[lang][key] || mobileWord(lang, key) || t(key);
   const text = key => `<span data-copy="${key}"></span>`;
   const row = (id, key = id) => `<button type="button" class="app-row" data-open="${id}">
     <i>${icon(id)}</i>${text(key)}<small id="app-${id}-value"></small>${icon('next')}</button>`;
@@ -141,19 +146,27 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
         <img src="./devices.svg?v=2" alt="" width="174" height="126">
       </div>
       <div id="app-form"></div>
-      <div class="app-security">${icon('lock')}${text('capEncryption')}</div>
+      <div class="app-security">${icon('lock')}${text('capEncryption')}
+        <span id="app-signed" hidden>${text('ready')}</span></div>
       <div class="app-section">${heading('recent')}<button id="app-more">${text('more')}${icon('next')}</button></div>
       <div id="app-recent"></div>
+      <div id="app-quick" hidden>
+        <button id="app-quick-add"><i>${icon('add')}</i>${text('add')}${icon('next')}</button>
+        <button data-open="help"><i>${icon('book')}</i>${text('guide')}${icon('next')}</button>
+      </div>
     </section>
     <section data-page="devices" hidden>
       <div class="app-title"><h1>${text('devices')}</h1><button class="app-round" data-label="add" id="app-add">${icon('add')}</button></div>
+      <div class="device-search">${icon('search')}<input id="app-search" type="search" data-label="search" maxlength="64" autocomplete="off" enterkeyhint="search"></div>
+      <p id="app-no-result" role="status" hidden>${text('nothing')}</p>
       ${heading('saved')}<div id="app-saved"></div>
       ${heading('recent')}<div id="app-history"></div>
+      <p id="app-swipe-hint">${text('swipeHelp')}</p>
     </section>
     <section data-page="prefs" hidden>
       <div class="app-title"><h1>${text('prefs')}</h1></div>
       ${heading('home')}<div class="app-list">${row('route')}${row('account')}${row('operation')}</div>
-      ${heading('general')}<div class="app-list">${row('language')}${row('help')}${row('about')}</div>
+      ${heading('general')}<div class="app-list">${row('appearance')}${row('language')}${row('help')}${row('about')}</div>
       <div id="app-data">${heading('privacy')}<div class="app-list">${row('clear', 'clearRecent')}</div></div>
     </section>
     <nav class="app-nav">${tabs.map(id => `<button data-tab="${id}">${icon(id)}${text(id)}</button>`).join('')}</nav>`;
@@ -168,6 +181,10 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
       <section data-panel="route">${action('public', 'confirmRoute')}</section>
       <section data-panel="account"></section>
       <section data-panel="language"></section>
+      <section data-panel="appearance">
+        ${['system','light','dark'].map(key => `<button class="app-choice" data-look="${key}"><i></i>${text(key)}${icon('check')}</button>`).join('')}
+      </section>
+      <section data-panel="forget"><p id="app-forget-label"></p>${action('forget', 'forget')}</section>
       <section data-panel="operation">
         <button class="app-choice" data-trackpad="false">${text('touch')}${icon('check')}</button>
         <button class="app-choice" data-trackpad="true">${text('pad')}${icon('check')}</button>
@@ -176,7 +193,7 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
       <section data-panel="help">
         ${heading('num')}<p>${text('codeHelp')}</p>
         ${heading('touch')}<p>${text('touchHelp')}</p>
-        ${heading('pad')}<p>${text('padHelp')}</p>
+        ${heading('pad')}<p>${text('padHelp')}</p><p>${text('gestures')}</p>
       </section>
       <section data-panel="about"><div class="app-about"><img src="./touch.png" width="60" height="60" alt="">YoriDesk Mobile</div></section>
       <section data-panel="clear"><p>${text('clearNote')}</p>${action('clear', 'clearRecent')}</section>
@@ -186,6 +203,7 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
           <label class="field">${text('alias')}<input type="text" id="app-name" maxlength="32"></label>
           <small>${text('local')}</small>
           <button class="btn btn-primary" type="submit">${text('save')}</button>
+          <button class="app-remove" type="button" id="app-forget-one">${text('forget')}</button>
           <button class="app-remove" type="button" id="app-remove">${text('remove')}</button>
         </form>
       </section>
@@ -245,18 +263,41 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
   let connected = false;
   let busy = false;
   const page = id => pages.querySelector(`[data-page="${id}"]`);
+  const resetSwipe = swipeRows(pages);
+  const progress = connectingView();
+  const query = byId('app-search');
+  const themeKey = 'yoridesk-mobile-theme';
+  const scheme = matchMedia('(prefers-color-scheme: dark)');
   const setTheme = () => {
-    const dark = matchMedia('(prefers-color-scheme: dark)').matches;
+    const selected = read(themeKey);
+    const choice = ['dark','light'].includes(selected) ? selected : 'system';
+    const dark = choice === 'dark' || (choice === 'system' && scheme.matches);
+    document.documentElement.dataset.look = dark ? 'dark' : 'light';
+    byId('app-appearance-value').textContent = tr(choice);
+    for (const item of sheet.querySelectorAll('[data-look]')) {
+      item.setAttribute('aria-pressed', String(item.dataset.look === choice));
+    }
     document.querySelector('meta[name=theme-color]').content =
       document.body.classList.contains('in-session') ? '#151524' : dark ? '#161527' : '#f0efff';
   };
   new MutationObserver(setTheme).observe(document.body, { attributes: true, attributeFilter: ['class'] });
-  matchMedia('(prefers-color-scheme: dark)').addEventListener('change', setTheme);
+  for (const item of sheet.querySelectorAll('[data-look]')) {
+    item.onclick = () => {
+      try { localStorage.setItem(themeKey, item.dataset.look); }
+      catch { return error(tr('storeError')); }
+      setTheme();
+      feedback();
+      dismiss();
+    };
+  }
+  scheme.addEventListener('change', setTheme);
   setTheme();
 
   function select(tab) {
     if (busy) return;
+    resetSwipe();
     if (tab !== active) {
+      feedback();
       password.type = 'password';
       eyeLabel();
     }
@@ -280,6 +321,7 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
   }
   function open(name, title = name) {
     if (busy) return;
+    resetSwipe();
     if (name === 'route') {
       const server = prefs();
       mode(server.mode === 'custom');
@@ -292,7 +334,7 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     byId('app-heading').textContent = tr(name === 'account' ? 'auth' : title);
     editorError.hidden = true;
     sheet.dataset.view = name;
-    sheet.showModal();
+    if (!sheet.open) sheet.showModal();
     resizeSheet();
     byId('app-heading').focus({ preventScroll: true });
     sheet.querySelector('.app-sheet-body').scrollTop = 0;
@@ -310,8 +352,25 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     if (e.clientY < box.top || e.clientX < box.left || e.clientX > box.right) dismiss();
   });
   attachGrip(sheet.firstElementChild, sheet, dismiss);
-  byId('app-more').onclick = () => select('devices');
-  byId('app-clear').onclick = () => { byId('clear-recent').click(); dismiss(); };
+  byId('app-more').onclick = () => {
+    query.value = '';
+    devices();
+    select('devices');
+  };
+  byId('app-quick-add').onclick = () => edit();
+  byId('app-clear').onclick = () => clearHistory();
+  function clearHistory(id) {
+    if (!removeRecent(id)) return error(tr('errorStorage'));
+    devices();
+    dismiss();
+  }
+  function forget(id, pinned = false) {
+    const key = pinned ? 'remove' : 'forget';
+    byId('app-forget-label').textContent = formatDeviceId(id);
+    byId('app-forget').textContent = tr(key);
+    byId('app-forget').onclick = () => pinned ? store(id, true) : clearHistory(id);
+    open('forget', key);
+  }
   languageButtons.addEventListener('click', e => { if (e.target.closest('button')) dismiss(); });
   function error(message) {
     editorError.textContent = message;
@@ -353,6 +412,8 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     idInput.readOnly = !!id;
     nameInput.value = favorites.get(id) || '';
     byId('app-remove').hidden = !saved;
+    byId('app-forget-one').hidden = !loadRecent().includes(id);
+    byId('app-forget-one').onclick = () => forget(id);
     open('favorite', saved ? 'edit' : 'favorite');
   }
   function store(id, remove = false) {
@@ -363,6 +424,7 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     try { localStorage.setItem(favoritesKey, JSON.stringify([...next])); }
     catch { return error(tr('storeError')); }
     favorites = next;
+    query.value = '';
     devices();
     dismiss();
   }
@@ -397,17 +459,47 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
       manage.setAttribute('aria-label', tr(favorites.has(id) ? 'edit' : 'favorite') + ' ' + formatDeviceId(id));
       manage.onclick = () => edit(id);
       item.append(pick, manage);
-      host.append(item);
+      const row = document.createElement('div');
+      row.className = 'device-row';
+      const actions = document.createElement('div');
+      actions.className = 'device-actions';
+      actions.inert = true;
+      actions.innerHTML = `<button>${tr(favorites.has(id) ? 'editAction' : 'star')}</button>
+        <button>${tr(saved ? 'unstar' : 'deleteAction')}</button>`;
+      actions.firstElementChild.onclick = () => edit(id);
+      actions.lastElementChild.onclick = () => forget(id, saved);
+      row.append(item, actions);
+      host.append(row);
     }
   }
+  function library(recent) {
+    resetSwipe();
+    const saved = filterDevices([...favorites.keys()], favorites, query.value);
+    const history = filterDevices(recent, favorites, query.value);
+    const none = !saved.length && !history.length;
+    const blank = !query.value.trim() && none;
+    byId('app-no-result').hidden = !none || blank;
+    byId('app-swipe-hint').hidden = none;
+    for (const [host, ids, pinned] of [[byId('app-saved'), saved, true], [byId('app-history'), history, false]]) {
+      list(host, ids, pinned);
+      host.hidden = !ids.length && !(pinned && blank);
+      host.previousElementSibling.hidden = host.hidden;
+    }
+  }
+  query.oninput = () => library(loadRecent());
+  query.onkeydown = e => { if (e.key === 'Enter' && !e.isComposing) query.blur(); };
   function devices() {
-    const recent = loadRecent().filter(id => typeof id === 'string');
-    list(byId('app-recent'), recent.slice(0, 3));
-    list(byId('app-history'), recent);
-    byId('app-history').hidden = !recent.length;
-    byId('app-history').previousElementSibling.hidden = !recent.length;
-    list(byId('app-saved'), [...favorites.keys()], true);
-    byId('app-more').hidden = !recent.length;
+    const recent = loadRecent();
+    const homeIds = recent.length ? recent : [...favorites.keys()];
+    const empty = !homeIds.length;
+    const title = pages.querySelector('.app-section h2');
+    title.textContent = tr(empty ? 'quickStart' : recent.length ? 'recent' : 'saved');
+    byId('app-quick').hidden = !empty;
+    byId('app-recent').hidden = empty;
+    if (!empty) list(byId('app-recent'), homeIds.slice(0, 3), !recent.length);
+    else byId('app-recent').replaceChildren();
+    library(recent);
+    byId('app-more').hidden = empty;
     byId('app-data').hidden = !recent.length;
   }
   function eyeLabel() {
@@ -455,6 +547,8 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     for (const el of document.querySelectorAll('[data-copy]')) el.textContent = tr(el.dataset.copy);
     for (const el of document.querySelectorAll('[data-label]')) el.setAttribute('aria-label', tr(el.dataset.label));
     byId('app-language-value').textContent = languageButtons.querySelector(`[data-set-lang="${lang}"]`).textContent;
+    query.placeholder = tr('search');
+    setTheme();
     password.placeholder = tr('placeholder');
     nameInput.placeholder = tr('aliasHint');
     updateMode();
@@ -471,12 +565,16 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     pages.querySelector('[data-open=account]').hidden = custom;
     if (!connecting && !custom && !signedIn) byId('start').textContent = tr(pending ? 'waiting' : 'login');
     if (signedIn && !connected && sheet.open && sheet.dataset.view === 'account') dismiss();
+    byId('app-signed').hidden = !signedIn || custom;
     connected = signedIn;
     eyeLabel();
   }
   function status(idle) {
     busy = !byId('end').hidden;
-    controls.hidden = idle;
+    const waiting = busy && !document.body.classList.contains('in-session');
+    progress(waiting, lang, t, field.value);
+    controls.hidden = idle || waiting;
+    byId('app-quick').inert = busy;
     nav.inert = busy;
     header.inert = busy;
     page('home').querySelector('.app-hero').inert = busy;
@@ -485,7 +583,7 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
     paste.disabled = busy;
     eye.disabled = busy;
     byId('clear-device').disabled = busy;
-    if (!idle && !document.body.classList.contains('in-session') && !sheet.open) {
+    if (!idle && !busy && !document.body.classList.contains('in-session') && !sheet.open) {
       controls.scrollIntoView({ block: 'nearest' });
     }
   }
@@ -511,5 +609,11 @@ export function mountHome({ t, lang, formatDeviceId, pastedDeviceId, loadRecent,
   document.documentElement.classList.add('app-ready');
   select('home');
   updateField();
-  return { devices, account, language, status, trackpad, mode, open, dismiss, attachGrip };
+  function afterLogin() {
+    // Never replay a connection or pop up the keyboard over another screen.
+    if (active !== 'home' || sheet.open) return;
+    if (!field.value) field.focus({ preventScroll: true });
+    else byId('start').focus({ preventScroll: true });
+  }
+  return { devices, account, language, status, trackpad, mode, open, dismiss, attachGrip, afterLogin };
 }

@@ -1,5 +1,5 @@
 import { attachKeyboard } from './phone-keyboard.mjs';
-import { phoneBar } from './session-bars.mjs';
+import { phoneBar, movableBar } from './session-bars.mjs';
 import { mountTouch } from './mobile-touch.mjs';
 
 export function isPhone() {
@@ -8,6 +8,7 @@ export function isPhone() {
 
 const labels = {
   'zh-cn': {
+    dock: '固定到顶部', fill: '铺满',
     direct: '触摸', pad: '触控板', live: '实时输入', scroll: '上下滑动滚屏', confirm: '断开远程连接？', stay: '继续控制',
     padHint: '单指移动鼠标，轻点单击，长按右键，按住再滑动可拖拽。双指滚屏，捏合缩放。',
     padQuick: '单指移动鼠标 · 轻点单击 · 双指滚屏',
@@ -16,6 +17,7 @@ const labels = {
     hint: '轻点单击，长按右键。双指滑动滚屏，捏合缩放。放大后双指移动画面，滑动右侧滚轮可滚屏。', quick: '双指缩放 · 长按右键 · 横屏看得更大', fit: '适应',
   },
   ja: {
+    dock: '上部に固定', fill: '全体に拡大',
     direct: 'タッチ', pad: 'トラックパッド', live: '即時入力', scroll: '上下にスクロール', confirm: '接続を終了しますか？', stay: '続ける',
     padHint: '1 本指で移動、タップでクリック、長押しで右クリック、長押し後に移動でドラッグ。2 本指でスクロール、ピンチで拡大。',
     padQuick: '1 本指で移動 · タップでクリック · 2 本指でスクロール',
@@ -24,6 +26,7 @@ const labels = {
     hint: 'タップでクリック、長押しで右クリック。2 本指でスクロール。ピンチで拡大後は 2 本指で移動し、右のホイールでスクロール。', quick: 'ピンチで拡大 · 長押しで右クリック', fit: '全体',
   },
   en: {
+    dock: 'Dock at top', fill: 'Fill',
     direct: 'Touch', pad: 'Trackpad', live: 'Live typing', scroll: 'Slide to scroll', confirm: 'End this session?', stay: 'Keep connected',
     padHint: 'Slide to move, tap to click, hold to right-click or hold then slide to drag. Scroll with two fingers, pinch to zoom.',
     padQuick: 'Slide to move · Tap to click · Two fingers to scroll',
@@ -34,6 +37,7 @@ const labels = {
 };
 
 const paths = {
+  dock: 'M8 3h8m-7 0v6l-4 5h14l-4-5V3m-3 11v7',
   keyboard: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2z M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15.5h8',
   tools: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
   hide: 'M4 9V4h5M15 4h5v5M20 15v5h-5M9 20H4v-5',
@@ -86,13 +90,21 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   on(window, 'resize', size);
   size();
 
+  const offline = document.createElement('div');
+  offline.className = 'phone-offline';
+  offline.setAttribute('role', 'status');
+  offline.textContent = t('statusOffline');
+  offline.hidden = true;
+  stage.append(offline);
   const status = document.createElement('span');
   status.className = 'phone-status';
   bar.querySelector('.session-left').append(status);
   const actions = document.createElement('div');
   actions.className = 'phone-actions';
   actions.innerHTML = button('keyboard') + button('tools') + button('hide');
+  if (attachGrip) actions.insertAdjacentHTML('afterbegin', button('dock'));
   end.before(actions);
+  const dockBar = attachGrip ? movableBar(stage, bar, get('phone-dock'), signal) : null;
   end.textContent = text.end;
   end.setAttribute('aria-label', t('disconnect'));
 
@@ -112,6 +124,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
         <button type="button" data-zoom="1.5">1.5×</button>
         <button type="button" data-zoom="2">2×</button>
         <button type="button" data-zoom="3">3×</button>
+        ${attachGrip ? `<button type="button" data-zoom="fill">${text.fill}</button>` : ''}
       </div>
       <span>${text.quick}</span>
     </div>
@@ -197,7 +210,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     keyboard.hidden = !open;
     stage.classList.toggle('typing', open);
     get('phone-keyboard').setAttribute('aria-expanded', String(open));
-    if (open) field.focus({ preventScroll: true });
+    if (open) { dockBar?.(); field.focus({ preventScroll: true }); }
     else {
       field.blur();
       resetKeyboard();
@@ -300,10 +313,23 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   });
   on(zoom, 'click', event => {
     const scale = event.target.dataset.zoom;
-    if (scale) touch.setZoom(Number(scale));
+    if (scale) touch.setZoom(scale === 'fill' ? scale : Number(scale));
   });
   return {
     ...touch, panel,
+    networkOffline(value) {
+      if (value) {
+        touch.cancel();
+        showKeyboard(false);
+        if (dialog.open) dismiss();
+        stage.classList.remove('bar-hidden');
+      }
+      screen.inert = value;
+      actions.inert = value;
+      zoom.inert = value;
+      wheel.inert = value;
+      offline.hidden = !value;
+    },
     confirmEnd() {
       showKeyboard(false);
       confirm.showModal();
@@ -313,6 +339,8 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
       if (dialog.open) dismiss();
       if (confirm.open) confirm.close();
       lifetime.abort();
+      screen.inert = false;
+      offline.remove();
       wheel.remove();
       cursor.remove();
       for (const undo of restore.reverse()) undo();

@@ -20,7 +20,32 @@ export function fitImage(view, image, zoom = 1, x = 0, y = 0) {
 export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
   const { canvas, input } = run;
   let view, image;
-  let single, pair;
+  let single, pair, previousTap, frame, lift;
+  function stopScroll() {
+    if (frame !== undefined) window.cancelAnimationFrame(frame);
+    frame = undefined;
+  }
+  // A quick flick may add up to three notches. Stop on any new interaction.
+  function glide(gesture, time) {
+    if (gesture?.mode !== 'scroll' || time - gesture.time > 65 ||
+        !window.requestAnimationFrame || window.matchMedia?.('(prefers-reduced-motion: reduce)').matches) return;
+    const speed = Math.hypot(gesture.vx, gesture.vy);
+    if (!(speed > .52)) return;
+    const distance = Math.min(300, speed * 124);
+    let last = 0;
+    const began = performance.now();
+    function step(now) {
+      frame = undefined;
+      const elapsed = now - began;
+      if (signal.aborted || document.hidden || elapsed > 420) return;
+      const t = Math.max(0, Math.min(1, elapsed / 360));
+      const amount = (1 - Math.pow(1 - t, 3)) * distance;
+      if (amount > last) input.scroll((amount - last) * gesture.vx / speed, (amount - last) * gesture.vy / speed);
+      last = amount;
+      if (t < 1) frame = window.requestAnimationFrame(step);
+    }
+    frame = window.requestAnimationFrame(step);
+  }
   let pad = false;
   // Store the pointer in image coordinates. A keyboard resize, pan or rotation
   // cannot change the point a subsequent trackpad tap will click.
@@ -31,12 +56,14 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
     onCursor(pad, x, y);
     return { clientX: view.left + x, clientY: view.top + y };
   }
-  function moveCursor(dx, dy) {
+  function moveCursor(dx, dy, elapsed) {
     const w = image.width * image.scale;
     const h = image.height * image.scale;
     const clamp = value => Math.min(0.5, Math.max(-0.5, value));
     // Slow movement for precision, a longer swipe for crossing the desktop.
-    const gain = Math.min(2.4, 0.72 + Math.hypot(dx, dy) / 10);
+    // Velocity keeps the same feel on 60 Hz and 120 Hz touch panels.
+    const speed = Math.hypot(dx, dy) / Math.max(5, elapsed);
+    const gain = Math.min(2.4, 0.55 + 1.25 * speed);
     cursor.x = clamp(cursor.x + dx * gain / w);
     cursor.y = clamp(cursor.y + dy * gain / h);
     const x = cursor.x * w + image.x;
@@ -60,6 +87,8 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
       (view.width - image.width * image.scale) / 2 - image.x);
   }
   function cancel() {
+    stopScroll();
+    previousTap = lift = undefined;
     if (single?.drag) input.pointerButton(single.last, false);
     single = pair = null;
   }
@@ -85,6 +114,7 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
   signal.addEventListener('abort', () => { observer.disconnect(); cancel(); });
   window.addEventListener('blur', cancel, { signal });
   document.addEventListener('visibilitychange', cancel, { signal });
+  document.addEventListener('pointerdown', stopScroll, { signal, capture: true });
   resize();
 
   // Defer the press until a drag or release. A second finger starting a
@@ -100,15 +130,16 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
   function start(e) {
     if (!image) return;
     e.preventDefault();
+    const prior = previousTap;
     cancel();
     if (Array.from(e.touches).some(t => t.target && !screen.contains(t.target))) return;
     view = screen.getBoundingClientRect();
     if (e.touches.length === 1 && (pad || e.target === canvas)) {
       const at = point(e.touches[0]);
-      single = { at, last: at, finger: at, time: e.timeStamp };
+      single = { at, last: at, finger: at, time: e.timeStamp, movedAt: e.timeStamp, prior };
     } else if (e.touches.length === 2) {
       const origin = fingers(e.touches);
-      pair = { origin, last: origin, initial: image };
+      pair = { origin, last: origin, initial: image, time: e.timeStamp };
     }
   }
   function move(e) {
@@ -126,7 +157,14 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
         } else return;
       }
       if (pair.mode === 'scroll') {
-        input.scroll(last.x - next.x, last.y - next.y);
+        const dx = last.x - next.x;
+        const dy = last.y - next.y;
+        const elapsed = Math.max(6, e.timeStamp - pair.time);
+        const fresh = pair.vx === undefined || elapsed > 65;
+        pair.vx = fresh ? dx / elapsed : .6 * dx / elapsed + .4 * pair.vx;
+        pair.vy = fresh ? dy / elapsed : .6 * dy / elapsed + .4 * pair.vy;
+        pair.time = e.timeStamp;
+        input.scroll(dx, dy);
       } else {
         const scale = Math.min(6, Math.max(1, initial.scale * next.span / origin.span));
         const ratio = scale / initial.scale;
@@ -137,14 +175,16 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
       const at = point(e.touches[0]);
       if (pad) {
         if (!single.moved) {
-          if (Math.hypot(at.clientX - single.at.clientX, at.clientY - single.at.clientY) < 4) return;
+          const threshold = e.timeStamp - single.time >= 350 ? 7 : 4;
+          if (Math.hypot(at.clientX - single.at.clientX, at.clientY - single.at.clientY) < threshold) return;
           single.moved = true;
           if (e.timeStamp - single.time >= 350) {
             input.pointerButton(pointer(), true);
             single.drag = true;
           }
         }
-        single.last = moveCursor(at.clientX - single.finger.clientX, at.clientY - single.finger.clientY);
+        single.last = moveCursor(at.clientX - single.finger.clientX, at.clientY - single.finger.clientY, e.timeStamp - single.movedAt);
+        single.movedAt = e.timeStamp;
         single.finger = at;
         input.pointerMove(single.last);
         return;
@@ -163,23 +203,39 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
       centerCursor();
       pointer();
     }
+    let tap;
     if (single && !single.drag && !single.moved && !e.touches.length) {
       const at = { ...(pad ? pointer() : single.at), button: e.timeStamp - single.time >= 500 ? 2 : 0 };
+      // Preserve native double clicks despite a few pixels of finger jitter.
+      // Each tap is sent immediately, never synthesise an extra click.
+      const prior = single.prior;
+      if (!at.button && !pad && prior && e.timeStamp - prior.time <= 320 &&
+          Math.hypot(at.clientX - prior.clientX, at.clientY - prior.clientY) <= 8) {
+        at.clientX = prior.clientX;
+        at.clientY = prior.clientY;
+      } else if (!at.button && !pad) tap = { ...at, time: e.timeStamp };
       input.pointerButton(at, true);
       input.pointerButton(at, false);
     }
+    const swipe = pair || lift;
     cancel();
+    previousTap = tap;
+    // On a physical touchscreen the two fingers usually lift a few ms apart.
+    if (e.touches.length === 1 && swipe?.mode === 'scroll') lift = swipe;
+    if (!e.touches.length) glide(swipe, e.timeStamp);
   }
   for (const [type, fn] of Object.entries({ touchstart: start, touchmove: move, touchend: end, touchcancel: cancel })) {
     screen.addEventListener(type, fn, { passive: false, signal });
   }
   function setZoom(scale) {
     if (!image) return;
+    cancel();
+    if (scale === 'fill') scale = Math.min(6, Math.max(view.width / image.width, view.height / image.height));
     if (pad) draw(scale, -cursor.x * image.width * scale, -cursor.y * image.height * scale);
     else draw(scale, image.x * scale / image.scale, image.y * scale / image.scale);
   }
   return {
-    resize, setZoom,
+    resize, setZoom, cancel,
     setTrackpad(value) {
       cancel();
       pad = value;
@@ -188,6 +244,7 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
       pointer();
     },
     wheel(dy) {
+      stopScroll();
       if (!image) return;
       input.pointerMove(pad ? pointer() : { clientX: view.left + view.width / 2, clientY: view.top + view.height / 2 });
       input.scroll(0, dy);

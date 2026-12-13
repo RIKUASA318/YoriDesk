@@ -29,11 +29,14 @@ function session(t) {
   const screen = new EventTarget();
   const view = { width: 400, height: 800, top: 0, left: 0 };
   screen.getBoundingClientRect = () => ({ ...view });
-  const sent = [];
+  const sent = [], clicks = [];
   const abort = new AbortController();
   let zoom;
   const input = {
-    pointerButton: (at, down) => sent.push([down ? 'down' : 'up', at.button || 0]),
+    pointerButton(at, down) {
+      if (down) clicks.push([at.clientX, at.clientY]);
+      sent.push([down ? 'down' : 'up', at.button || 0]);
+    },
     pointerMove: at => sent.push(['move', at.clientX, at.clientY]),
     scroll: (x, y) => sent.push(['scroll', x, y]),
   };
@@ -45,7 +48,7 @@ function session(t) {
     Object.defineProperty(event, 'timeStamp', { value: time });
     screen.dispatchEvent(event);
   }
-  return { emit, sent, abort, phone, view, resize, zoom: () => zoom };
+  return { emit, sent, clicks, abort, phone, view, resize, zoom: () => zoom };
 }
 
 test('pinching and lifting fingers separately does not click the peer', t => {
@@ -122,4 +125,56 @@ test('trackpad moves without pressing and supports tap, hold, drag and zoomed sc
   assert.equal(zoom(), 2);
   phone.resize();
   assert.equal(zoom(), 1);
+});
+
+test('double tap tolerates jitter without delaying or adding clicks', t => {
+  const { emit, clicks } = session(t);
+  function tap(x, when) {
+    emit('start', [[x, 380]], when);
+    emit('end', [], when + 45);
+  }
+  tap(118, 0);
+  assert.deepEqual(clicks, [[118, 380]]);
+  tap(123, 160);
+  tap(155, 260);
+  tap(159, 680);
+  assert.deepEqual(clicks, [[118, 380], [118, 380], [155, 380], [159, 380]]);
+});
+
+test('a two-finger flick coasts only after both fingers lift and stops on new input', t => {
+  const { emit, sent, abort } = session(t);
+  let frame;
+  window.matchMedia = () => ({ matches: false });
+  window.requestAnimationFrame = fn => { frame = fn; return 1; };
+  window.cancelAnimationFrame = () => { frame = undefined; };
+  function flick() {
+    emit('start', [[170,410],[230,410]], 0);
+    emit('move', [[170,320],[230,320]], 45);
+    emit('end', [[230,320]], 50);
+    assert.equal(frame, undefined);
+    emit('end', [], 63);
+  }
+  flick();
+  frame(performance.now() + 50);
+  assert.equal(sent.at(-1)[0], 'scroll');
+  assert.ok(sent.at(-1)[2] > 0 && sent.at(-1)[2] < 300);
+  emit('start', [[170,350]], 140);
+  assert.equal(frame, undefined);
+  emit('cancel', []);
+  window.matchMedia = () => ({ matches: true });
+  flick();
+  assert.equal(frame, undefined);
+  window.matchMedia = () => ({ matches: false });
+  flick();
+  abort.abort();
+  assert.equal(frame, undefined);
+});
+
+test('fill zoom covers a portrait viewport and can be reset without remote input', t => {
+  const { phone, zoom, sent } = session(t);
+  phone.setZoom('fill');
+  assert.equal(zoom(), 800 / 225);
+  phone.setZoom(1);
+  assert.equal(zoom(), 1);
+  assert.deepEqual(sent, []);
 });

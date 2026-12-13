@@ -29,11 +29,18 @@ for (const app of ['mobile', 'desktop']) {
     // Only phones fetch the app shell. Keep iOS safe areas even before a session starts.
     page = page.replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"')
       .replace('data-app="mobile"', 'data-app="mobile" class="app-loading"')
-      .replace('control.js?v=', 'control.js?v=mobile2-')
-      .replace('</head>', `  <link rel="stylesheet" data-theme href="./home.css?v=2">
-  <link rel="modulepreload" data-home href="./home.mjs?v=2">
+      .replace('control.js?v=', 'control.js?v=mobile3-')
+      .replace('</head>', `  <script>
+    try {
+      const look = localStorage.getItem('yoridesk-mobile-theme');
+      const dark = look === 'dark' || (look !== 'light' && matchMedia('(prefers-color-scheme: dark)').matches);
+      document.documentElement.dataset.look = dark ? 'dark' : 'light';
+    } catch {}
+  </script>
+  <link rel="stylesheet" data-theme href="./home.css?v=3">
+  <link rel="modulepreload" data-home href="./home.mjs?v=3">
 </head>`);
-    for (const file of ['home.mjs', 'home.css', 'devices.svg']) {
+    for (const file of ['home.mjs', 'mobile-ui.mjs', 'home.css', 'devices.svg']) {
       copyFileSync('pwa/' + file, dir + '/' + file);
     }
   }

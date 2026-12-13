@@ -29,7 +29,7 @@ test('phone and desktop launch pages have disjoint app identities and worker dir
       assert.match(page, /viewport-fit=cover/);
       assert.match(page, /data-home href="\.\/home\.mjs\?/);
       assert.match(page, /data-theme href="\.\/home\.css\?/);
-      for (const file of ['home.mjs', 'home.css', 'devices.svg']) {
+      for (const file of ['home.mjs', 'mobile-ui.mjs', 'home.css', 'devices.svg']) {
         assert.deepEqual(readFileSync(join(dir, file)), readFileSync(new URL('pwa/' + file, import.meta.url)));
       }
     } else {
@@ -65,4 +65,15 @@ test('device routing handles an iPhone in landscape, iPad, Android and a narrow 
   assert.equal(redirect('mobile', 'Windows'), base + 'desktop/#install');
   assert.equal(redirect('desktop', 'Windows'), undefined);
   assert.equal(redirect('mobile', 'Windows', '', 0, true), undefined);
+});
+
+test('phone search accepts grouped IDs, mixed case and full-width digits', async () => {
+  const { filterDevices } = await import('./pwa/mobile-ui.mjs');
+  const ids = ['123456789', '1234567890', '888111888'];
+  const aliases = new Map([[ids[0], 'My Mac'], [ids[2], '办公室']]);
+  assert.deepEqual(filterDevices(ids, aliases, '１２３ ４５６ ７８９０'), [ids[1]]);
+  assert.deepEqual(filterDevices(ids, aliases, 'mymAC'), [ids[0]]);
+  assert.deepEqual(filterDevices(ids, aliases, '办公室'), [ids[2]]);
+  assert.deepEqual(filterDevices(ids, aliases, '77'), []);
+  assert.deepEqual(filterDevices(ids, aliases, ''), ids);
 });

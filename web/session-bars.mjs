@@ -84,3 +84,51 @@ export function phoneBar(stage, handle, signal) {
   schedule();
   return schedule;
 }
+
+// A detached toolbar is always constrained to the safe area. The peer label
+// doubles as a drag handle so none of the remote canvas has to intercept drags.
+export function movableBar(stage, bar, dock, signal) {
+  const grip = bar.querySelector('.session-left');
+  let point, drag;
+  function place(x, y) {
+    const box = stage.getBoundingClientRect();
+    const area = getComputedStyle(stage);
+    const px = name => parseFloat(area[name]) || 0;
+    const minX = box.left + px('paddingLeft') + 4;
+    const minY = box.top + px('paddingTop') + 4;
+    const maxX = Math.max(minX, box.right - px('paddingRight') - bar.offsetWidth - 4);
+    const maxY = Math.max(minY, box.bottom - px('paddingBottom') - bar.offsetHeight - 4);
+    const left = Math.max(minX, Math.min(maxX, x ?? minX + point.x * (maxX - minX)));
+    const top = Math.max(minY, Math.min(maxY, y ?? minY + point.y * (maxY - minY)));
+    bar.style.left = left - box.left + 'px';
+    bar.style.top = top - box.top + 'px';
+    point = { x: (left - minX) / Math.max(1, maxX - minX), y: (top - minY) / Math.max(1, maxY - minY) };
+  }
+  function reset() {
+    drag = point = null;
+    bar.classList.remove('floating');
+    bar.style.removeProperty('left');
+    bar.style.removeProperty('top');
+  }
+  const observer = new ResizeObserver(() => {
+    if (point && bar.offsetWidth && !drag) place();
+  });
+  observer.observe(stage);
+  observer.observe(bar);
+  signal.addEventListener('abort', () => { observer.disconnect(); reset(); });
+  dock.addEventListener('click', reset, { signal });
+  grip.addEventListener('pointerdown', e => {
+    if (!e.isPrimary || e.button !== 0) return;
+    const bounds = bar.getBoundingClientRect();
+    drag = { id: e.pointerId, x: e.clientX, y: e.clientY, dx: e.clientX - bounds.left, dy: e.clientY - bounds.top };
+    grip.setPointerCapture(e.pointerId);
+  }, { signal });
+  grip.addEventListener('pointermove', e => {
+    if (e.pointerId !== drag?.id) return;
+    if (!point && Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 8) return;
+    bar.classList.add('floating');
+    place(e.clientX - Math.min(drag.dx, grip.offsetWidth), e.clientY - drag.dy);
+  }, { signal });
+  grip.addEventListener('lostpointercapture', () => { drag = null; }, { signal });
+  return reset;
+}

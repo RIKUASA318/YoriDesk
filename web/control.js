@@ -536,7 +536,8 @@ async function signIn(provider) {
       pendingLogin = undefined;
       accountMessage = 'accountSuccess';
       renderAccount();
-      (deviceInput.value ? passwordInput : deviceInput).focus();
+      if (phoneHome) phoneHome.afterLogin();
+      else (deviceInput.value ? passwordInput : deviceInput).focus();
       return;
     }
   } catch {
@@ -587,7 +588,7 @@ function renderServerPanel() {
 function loadRecent() {
   try {
     const arr = JSON.parse(localStorage.getItem(RECENT_KEY) || '[]');
-    if (Array.isArray(arr)) return arr.filter(x => /^\d{6,16}$/.test(x)).slice(0, 6);
+    if (Array.isArray(arr)) return arr.filter(x => typeof x === 'string' && /^\d{6,16}$/.test(x)).slice(0, 6);
   } catch { /* ignore */ }
   return [];
 }
@@ -860,6 +861,7 @@ function dockEndButton(inSession) {
 
 function finish(run, message, tone = 'idle') {
   if (current !== run) return;
+  clearTimeout(run.pathTimer);
   run.phone?.dispose();
   run.disposeBar?.();
   current = undefined;
@@ -910,19 +912,56 @@ window.addEventListener('offline', () => {
   const run = current;
   if (!run?.session || run.offline) return;
   run.offline = true;
+  if (phoneHome) {
+    clearTimeout(run.pathTimer);
+    run.phone?.networkOffline(true);
+    run.input?.setEnabled(false);
+  }
   run.live.network.reset();
   updateStatsText(run);
-  showToast(t('statusOffline'));
+  if (!phoneHome) showToast(t('statusOffline'));
 });
+
+function refreshPath(run) {
+  if (current !== run || run.offline || !run.session) return;
+  if (phoneHome) {
+    clearTimeout(run.pathTimer);
+    if (document.hidden) {
+      run.needsRefresh = true;
+      return;
+    }
+    run.needsRefresh = false;
+  }
+  run.rate.resetPath();
+  run.live.resume();
+  updateStatsText(run);
+}
 window.addEventListener('online', () => {
   const run = current;
   if (!run?.session || !run.offline) return;
   run.offline = false;
-  run.rate.resetPath();
-  run.live.resume();
-  updateStatsText(run);
-  showToast(t('statusResuming'));
+  if (phoneHome) {
+    run.phone?.networkOffline(false);
+    run.input?.setEnabled(true);
+  }
+  refreshPath(run);
+  if (!run.needsRefresh) showToast(t('statusResuming'));
 });
+// Some mobile browsers switch between Wi-Fi and cellular without going offline.
+// Ignore bandwidth fluctuations, and combine rapid path changes into one refresh.
+if (app === 'mobile' && navigator.connection) {
+  const connection = navigator.connection;
+  let route = connection.type || connection.effectiveType;
+  connection.addEventListener?.('change', () => {
+    const next = connection.type || connection.effectiveType;
+    if (route === next) return;
+    route = next;
+    const run = current;
+    if (!run?.phone || run.offline || !next || next === 'none') return;
+    clearTimeout(run.pathTimer);
+    run.pathTimer = setTimeout(() => refreshPath(run), 400);
+  });
+}
 // Restore only the existing authenticated session. A dead socket still goes
 // through finish() and a new connection requires explicit user action.
 document.addEventListener('visibilitychange', () => {
@@ -938,11 +977,7 @@ document.addEventListener('visibilitychange', () => {
       if (run.phone) run.audio?.setMuted(false);
       run.audioPlayer?.resume();
     }
-    if (!run.offline && elapsed >= 1000) {
-      run.rate.resetPath();
-      run.live.resume();
-      updateStatsText(run);
-    }
+    if (elapsed >= 1000 || run.needsRefresh) refreshPath(run);
   }
 });
 
@@ -1187,6 +1222,10 @@ form.onsubmit = async event => {
     get('account-status').className = 'error';
     get('account').scrollIntoView({ block: 'center' });
     get('providers').querySelector('button').focus();
+    return;
+  }
+  if (phoneHome && !navigator.onLine) {
+    setStatus(t('errTransport'), 'error');
     return;
   }
   const peerId = deviceInput.value.replace(/\s+/g, '');
@@ -1449,6 +1488,13 @@ if (app === 'mobile') {
     if (module) {
       phoneHome = module.mountHome({
         t, lang, formatDeviceId, pastedDeviceId, loadRecent, setStatus,
+        removeRecent(id) {
+          try {
+            if (!id) localStorage.removeItem(RECENT_KEY);
+            else localStorage.setItem(RECENT_KEY, JSON.stringify(loadRecent().filter(value => value !== id)));
+            return true;
+          } catch { return false; }
+        },
         prefs: () => serverPrefs,
         usePublic: () => saveServerPrefs({ ...serverPrefs, mode: 'public' }),
       });
