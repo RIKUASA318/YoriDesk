@@ -253,10 +253,11 @@ a:hover { text-decoration: underline; }
   font-weight: 700;
   cursor: pointer;
   border: 1px solid transparent;
-  transition: transform 0.18s var(--ease-out), background 0.18s ease, border-color 0.18s ease, color 0.18s ease;
+  transition: transform 0.18s var(--ease-out), background-color 0.18s ease, box-shadow 0.18s ease;
 }
 .btn svg { flex: none; }
 .btn:hover { text-decoration: none; transform: translateY(-1px); }
+.btn:active { transform: scale(0.98); transition-duration: 0.08s; }
 
 .cta-row .btn:focus-visible {
   outline: 3px solid var(--purple);
@@ -273,10 +274,16 @@ a:hover { text-decoration: underline; }
 .btn-web {
   background: var(--purple);
   color: #fff;
-  box-shadow: 0 6px 16px rgba(91, 63, 209, 0.22);
+  box-shadow: 0 5px 16px rgba(91, 63, 209, 0.14);
 }
-.btn-web:hover { background: #4c32bd; }
-.btn-web:active { background: #40299f; transform: none; }
+.btn-web:hover {
+  background: #4c32bd;
+  box-shadow: 0 6px 18px rgba(91, 63, 209, 0.18);
+}
+.btn-web:active {
+  background: #40299f;
+  box-shadow: 0 2px 7px rgba(91, 63, 209, 0.11);
+}
 
 /* Plain non-clickable x64 annotation */
 .hero-note {
