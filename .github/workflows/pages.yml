@@ -15,6 +15,7 @@ on:
   workflow_dispatch: {}
 
 permissions:
+  actions: read
   contents: read
   pages: write
   id-token: write
@@ -61,8 +62,24 @@ jobs:
       - name: Check generated site before upload
         run: python3 security/scan.py files _site
       - uses: actions/configure-pages@v5
-      - uses: actions/upload-pages-artifact@v3
+      - id: site
+        uses: actions/upload-pages-artifact@v3
         with:
           path: _site
+      # Pages lists artifacts immediately and fails if upload metadata is still propagating.
+      - name: Wait for the uploaded site to appear in this run
+        env:
+          GH_TOKEN: ${{ github.token }}
+          SITE_ID: ${{ steps.site.outputs.artifact_id }}
+        run: |
+          for delay in 3 4 6 10 15 20; do
+            sleep "$delay"
+            if gh api "repos/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID/artifacts?name=github-pages" \
+              --jq '.artifacts[] | select(.expired == false) | .id' | grep -Fxq "$SITE_ID"; then
+              exit 0
+            fi
+          done
+          echo "::error::Pages artifact $SITE_ID was not listed for run $GITHUB_RUN_ID"
+          exit 1
       - id: deployment
         uses: actions/deploy-pages@v4
