@@ -80,6 +80,15 @@ jobs:
           brew install gnu-sed
           command -v pkg-config || brew install pkg-config
           echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> "$GITHUB_PATH"
+      # The pinned AOM port looks up NASM even on arm64. Its flags require 2.x.
+      - name: Install verified NASM 2.16.03
+        working-directory: ${{ runner.temp }}
+        run: |
+          curl -fsSL --retry 3 -o nasm.zip https://www.nasm.us/pub/nasm/releasebuilds/2.16.03/macosx/nasm-2.16.03-macosx.zip
+          echo '0d29bcd8a5fc617333f4549c7c1f93d1866a4a0915c40359e0a8585bb1a5aa75  nasm.zip' | shasum -a 256 -c -
+          unzip -q nasm.zip
+          echo "$RUNNER_TEMP/nasm-2.16.03" >> "$GITHUB_PATH"
+          ./nasm-2.16.03/nasm --version
       - uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
         with:
           vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
