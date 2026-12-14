@@ -1,0 +1,161 @@
+/* Laptop and desktop sessions keep the physical keyboard and mouse on the canvas. */
+.desktop-session { --session-bg: #080810; color-scheme: dark; }
+.desktop-session #screen canvas { background: #080810; }
+.desktop-session .session-bar {
+  background: #19192a; padding: 6px 14px; gap: 10px; border-color: #ffffff13;
+  color: #f1f0fc; user-select: none; flex-wrap: nowrap;
+}
+.desktop-session .session-center { gap: 3px; flex-wrap: nowrap; }
+.desktop-session .peer-info {
+  display: grid; text-align: left; gap: 1px; padding: 4px 10px; border-radius: 10px;
+  font: inherit; color: inherit; background: none; cursor: pointer; border: 0;
+}
+.desktop-session .session-peer { gap: 8px; font-size: 13px; letter-spacing: .03em; }
+.desktop-session .session-stats {
+  display: block; padding: 0 0 0 16px; background: none; color: #bbb9d3;
+  font-size: 12px; line-height: 1.4; font-family: inherit; white-space: nowrap; font-variant-numeric: tabular-nums;
+}
+.desktop-session.offline .live-dot { background: #ffaf61; box-shadow: none; }
+.desktop-session .session-bar .tb-btn {
+  border: 0; background: transparent; color: #e2e0f0; font-size: 13px; height: 36px;
+  white-space: nowrap; padding: 0 10px; justify-content: center; border-radius: 10px; gap: 7px;
+}
+.desktop-session .tb-btn::before {
+  content: ''; display: block; width: 18px; height: 18px; flex: none; background: currentColor;
+  mask: var(--glyph) center/contain no-repeat; -webkit-mask: var(--glyph) center/contain no-repeat;
+}
+.desktop-session .tb-select { max-width: 128px; height: 36px; border-radius: 10px; }
+.desktop-session .session-bar #end { color: #ffacbb; background: #f3557019; padding-inline: 13px; }
+.desktop-session .session-bar #end:hover { background: #ab304b; color: #fff; }
+.desktop-session .session-bar .tb-btn.active { color: #d3c4ff; background: #44358170; }
+.desktop-session .session-bar .tb-btn:is(:hover:not(:disabled),[aria-expanded=true]),
+.desktop-session .peer-info:hover, .menu-icon:hover, .shortcut:hover,
+.desktop-session .tool-tile:hover:not(:disabled) { background: #ffffff14; color: #fff; }
+.desktop-session .session-bar .tb-btn[aria-expanded=true] { background: #463588; }
+.desktop-session button:disabled { opacity: .42; cursor: default; }
+.desktop-session button:focus-visible, .handset-files button:focus-visible { outline: 2px solid #c4b1ff; outline-offset: -2px; }
+.desktop-session .session-bar .tb-popover {
+  top: calc(100% + 12px); padding: 12px 16px 16px; border-radius: 19px; outline: 0;
+  background: #212035; border-color: #ffffff20; box-shadow: 0 16px 56px #07051e50,0 3px 12px #08061925;
+  scrollbar-width: thin; scrollbar-color: #5e5876 transparent;
+}
+.desktop-session #quality-menu, .desktop-session #tools-menu, .desktop-session #keys-menu {
+  width: min(412px, 100vw - 16px);
+}
+.desktop-session #fit-menu { width: min(236px, 100vw - 16px); }
+.desktop-head { display: flex; align-items: center; margin: -4px -5px 7px 1px; gap: 6px; }
+.desktop-head strong { margin-right: auto; font-size: 16px; }
+.desktop-head .menu-icon {
+  border: none; border-radius: 10px; display: grid; place-items: center;
+  width: 34px; height: 34px; background: transparent; color: #c5c1db; cursor: pointer;
+}
+.desktop-head svg { width: 18px; height: 18px; }
+.desktop-session :is(.qpanel .segments button,.qtabs button) { min-height: 38px; }
+.desktop-session .qpanel .qstats { margin-bottom: -8px; }
+.desktop-session .phone-options { padding-bottom: 0; }
+.desktop-session .phone-options button { font-size: 14px; min-height: 48px; }
+.desktop-session #fit-menu [aria-pressed=true] { background: #403571; color: #fff; }
+.desktop-session #fit-menu [aria-pressed=true]::after { content: '✓'; color: #d3c5ff; }
+.desktop-session #fit-menu button.tb-menu-item { padding: 9px 12px; }
+.desktop-session #screen { container-type: size; }
+.desktop-session #screen.desktop-zoom {
+  align-items: flex-start; justify-content: flex-start; overflow: auto; overscroll-behavior: contain;
+}
+.desktop-session #screen.desktop-zoom canvas {
+  max-width: none; max-height: none;
+  width: min(100cqw * var(--magnification), 100cqh * var(--magnification) * var(--display-ratio));
+  height: auto; margin: auto; flex-shrink: 0;
+}
+.desktop-session #screen.scale-original canvas { flex-shrink: 0; margin: auto; }
+.desktop-session .phone-options strong { overflow-wrap: anywhere; }
+.desktop-tiles, .desktop-shortcuts { display: grid; gap: 8px; }
+.desktop-tiles { grid-template-columns: repeat(auto-fit, minmax(min(100px, 30%), 1fr)); }
+.desktop-shortcuts { grid-template-columns: repeat(3, minmax(0,1fr)); gap: 6px; margin: 4px 0; }
+.shortcut, .tool-tile, .desktop-modes button {
+  display: flex; align-items: center; justify-content: center; gap: 5px;
+  background: #ffffff0b; border: 1px solid #ffffff09; border-radius: 12px;
+  padding: 9px 4px; color: inherit; font: inherit; font-size: 13px; line-height: 1.32; cursor: pointer;
+  overflow-wrap: anywhere;
+}
+.shortcut, .tool-tile { flex-direction: column; }
+.shortcut { min-height: 56px; }
+.shortcut small { font-size: 11px; color: #bdb3e9; }
+.tool-tile { min-height: 74px; gap: 9px; }
+.tool-tile svg, .desktop-modes svg { color: #c2b3ff; }
+.desktop-modes button {
+  margin-top: 9px; padding: 11px 8px; width: 100%; justify-content: start; gap: 10px;
+}
+.desktop-modes button::after {
+  content: ''; width: 36px; height: 22px; border-radius: 13px; margin-left: auto;
+  background: radial-gradient(circle at 11px, white 7.5px, transparent 8.5px) #585670;
+}
+.desktop-modes button[aria-pressed=true]::after { background: radial-gradient(circle at 25px, white 7.5px, transparent 8.5px) #7755e7; }
+.desktop-session .watch-label {
+  color: #ffd094; padding: 4px 12px; font-size: 12px; border-radius: 10px; background: #171626c9;
+  position: absolute; bottom: 14px; left: 50%; transform: translateX(-50%); z-index: 2; pointer-events: none;
+}
+.desktop-session .drawer-pane .drawer-row .btn { flex: 1; font-size: 13px; white-space: normal; padding: 7px; }
+.desktop-session .side-drawer { width: min(370px, 93vw); }
+.desktop-session .drawer-pane { scrollbar-width: thin; }
+@media (max-width: 1430px) {
+  .desktop-session .session-bar .tb-btn { padding-inline: 7px; gap: 5px; }
+}
+@media (max-width: 1320px) and (min-width: 1025px) {
+  .desktop-session .session-center:has(.tb-select:not([hidden])) .tb-btn { font-size: 0; width: 38px; gap: 0; }
+}
+@media (max-width: 1180px) and (min-width: 1025px), (max-width: 860px) {
+  .desktop-session .session-center .tb-btn { font-size: 0; width: 38px; gap: 0; }
+  .desktop-session .session-center .tb-btn::before { width: 19px; height: 19px; }
+}
+@media (max-width: 1024px) {
+  .desktop-session .session-bar { flex-wrap: wrap; }
+  .desktop-session .session-center { justify-content: center; flex-wrap: wrap; }
+  .desktop-session .peer-info { display: flex; align-items: center; }
+  .desktop-session .session-stats { padding-left: 6px; }
+}
+@media (max-width: 580px) {
+  .desktop-session .session-bar { padding-inline: 6px; }
+  .desktop-session .session-center .tb-btn { width: 31px; padding-inline: 2px; }
+  .desktop-session .peer-info { display: grid; padding-left: 3px; }
+  .desktop-session .session-stats { padding-left: 16px; }
+  .desktop-session .session-bar .tb-popover { padding-inline: 10px; }
+  .desktop-session .qlevels { gap: 3px; }
+  .desktop-session .qlevels small, .desktop-session .qpanel .qstats { font-size: 10px; }
+}
+
+/* Keep the device code in reach on short laptop windows. */
+html:not([data-app=mobile]) .card-head { align-items: center; justify-content: space-between; margin-bottom: 18px; }
+html:not([data-app=mobile]) .card-head h1 { font-size: clamp(23px, 2vw, 28px); }
+html:not([data-app=mobile]) .card-icon { order: 1; flex-basis: 105px; height: 74px; background: url('devices.svg') right center/contain no-repeat; }
+html:not([data-app=mobile]) .card-icon svg { display: none; }
+html:not([data-app=mobile]) #device { font-family: inherit; font-size: 23px; letter-spacing: .065em; font-variant-numeric: tabular-nums; }
+html:not([data-app=mobile]) #device:focus { border-color: var(--primary); }
+.desktop-paste {
+  width: auto; white-space: nowrap;
+  display: inline-flex; align-items: center; gap: 5px; color: var(--primary); background: var(--primary-soft);
+  border-radius: 10px; padding: 7px 11px; font: inherit; font-size: 13px; font-weight: 600;
+}
+.desktop-paste svg { width: 16px; height: 16px; }
+.desktop-paste:hover { color: #4321cb; background: #e7e2ff; }
+html:not([data-app=mobile]) #connect { border-radius: 24px; }
+html:not([data-app=mobile]) #start { border-radius: 13px; min-height: 50px; }
+html:not([data-app=mobile]) .recent-chip { border-radius: 12px; padding: 9px 13px; font-variant-numeric: tabular-nums; }
+@media (max-height: 810px) {
+  html:not([data-app=mobile]) body:not(.in-session) main { padding-top: 20px; }
+  html:not([data-app=mobile]) #connect { padding-block: 18px; }
+  html:not([data-app=mobile]) .card-head { margin-bottom: 12px; }
+  html:not([data-app=mobile]) .card-icon { height: 62px; }
+}
+@media (max-width: 480px) {
+  html:not([data-app=mobile]) .card-icon { display: none; }
+  html:not([data-app=mobile]) #device { font-size: 18px; letter-spacing: 0; }
+  .desktop-paste { padding-inline: 6px; }
+  .desktop-paste svg { display: none; }
+}
+@media (max-height: 475px) {
+  .desktop-session .session-bar .tb-popover { top: calc(100% + 6px); padding-block: 8px; }
+  .desktop-session .qpanel .qstats { min-height: 36px; margin: 8px 0 0; }
+  .desktop-session .qtabs { margin-block: 4px 7px; }
+  .desktop-session .qbody { --row: 50px; }
+  .desktop-session .qest { margin-block: 6px; }
+}

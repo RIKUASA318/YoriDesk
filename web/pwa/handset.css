@@ -45,7 +45,8 @@ html.app-ready:has(#session-stage.handset) { --session-bg: #000; }
     background: rgb(0 0 0 / 67%); box-shadow: none; border: 0;
     touch-action: none;
   }
-  .handset .session-bar:not(.floating) :is(.session-left, #phone-hide) { display: none; }
+  .handset .session-bar:not(.floating) .session-left,
+  .handset .session-bar:not(.floating) #phone-hide { display: none; }
   .handset .session-bar:not(.floating) :is(.session-right, .phone-actions) {
     width: 100%; gap: 0; justify-content: center;
   }
@@ -89,23 +90,6 @@ html.app-ready:has(#session-stage.handset) { --session-bg: #000; }
 .handset .phone-modes button { font-size: 14px; line-height: 1.25; min-width: 0; }
 .handset #clip-pane .drawer-row { gap: 5px; }
 .handset #clip-pane .drawer-row .btn { flex: 1; padding-inline: 5px; line-height: 1.2; white-space: normal; }
-.handset .phone-options { display: grid; gap: 8px; padding: 7px 0; }
-.phone-options strong { font-size: 14px; margin: 6px; }
-.phone-options button {
-  display: flex; align-items: center; min-height: 54px; gap: 12px; padding: 10px 14px;
-  font: inherit; font-size: 15px; text-align: left; color: inherit; background: #ffffff0e;
-  border: 1px solid #ffffff09; border-radius: 14px; line-height: 1.45;
-}
-.phone-options button:active { background: #493990; }
-.phone-options button svg { color: #bfb1ff; flex: none; }
-.phone-options button.danger, .phone-options button.danger svg { color: #ffacbb; }
-.phone-options button span { flex: 1; }
-.phone-options button small { display: block; margin-top: 3px; font-size: 12px; color: #bdbcd1; }
-.phone-options p { color: #c9c8df; margin: 1px 6px 6px; font-size: 13px; line-height: 1.55; }
-.phone-options [role=switch] i { width: 43px; height: 26px; padding: 3px; background: #56556b; border-radius: 14px; }
-.phone-options [role=switch] i::before { content: ''; display: block; width: 20px; height: 20px; background: white; border-radius: 50%; }
-.phone-options [aria-checked=true] i { background: #6850db; }
-.phone-options [aria-checked=true] i::before { transform: translateX(17px); }
 @media (orientation: portrait) {
   .handset .phone-card { padding-bottom: max(10px, var(--safe-bottom)); }
   .handset .phone-main .tb-btn { min-height: clamp(62px, 9dvh, 80px); }
@@ -219,54 +203,6 @@ html.app-ready:has(#session-stage.handset) { --session-bg: #000; }
   .handset .phone-main .tb-btn::before { width: 18px; height: 18px; }
 }
 
-/* One transfer dialog for device details and an ongoing desktop session. */
-.handset-files {
-  color-scheme: dark; margin: auto; border: 1px solid #ffffff1c; border-radius: 22px;
-  color: #f4f3ff; background: #201f33; box-shadow: 0 12px 45px #0005;
-  padding: 12px 18px 18px; width: min(440px, 100% - 28px);
-  top: var(--visible-top,0px);
-  bottom: calc(100dvh - var(--visible-height,100dvh) - var(--visible-top,0px));
-  max-height: calc(var(--visible-height,100dvh) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 20px);
-  overflow: auto; overscroll-behavior: contain;
-}
-.handset-files::backdrop { background: #0807199e; }
-.handset-files :is(header,.transfer-tools,.transfer-list button) { display: flex; gap: 10px; align-items: center; }
-.handset-files header { margin-bottom: 10px; }
-.handset-files header strong { font-size: 18px; margin-right: auto; }
-.handset-files small, .handset-files p { font-size: 13px; color: #c6c4dd; overflow-wrap: anywhere; }
-.handset-files p { line-height: 1.55; margin: 10px 0; }
-.handset-files p:empty { display: none; }
-.handset-files :is(button,a,input) {
-  display: flex; align-items: center; justify-content: center; text-decoration: none;
-  font: inherit; cursor: pointer; color: inherit; background: #ffffff0d;
-  border: 0; border-radius: 12px; padding: 0 12px; min-height: 44px;
-}
-.handset-files header button { font-size: 22px; background: transparent; width: 44px; margin-right: -8px; }
-.handset-files :is(input,form button,progress) { width: 100%; }
-.handset-files input { font-size: 16px; margin-bottom: 14px; background: #12111f; }
-.handset-files .primary { background: #6046ce; color: #fff; }
-.handset-files :disabled { opacity: .45; }
-.transfer-tools { margin-block: 12px; font-size: 14px; }
-.transfer-tools button { min-width: 44px; }
-.transfer-tools .primary { flex: 1; }
-.transfer-list { max-height: 40dvh; overflow: auto; border-radius: 14px; }
-.transfer-list button { width: 100%; justify-content: space-between; text-align: left; border-radius: 0; border-bottom: 1px solid #ffffff0e; }
-.transfer-list span { overflow-wrap: anywhere; font-size: 14px; }
-.transfer-list small { flex: none; }
-.handset-files :is(button, a):active { background: #493990; }
-
-/* Phone stream quality. Keep equal hit areas and the same panel height when
-   toggling between target presets and the slider. */
-.qpanel button {
-  display: flex; align-items: center; justify-content: center; border: 0; padding: 0;
-  min-width: 0; background: transparent; color: inherit; font: inherit; font-weight: 500;
-  cursor: pointer; border-radius: 11px; line-height: 1.22;
-}
-.qpanel button:active { filter: brightness(1.2); }
-.qpanel button:focus-visible { outline: 2px solid #c7bcff; outline-offset: -3px; }
-.qpanel .segments [aria-disabled=true] { opacity: .56; }
-.qpanel .qcolor [aria-disabled=true] { cursor: help; }
-.qpanel svg { flex: none; }
 .handset .show-quality .phone-content { scrollbar-width: none; }
 .handset .show-quality .session-toast { top: max(12px, var(--safe-top)); bottom: auto; }
 @media (orientation: landscape) {
@@ -281,39 +217,6 @@ html.app-ready:has(#session-stage.handset) { --session-bg: #000; }
 }
 .handset .show-quality .phone-card { padding-inline: 18px; padding-bottom: max(10px,calc(var(--safe-bottom) - 14px)); background: linear-gradient(151deg,#232239,#1e1e32 56%); }
 .handset .show-quality .phone-card .phone-head { margin-left: 1px; margin-bottom: 5px; padding-bottom: 0; }
-.qpanel { font-size: 14px; font-variant-numeric: tabular-nums; }
-.qpanel .segments { display: grid; margin: 0; gap: 3px; background: #131325; padding: 3px; border-radius: 14px; }
-.qpanel .segments button { gap: 3px; white-space: nowrap; min-height: 44px; font-size: 14px; color: #ccccde; }
-.qpanel .segments button[aria-pressed=true] { background: linear-gradient(110deg,#604bce,#5943be); color: white; box-shadow: inset 0 1px #ffffff18; }
-.qtabs svg { height: 18px; width: 18px; color: inherit; }
-.qfps button span { font-size: 11px; opacity: .85; }
-.qtabs { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); position: relative; margin: 10px 0 12px; box-shadow: inset 0 -1px #ffffff16; }
-.qpanel .qtabs button { color: #a9a8bf; position: relative; border-radius: 10px 10px 0 0; font-size: 14px; min-height: 45px; gap: 6px; }
-.qpanel .qtabs [aria-pressed=true] { color: #c4b4ff; font-weight: 600; }
-.qtabs [aria-pressed=true]:after { content: ""; height: 3px; width: 72px; border-radius: 4px 4px 1px 1px; background: #a78cff; position: absolute; bottom: 0; left: 50%; transform: translateX(-50%); }
-.qbody { --row: 62px; min-height: var(--row); }
-.qlevels { display: grid; grid-template-columns: repeat(5,minmax(0,1fr)); gap: 7px; }
-.qpanel .qlevels button { min-height: var(--row); flex-direction: column; gap: 5px; background: #2d2c43; box-shadow: inset 0 0 0 1px #ffffff0a; border-radius: 13px; color: #eeeefa; line-height: 1.2; font-size: 14px; }
-.qlevels small { font-size: 11px; color: #adacc7; font-weight: 400; white-space: nowrap; }
-.qpanel .qlevels button[aria-pressed=true] { box-shadow: inset 0 0 0 1.5px #a48cff; background: #403574; color: #fff; font-weight: 600; }
-.qlevels button[aria-pressed=true] small { color: #e3dcff; }
-.qslider { display: flex; align-items: center; gap: 8px; background: #2b2a42; border: 1px solid #ffffff0b; height: var(--row); border-radius: 14px; padding: 0 11px 0 3px; }
-.qpanel .qslider button { height: 44px; width: 44px; flex: none; color: #ece9ff; background: radial-gradient(circle at center,#41405a 15px,transparent 16px); }
-.qslider button:disabled { opacity: .4; }
-.qslider button svg { width: 18px; height: 18px; stroke-width: 2; }
-#qnum { width: 74px; font-weight: 600; color: #d5c8ff; white-space: nowrap; text-align: center; font-size: 14px; }
-#qrange { display: block; flex: 1; min-width: 0; width: 0; cursor: pointer; touch-action: pan-y; height: 44px; margin: 0; padding: 0; -webkit-appearance: none; appearance: none; background: transparent; }
-#qrange::-webkit-slider-runnable-track { background: linear-gradient(to right,#967eff var(--pos),#53516b var(--pos)); height: 6px; border-radius: 6px; }
-#qrange::-webkit-slider-thumb { -webkit-appearance: none; width: 21px; height: 21px; background: white; box-shadow: 0 0 0 4px #b79fff22,0 1px 5px #1009375e; border-radius: 50%; margin-top: -7.5px; }
-#qrange:focus-visible { outline: 1px solid #c9b5ff; }
-.qest { display: flex; align-items: center; gap: 6px; margin: 10px 2px 13px; font-size: 12px; color: #b6b5ce; line-height: 18px; }
-.qest svg { width: 15px; height: 15px; color: #b9a8f7; }
-.qcolor { display: flex; align-items: center; justify-content: space-between; }
-.qcolor .segments { width: 100%; grid-template-columns: repeat(2,minmax(0,1fr)); }
-.qpanel .qstats { min-height: 44px; margin: 13px 0 0; width: 100%; font-size: 12px; justify-content: space-between; border-radius: 0; padding: 0 4px; font-weight: 400; box-shadow: inset 0 1px #ffffff15; color: #c1c0d9; white-space: nowrap; gap: 3px; }
-.qstats i { flex: none; width: 3px; height: 3px; background: #7e7d99; border-radius: 50%; }
-.qstats svg { width: 15px; height: 15px; color: #adabc6; }
-.qstats svg:first-child { color: #51dcbc; stroke-width: 3; width: 16px; height: 16px; }
 @media (max-width: 390px), (orientation: landscape) {
   .handset .show-quality .phone-card { padding-inline: 13px; }
   .qpanel .segments button, .qpanel .qlevels button, .qpanel .qtabs button { font-size: 13px; }
@@ -353,8 +256,6 @@ html.app-ready:has(#session-stage.handset) { --session-bg: #000; }
   .qlevels small { font-size: 9.5px; }
   .qest { font-size: 11px; }
 }
-.qfps .segments { width: 100%; grid-template-columns: repeat(4,minmax(0,1fr)); }
-.qfps .segments button { gap: 4px; }
 @media (orientation: landscape), (max-width: 355px) {
   .qfps .segments button { gap: 3px; }
   .qfps .segments button span { font-size: 10px; }

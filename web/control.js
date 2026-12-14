@@ -24,7 +24,9 @@ import { installedMobile, mobileLoginStore } from './mobile-login.mjs';
 import { FrameRate, LiveVideoSink, closeStatus, decoderProbe } from './latency.mjs';
 import { connectRouted } from './rtc-route.mjs';
 import { InputFlow } from './input-flow.mjs';
-import { desktopBar, fitDesktopMenu } from './session-bars.mjs';
+import { mountDesktopSession } from './desktop-session.mjs';
+import { icon } from './session-ui.mjs';
+import { canControl } from './handset-power.mjs';
 import { connectionError } from './connection-errors.mjs';
 import { retireDesktopWorker, setupMobileInstall } from './install.mjs';
 import { actionsText } from './handset-labels.mjs';
@@ -94,7 +96,6 @@ let current;
 let phoneHome;
 let qualitySetting = { quality: 'balanced', fps: 60 };
 let keyboardMode = 'map';
-let scaleOriginal = false;
 let activeDrawer = null; // 'clip' | null
 let toastTimer;
 
@@ -425,7 +426,6 @@ function applyLanguage(next, persist = false) {
   } else if (current.session) {
     endBtn.textContent = t('disconnect');
   }
-  updateFitButton();
   updateAudioButton();
   updateFullscreenButton();
   if (loginStore) get('server-public-note').textContent = t('appPublicNote');
@@ -441,6 +441,7 @@ function applyLanguage(next, persist = false) {
 }
 
 function setFormBusy(busy) {
+  if (pasteDevice) pasteDevice.disabled = busy;
   for (const id of ['device', 'password', 'start', 'clear-device', 'toggle-password']) {
     get(id).disabled = busy;
   }
@@ -473,6 +474,7 @@ function selectDevice(value) {
 }
 
 function updateClearButton() {
+  if (pasteDevice) pasteDevice.hidden = !!deviceInput.value;
   const clearBtn = get('clear-device');
   if (clearBtn) clearBtn.hidden = !deviceInput.value;
 }
@@ -488,7 +490,7 @@ async function resolveConnection() {
 }
 
 function transfer(peerId, run, savedRef) {
-  if (!handset || (run && (current !== run || run.fileDenied || run.viewOnly || run.keyboardDenied || run.offline))) return;
+  if (run ? current !== run || run.fileDenied || !canControl(run) : !handset) return;
   if (isPublicDemo && onPublicRoute() && (!account || expiredLogin())) {
     showToast(t('signInFirst'));
     return;
@@ -510,6 +512,7 @@ function formatErrorMessage(error) {
 /* Session toolbar & drawer helpers */
 const menuKinds = ['quality', 'keys'];
 function closePopovers() {
+  current?.desktop?.closeMenus();
   for (const kind of menuKinds) {
     get(kind + '-menu').hidden = true;
     get(kind + '-btn').setAttribute('aria-expanded', 'false');
@@ -524,29 +527,16 @@ for (const kind of menuKinds) {
   button.addEventListener('click', event => {
     event.stopPropagation();
     if (current?.phone) return current.phone.panel(kind);
-    const opening = menu.hidden;
-    closePopovers();
-    if (!opening) return;
-    menu.hidden = false;
-    button.setAttribute('aria-expanded', 'true');
-    fitDesktopMenu(menu);
+    current?.desktop?.toggle(kind);
   });
 }
 
 // Escape belongs to the remote computer unless a local overlay is open.
-get('session-stage').addEventListener('keydown', event => {
+document.addEventListener('keydown', event => {
   if (event.key !== 'Escape' || !current || current.phone) return;
-  const open = menuKinds.find(kind => !get(kind + '-menu').hidden);
-  if (!open && !activeDrawer) return;
+  if (event.target.closest('dialog') || !current.desktop?.escape()) return;
   event.preventDefault();
   event.stopPropagation();
-  if (open) {
-    closePopovers();
-    get(open + '-btn').focus();
-  } else {
-    setDrawer(null);
-    get('clip-btn').focus();
-  }
 }, true);
 
 function setDrawer(kind) {
@@ -562,14 +552,6 @@ function setDrawer(kind) {
     get('drawer-title').textContent = t('tbClip');
     get('clip-dot').hidden = true;
   }
-}
-
-function updateFitButton() {
-  const btn = get('fit-btn');
-  if (!btn) return;
-  btn.textContent = scaleOriginal ? t('tbOriginal') : t('tbFit');
-  btn.classList.toggle('active', scaleOriginal);
-  screenEl.classList.toggle('scale-original', scaleOriginal);
 }
 
 function updateAudioButton() {
@@ -591,10 +573,10 @@ function updateStatsText(run) {
   const el = get('session-stats');
   if (!el || current !== run) return;
   const video = [];
-  const details = [`${t('requestedRate')}  ${run.rate.fps} fps`];
+  const details = [[t('requestedRate'), `${run.rate.fps} fps`]];
   if (run.videoStats) {
-    details.push(`${t('decodeQueue')}  ${Math.round(run.queuePeakMs)} ms`);
-    details.push(`${t('decodeTime')}  ${Math.round(run.videoStats.decodeMs)} ms`);
+    details.push([t('decodeQueue'), `${Math.round(run.queuePeakMs)} ms`]);
+    details.push([t('decodeTime'), `${Math.round(run.videoStats.decodeMs)} ms`]);
     if (run.videoStats.width && run.videoStats.height) {
       video.push(`${run.videoStats.width}×${run.videoStats.height}`);
     }
@@ -607,18 +589,17 @@ function updateStatsText(run) {
   }
   const rtt = run.live.network.current;
   if (rtt) {
-    details.push(`${t('roundTrip')}  ${rtt} ms`);
+    details.push([t('roundTrip'), `${rtt} ms`]);
     const target = run.live.network.targetKbps;
-    if (target) details.push(`${t('targetRate')}  ${target} kbps`);
+    if (target) details.push([t('targetRate'), `${target} kbps`]);
     const stats = run.live.network.stats;
     if (stats) {
-      details.push(`${t('rttP95')}  ${stats.p95} ms`, `${t('rttJitter')}  ${stats.jitter} ms`);
+      details.push([t('rttP95'), `${stats.p95} ms`], [t('rttJitter'), `${stats.jitter} ms`]);
     }
   }
   const delay = rtt ? `RTT ${rtt} ms` : '';
-  if (run.phone) run.phone.status(rtt, video.join(' · '), delay);
-  else el.textContent = [t(run.route), ...video, delay].filter(Boolean).join(' · ');
-  el.title = details.join('\n');
+  run.controls?.status(rtt, video.join(' · '), delay, details);
+  el.title = details.map(pair => pair.join('  ')).join('\n');
 }
 
 function populateDisplays(run) {
@@ -659,8 +640,8 @@ function finish(run, message, tone = 'idle') {
   if (current !== run) return;
   clearTimeout(run.pathTimer);
   run.fileAccess?.dispose();
-  run.phone?.dispose();
-  run.disposeBar?.();
+  run.closeFiles?.();
+  run.controls?.dispose();
   current = undefined;
   clearTimeout(toastTimer);
   get('session-toast').hidden = true;
@@ -708,7 +689,7 @@ window.addEventListener('offline', () => {
   if (!run?.session || run.offline) return;
   run.offline = true;
   clearTimeout(run.pathTimer);
-  run.phone?.networkOffline(true);
+  run.controls?.networkOffline(true);
   run.inputFlow?.discard();
   run.input?.setEnabled(false);
   run.live.network.reset();
@@ -734,8 +715,8 @@ window.addEventListener('online', () => {
   const run = current;
   if (!run?.session || !run.offline) return;
   run.offline = false;
-  run.phone?.networkOffline(false);
-  if (!run.handset) run.input?.setEnabled(true);
+  run.controls?.networkOffline(false);
+  if (!run.controls?.permissions) run.input?.setEnabled(!run.keyboardDenied && !run.viewOnly);
   refreshPath(run);
   if (!run.needsRefresh) showToast(t('statusResuming'));
 });
@@ -786,6 +767,31 @@ window.addEventListener('pagehide', () => {
 document.querySelectorAll('.lang-btn').forEach(btn => {
   btn.onclick = () => applyLanguage(btn.getAttribute('data-set-lang'), true);
 });
+
+// Read only after an explicit click. Never overwrite a device typed
+// while the browser permission prompt was open or import a shared code.
+let pasteDevice;
+if (app !== 'mobile' && navigator.clipboard?.readText) {
+  pasteDevice = document.createElement('button');
+  pasteDevice.type = 'button';
+  pasteDevice.className = 'input-action desktop-paste';
+  pasteDevice.innerHTML = icon('paste') + '<span data-i18n="pasteDevice"></span>';
+  deviceInput.after(pasteDevice);
+  pasteDevice.onclick = async () => {
+    if (current || deviceInput.value) return;
+    try {
+      const id = pastedDeviceId(await navigator.clipboard.readText());
+      if (current || deviceInput.value || document.hidden) return;
+      if (!id) return setStatus(t('errInvalidId'), 'error');
+      selectDevice(id);
+      passwordInput.focus();
+    } catch {
+      if (current || deviceInput.value) return;
+      deviceInput.focus();
+      setStatus(t('pasteManually'), 'error');
+    }
+  };
+}
 
 const prepareDecoders = decoderProbe(probeDecoders);
 deviceInput.addEventListener('focus', prepareDecoders);
@@ -850,10 +856,12 @@ get('display-select')?.addEventListener('change', event => {
   current.video.switchDisplay(idx);
   current.geometry = { x: d.x, y: d.y, width: d.width, height: d.height };
   current.input?.setGeometry(current.geometry);
+  current.controls?.resize();
   current.canvas?.focus();
 });
 
 get('quality-menu')?.addEventListener('click', event => {
+  if (current?.desktop) return;
   const btn = event.target.closest('button');
   if (!btn) return;
   const q = btn.getAttribute('data-quality');
@@ -883,11 +891,10 @@ get('quality-menu')?.addEventListener('click', event => {
   current?.canvas?.focus();
 });
 
-get('fit-btn')?.addEventListener('click', () => {
+get('fit-btn')?.addEventListener('click', event => {
+  event.stopPropagation();
   if (current?.phone) return current.phone.panel('zoom');
-  scaleOriginal = !scaleOriginal;
-  updateFitButton();
-  current?.canvas?.focus();
+  current?.desktop?.toggle('fit');
 });
 
 get('audio-btn')?.addEventListener('click', () => {
@@ -906,7 +913,7 @@ get('keys-menu')?.addEventListener('click', event => {
   const mode = btn.getAttribute('data-key-mode');
   if (action && current?.offline) {
     showToast(t('statusOffline'));
-  } else if (action && current?.input) {
+  } else if (action && current?.input && canControl(current)) {
     if (action === 'cad') current.input.sendCtrlAltDel();
     else if (action === 'win') current.input.sendKeys(['MetaLeft']);
     else if (action === 'alttab') current.input.sendKeys(['AltLeft', 'Tab']);
@@ -941,7 +948,7 @@ get('clip-copy-local')?.addEventListener('click', async () => {
   const run = current;
   const field = get('clip-remote');
   const text = field.value;
-  if (!run || !text || (run.handset && !run.phone?.clipAllowed())) return;
+  if (!run || !text || (run.controls?.clipAllowed && !run.controls.clipAllowed())) return;
   let copied = false;
   try {
     await navigator.clipboard.writeText(text);
@@ -956,7 +963,7 @@ get('clip-copy-local')?.addEventListener('click', async () => {
 
 get('clip-paste-send')?.addEventListener('click', () => {
   if (!current || current.clipboardDenied || current.viewOnly || current.keyboardDenied) return;
-  if (current.handset && !current.phone?.clipAllowed()) return;
+  if (current.controls?.clipAllowed && !current.controls.clipAllowed()) return;
   if (current?.offline) return showToast(t('statusOffline'));
   const input = get('clip-send-text');
   const text = input?.value || '';
@@ -1125,7 +1132,7 @@ form.onsubmit = async event => {
         run.inputFlow?.discard();
         run.geometry = { ...run.geometry, width, height };
         run.input?.setGeometry(run.geometry);
-        run.phone?.resize();
+        run.controls?.resize();
       },
       onFatal() {
         finish(run, t('statusVideoFatal'), 'error');
@@ -1142,7 +1149,7 @@ form.onsubmit = async event => {
         run.live.switchDisplay();
         run.geometry = { x: d.x, y: d.y, width: d.width, height: d.height };
         run.input?.setGeometry(run.geometry);
-        run.phone?.resize();
+        run.controls?.resize();
         const sel = get('display-select');
         if (sel && !sel.hidden) sel.value = String(d.display);
       },
@@ -1159,23 +1166,24 @@ form.onsubmit = async event => {
       run.audio?.onEvent(evt);
       if (evt.type !== 'message') return;
       const msg = evt.message;
-      if (handset && msg.union.case === 'misc' && msg.union.value.union.case === 'permissionInfo') {
+      if (msg.union.case === 'misc' && msg.union.value.union.case === 'permissionInfo') {
         const { permission, enabled } = msg.union.value.union.value;
         const key = peerPermissions.get(permission);
         if (key) {
           run[key] = !enabled;
-          run.phone?.permissions();
+          run.controls?.permissions?.();
+          if (key === 'keyboardDenied' && run.input && !run.controls?.permissions) run.input.setEnabled(canControl(run));
         }
       }
       if (msg.union.case === 'testDelay' && !msg.union.value.fromClient) {
         run.live.network.add(msg.union.value.lastDelay, msg.union.value.targetBitrate);
         updateStatsText(run);
       }
-      if (handset && msg.union.case === 'misc' && msg.union.value.union.case === 'backNotification') {
+      if (msg.union.case === 'misc' && msg.union.value.union.case === 'backNotification') {
         const { union, implKey } = msg.union.value.union.value;
-        if (union.case === 'privacyModeState') run.phone?.privacyResult(PrivacyState[union.value], implKey);
+        if (union.case === 'privacyModeState') run.controls?.privacyResult?.(PrivacyState[union.value], implKey);
       }
-      if (handset && (run.clipboardOff || run.clipboardDenied || run.keyboardDenied || run.viewOnly || run.offline)) return;
+      if (run.clipboardOff || run.clipboardDenied || run.keyboardDenied || run.viewOnly || run.offline) return;
       const clipText = readClipboardMessage(msg);
       if (typeof clipText === 'string' && clipText.length > 0) {
         const remoteClip = get('clip-remote');
@@ -1231,7 +1239,7 @@ form.onsubmit = async event => {
     // Only a successful code login can authorize another challenge. A manual
     // approval cannot be silently converted to a password-based grant.
     const salt = result.login.passwordSalt;
-    if (handset && password && salt !== undefined && !result.login.waitedForApproval) {
+    if (password && salt !== undefined && !result.login.waitedForApproval) {
       run.fileAccess = fileAccess(run, result.peerSignPk, salt, hashPasswordSalted(password, salt));
     }
     password = '';
@@ -1268,53 +1276,54 @@ form.onsubmit = async event => {
       send: msg => run.inputFlow.send(msg),
     });
 
-    updateFitButton();
     updateAudioButton();
-    if (phone) {
-      run.windows = /windows/i.test(session.peerInfo.platform);
-      run.mac = /mac|darwin/i.test(session.peerInfo.platform);
-      const usable = () => current === run && !session.isClosed && !run.offline;
-      run.phone = mountPhoneSession(run, { lang, t, setDrawer, closePopovers,
-        applyQuality({ fps, quality }) {
-          if (!usable()) return false;
-          try {
-            if (fps !== undefined) {
-              const previous = run.rate.cap;
-              run.rate.setCap(fps);
-              try { session.send(qualityMessage({ fps: run.rate.fps })); }
-              catch { run.rate.setCap(previous); return false; }
-              qualitySetting.fps = fps;
-            } else session.send(qualityMessage({ quality }));
-            return true;
-          } catch { return false; }
-        },
-        setColor(enable) {
-          if (!usable()) return false;
-          try {
-            const message = decodingMessage(enable ? { ...able, prefer: 'vp9' } : able);
-            if (enable) {
-              const decoding = message.union.value.union.value.supportedDecoding;
-              decoding.i444 = create(CodecAbilitySchema, { vp9: true });
-              decoding.preferChroma = Chroma.I444;
-            }
-            session.send(message);
-            return true;
-          } catch { return false; }
-        },
-        openFiles: () => transfer(peerId, run), toast: showToast,
-        alias: handset ? favorites.labels().get(peerId) : '',
-        send(kind, payload) {
-          if (current !== run || run.offline || run.keyboardDenied || run.viewOnly || session.isClosed) throw Error('Session ended');
-          if (kind === 'restartRemoteDevice' && run.restartDenied) throw Error('Permission revoked');
-          if (kind === 'togglePrivacyMode' && payload.on && run.privacyDenied) throw Error('Permission revoked');
-          const value = kind === 'option'
-            ? Object.fromEntries(Object.entries(payload).map(([key, enabled]) => [key, enabled ? Bool.Yes : Bool.No]))
-            : payload;
-          session.send(create(MessageSchema, { union: { case: 'misc', value: { union: { case: kind, value } } } }));
-        },
-        startPad: phoneHome?.trackpad(), attachGrip: phoneHome?.attachGrip,
-        disconnect: () => finish(run, t('statusEnded'), 'idle') });
-    } else run.disposeBar = desktopBar(get('session-stage'));
+    run.windows = /windows/i.test(session.peerInfo.platform);
+    run.mac = /mac|darwin/i.test(session.peerInfo.platform);
+    const usable = () => current === run && !session.isClosed && !run.offline;
+    const controls = { lang, t, setDrawer, closePopovers,
+      applyQuality({ fps, quality }) {
+        if (!usable()) return false;
+        try {
+          if (fps !== undefined) {
+            const previous = run.rate.cap;
+            run.rate.setCap(fps);
+            try { session.send(qualityMessage({ fps: run.rate.fps })); }
+            catch { run.rate.setCap(previous); return false; }
+            qualitySetting.fps = fps;
+          } else session.send(qualityMessage({ quality }));
+          return true;
+        } catch { return false; }
+      },
+      setColor(enable) {
+        if (!usable()) return false;
+        try {
+          const message = decodingMessage(enable ? { ...able, prefer: 'vp9' } : able);
+          if (enable) {
+            const decoding = message.union.value.union.value.supportedDecoding;
+            decoding.i444 = create(CodecAbilitySchema, { vp9: true });
+            decoding.preferChroma = Chroma.I444;
+          }
+          session.send(message);
+          return true;
+        } catch { return false; }
+      },
+      openFiles: () => transfer(peerId, run), toast: showToast,
+      alias: handset ? favorites.labels().get(peerId) : '',
+      send(kind, payload) {
+        if (current !== run || run.offline || run.keyboardDenied || run.viewOnly || session.isClosed) throw Error('Session ended');
+        if (kind === 'restartRemoteDevice' && run.restartDenied) throw Error('Permission revoked');
+        if (kind === 'togglePrivacyMode' && payload.on && run.privacyDenied) throw Error('Permission revoked');
+        const value = kind === 'option'
+          ? Object.fromEntries(Object.entries(payload).map(([key, enabled]) => [key, enabled ? Bool.Yes : Bool.No]))
+          : payload;
+        session.send(create(MessageSchema, { union: { case: 'misc', value: { union: { case: kind, value } } } }));
+      },
+      startPad: phoneHome?.trackpad(), attachGrip: phoneHome?.attachGrip,
+      disconnect: () => finish(run, t('statusEnded'), 'idle'),
+    };
+    if (phone) run.controls = run.phone = mountPhoneSession(run, controls);
+    else run.controls = run.desktop = mountDesktopSession(run, controls);
+    if (!run.controls.permissions) run.input.setEnabled(canControl(run));
     updateStatsText(run);
     // The mobile connection dialog keeps the canvas inert until it closes.
     setStatus(t('statusApproved'), 'waiting');
@@ -1365,8 +1374,8 @@ if (app === 'mobile') {
   if (theme && (!themeReady() || !phoneStyles?.sheet) && document.readyState !== 'complete') {
     await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
   }
-  // If phone-only CSS fails to load, retain the original functional mobile controls.
-  handset = document.documentElement.dataset.tablet !== 'true' && !!phoneStyles?.sheet?.cssRules?.length;
+  // All touch layouts share controls. Preserve basic operation if their CSS is unavailable.
+  handset = !!phoneStyles?.sheet?.cssRules?.length;
   if (entry && themeReady()) {
     const module = await import(entry.href).catch(() => null);
     if (module) {

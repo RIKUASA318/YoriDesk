@@ -1,6 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
-import { keyCatalog, validChord } from './handset-keys.mjs';
+import { keyCatalog, shortcutList, validChord } from './handset-keys.mjs';
 import { canPower, privacyChoices, shutdownWindows } from './handset-power.mjs';
 import { downloadBuffer, childPath, downloadLimit, fileNameAllowed, uploadAvailable } from './handset-transfer.mjs';
 
@@ -19,6 +19,19 @@ test('shortcuts use the peer OS and expose only supported system actions', () =>
     const chords = [...catalog.values()];
     assert.equal(new Set(chords.map(k => k.join('+'))).size, chords.length);
     assert.ok(chords.every(k => validChord(k) || k.length === 1));
+  }
+});
+
+test('translated desktop shortcuts match the peer key codes', () => {
+  for (const lang of ['zh-cn', 'en', 'ja']) {
+    const win = shortcutList(lang, false, true);
+    const mac = shortcutList(lang, true, false);
+    const paste = list => list.find(item => item.keys.at(-1) === 'KeyV');
+    assert.equal(paste(win).chord, 'Ctrl + V');
+    assert.equal(paste(mac).chord, '⌘ + V');
+    assert.equal(paste(win).label, paste(mac).label);
+    assert.equal(win.find(item => item.keys[0] === 'cad').chord, '');
+    assert.ok(mac.every(item => !item.keys.includes('cad')));
   }
 });
 

@@ -16,16 +16,17 @@ function button(label, click) {
   return node;
 }
 
-export function mountHandsetActions({
+export function mountSessionActions({
   run, text, menu, content, restore, on, panel, dismiss, openFiles, send, toast,
-  showKeyboard, touch, signal, getMode, details, icon, t,
+  showKeyboard, touch, signal, getMode, details, icon, t, desktop,
 }) {
   const stage = get('session-stage');
-  const paste = get('phone-paste');
-  const modes = content.querySelector('.phone-modes');
+  const paste = desktop?.paste || get('phone-paste');
+  const modes = desktop?.modes || content.querySelector('.phone-modes');
   const shortcuts = get('keys-btn');
-  shortcuts.hidden = true;
+  shortcuts.hidden = !desktop;
   const tile = (name, fn, before = get('fs-btn')) => {
+    if (desktop) return desktop.tile(name, fn);
     const node = button(text[name], fn);
     node.id = name + '-btn';
     node.className = 'tb-btn';
@@ -36,7 +37,7 @@ export function mountHandsetActions({
   const keys = codes => {
     if (canControl(run)) run.input.sendKeys(codes);
   };
-  if (run.windows) on(get('phone-desktop'), 'click', () => keys(['MetaLeft', 'KeyD']));
+  if (get('phone-desktop')) on(get('phone-desktop'), 'click', () => keys(['MetaLeft', 'KeyD']));
   if (get('phone-tasks')) on(get('phone-tasks'), 'click', () => keys(run.mac ? ['ControlLeft', 'ArrowUp'] : ['MetaLeft', 'Tab']));
   const files = tile('files', () => {
     if (!canControl(run) || run.fileDenied) return;
@@ -104,7 +105,10 @@ export function mountHandsetActions({
     const request = reading = {};
     try {
       const value = await navigator.clipboard.readText();
-      if (reading === request && !document.hidden) type(value);
+      if (reading === request && !document.hidden && clipAllowed()) {
+        if (desktop && value) dismiss();
+        type(value);
+      }
     } catch {
       if (reading !== request || !clipAllowed() || document.hidden) return;
       panel('clip');
@@ -262,13 +266,36 @@ export function mountHandsetActions({
   }
 
   const info = el('p');
+  const metrics = el('div', '', 'network-metrics');
+  let latest = [];
+  function updateInfo(line, details) {
+    latest = details;
+    if (info.textContent !== line) info.textContent = line;
+    if (page !== 'network') return;
+    for (const [i, [label, value]] of details.entries()) {
+      let item = metrics.children[i];
+      if (!item) {
+        item = el('div');
+        item.append(el('span'), el('b'));
+        metrics.append(item);
+      }
+      if (item.firstChild.textContent !== label) item.firstChild.textContent = label;
+      if (item.lastChild.textContent !== value) item.lastChild.textContent = value;
+    }
+    while (metrics.childElementCount > details.length) metrics.lastChild.remove();
+  }
   function render() {
     if (!page) return;
+    const focus = options.contains(document.activeElement) && document.activeElement.dataset.action;
     options.replaceChildren();
     if (page === 'power') renderPower();
     if (page === 'security') renderSecurity();
+    if (focus) options.querySelector('[data-action="' + focus + '"]')?.focus({ preventScroll: true });
     if (page === 'network') {
       options.append(el('strong', text.device + ' · ' + get('session-peer-id').textContent), info);
+      options.append(metrics);
+      updateInfo(info.textContent, latest);
+      if (desktop) return;
       row('autoHide', 'hide', () => {
         stage.classList.toggle('keep-rail');
         render();
@@ -290,11 +317,13 @@ export function mountHandsetActions({
   function permissions() {
     const watching = Boolean(run.viewOnly || run.keyboardDenied);
     if (!canControl(run)) {
-      touch.cancel();
+      touch?.cancel();
       run.inputFlow.discard();
-      showKeyboard(false);
+      showKeyboard?.(false);
     }
     run.input.setEnabled(canControl(run));
+    if (desktop?.task) desktop.task.disabled = !canControl(run);
+    if (desktop) shortcuts.disabled = !canControl(run);
     stage.classList.toggle('watching', watching);
     badge.hidden = !watching;
     view.setAttribute('aria-pressed', String(watching));
@@ -309,7 +338,10 @@ export function mountHandsetActions({
     get('clip-btn').disabled = typeButton.disabled = paste.disabled = get('clip-paste-send').disabled = !clipAllowed();
     if (!clipAllowed()) {
       clearClipboard();
-      if (!get('clip-pane').hidden) panel('tools');
+      if (!get('clip-pane').hidden) {
+        if (desktop) dismiss();
+        else panel('tools');
+      }
     }
     if (!canPower(run)) shutdown?.abort();
     files.disabled = !canControl(run) || !!run.fileDenied;
@@ -318,10 +350,10 @@ export function mountHandsetActions({
     else render();
   }
   restore.push(() => {
-    shortcuts.hidden = get('clip-paste-send').disabled = get('clip-btn').disabled = false;
+    shortcuts.disabled = shortcuts.hidden = get('clip-paste-send').disabled = get('clip-btn').disabled = false;
     typeButton.remove();
     badge.remove();
   });
   permissions();
-  return { permissions, show, privacyResult, info, clipAllowed };
+  return { permissions, show, privacyResult, updateInfo, clipAllowed };
 }

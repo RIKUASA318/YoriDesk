@@ -227,6 +227,27 @@ function make(tag, cls, label = '') {
   if (tag === 'button') el.type = 'button';
   return el;
 }
+function keyFormatter(mac, win) {
+  const names = {
+    ...codes,
+    ControlLeft: 'Ctrl',
+    ShiftLeft: 'Shift',
+    AltLeft: mac ? 'Opt' : 'Alt',
+    MetaLeft: mac ? '⌘' : win ? 'Win' : 'Super',
+  };
+  return (k) => names[k] || k.replace(/^(Key|Digit)/, '');
+}
+
+export function shortcutList(lang, mac, windows) {
+  const labels = words[lang] || words.en;
+  const keyName = keyFormatter(mac, windows);
+  return keyCatalog(mac, windows).map(([name, ...keys]) => ({
+    label: labels[name] || name,
+    chord: keys[0] === 'cad' ? '' : keys.map(keyName).join(' + '),
+    keys,
+  }));
+}
+
 export function keyboardDeck(form, run, lang, signal, onLayout) {
   const w = words[lang] || words.en;
   const mac = run.mac,
@@ -249,14 +270,7 @@ export function keyboardDeck(form, run, lang, signal, onLayout) {
     )
       items = data;
   } catch {}
-  const names = {
-    ...codes,
-    ControlLeft: 'Ctrl',
-    ShiftLeft: 'Shift',
-    AltLeft: mac ? 'Opt' : 'Alt',
-    MetaLeft: mac ? '⌘' : win ? 'Win' : 'Super',
-  };
-  const keyName = (k) => names[k] || k.replace(/^(Key|Digit)/, '');
+  const keyName = keyFormatter(mac, win);
   const on = (el, event, fn) => el.addEventListener(event, fn, { signal });
   const button = (label, fn, cls = '') => {
     const btn = make('button', cls, label);

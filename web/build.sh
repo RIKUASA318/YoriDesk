@@ -25,7 +25,8 @@ esbuild="$core/node_modules/.bin/esbuild"
 node .build/stream-check.mjs
 "$esbuild" control.js --define:CLIENT_VERSION=\"$version\" --alias:ferry-core="./$core/src/index.ts" --bundle --format=esm --minify --legal-comments=linked --outfile=dist/control.js
 "$esbuild" "$core/src/video/worker.ts" --bundle --format=esm --minify --legal-comments=linked --outfile=dist/video-worker.js
-cp style.css dist/
+cat style.css session-panels.css desktop.css > dist/style.css
+cp pwa/devices.svg dist/devices.svg
 cp ../branding/ReachLink.png dist/reach.png
 cp .build/ferry/LICENSE dist/Ferry-LICENSE.txt
 template=index.html

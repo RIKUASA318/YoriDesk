@@ -204,3 +204,74 @@ html.app-ready {
     padding-top: 16px;
   }
 }
+
+/* Large touch workspaces. Keep the screen centered as controls dock or float. */
+.app-ready .handset .phone-card {
+  width: min(100%, 448px); height: auto; padding: 12px 18px 16px;
+  border-radius: 24px; background: #212035;
+}
+.app-ready .handset .phone-content { container-type: normal; flex: 0 1 auto; }
+.app-ready .handset .phone-main { height: auto; max-height: none; }
+.app-ready .handset .phone-main .phone-peer-details { min-height: 40px; font-size: 14px; }
+.app-ready .handset .phone-main .session-center { grid-auto-rows: auto; gap: 9px; }
+.app-ready .handset .phone-main .tb-btn {
+  min-height: 76px; font-size: 14px; gap: 7px; padding: 7px 3px;
+}
+.app-ready .handset .phone-main .tb-btn::before { width: 23px; height: 23px; }
+.app-ready .handset .phone-main :is(#fs-btn,.tb-select) { min-height: 46px; }
+.app-ready .handset .phone-modes { margin-top: 12px; }
+.app-ready .handset .phone-modes button { font-size: 15px; }
+.app-ready .handset .show-quality .phone-card { width: min(100%, 448px); padding: 12px 20px 14px; }
+.app-ready .handset .qbody { --row: 70px; }
+.handset .qpanel :is(.segments,.qlevels,.qtabs) button { font-size: 15px; }
+.handset .qlevels small { font-size: 12px; }
+.handset .qpanel .qstats { font-size: 13px; }
+.app-ready .handset .phone-sheet .side-drawer { height: auto; max-height: none; }
+.app-ready .handset .phone-sheet .drawer-pane textarea { height: 98px; flex: auto; }
+.app-ready .handset .phone-head { padding-block: 0 6px; }
+.app-ready .handset .session-bar .phone-actions .phone-icon { height: 52px; width: 54px; font-size: 11px; }
+.handset .session-bar .phone-actions .phone-icon svg { width: 23px; height: 23px; }
+.app-ready .handset .session-bar.floating {
+  width: fit-content; max-width: calc(100% - 12px); gap: 8px; padding: 5px 8px 5px 14px;
+}
+.app-ready .handset .floating .session-left { max-width: 156px; }
+.app-ready .handset .floating .phone-actions { gap: 2px; }
+.handset .deck-top button, .handset .phone-type .deck-mods button { min-height: 44px; }
+.handset .deck-list { gap: 9px; }
+.handset .deck-list .deck-tile { height: 64px; }
+@media (orientation: portrait) {
+  .app-ready .handset .session-bar:not(.floating) {
+    inset: auto 0 max(18px, var(--safe-bottom)) 0; margin: auto; width: fit-content;
+    max-width: calc(100% - 24px); padding: 7px 12px 7px 18px;
+    background: #1c1b2edb; border: 1px solid #ffffff20; border-radius: 24px; gap: 16px;
+  }
+  .app-ready .phone-session .handset .session-bar:not(.floating) .session-left { display: block; }
+  .app-ready .handset .session-bar:not(.floating) .session-right { width: auto; }
+  .app-ready .handset .session-bar:not(.floating) .phone-actions .phone-icon { flex: none; width: 68px; }
+  .app-ready .handset .phone-sheet[open] { padding-bottom: max(36px, var(--safe-bottom)); }
+  .handset .phone-type { padding-inline: max(14px, (100% - 760px) / 2); padding-bottom: max(12px, var(--safe-bottom)); }
+  .handset .deck-list { grid-template-columns: repeat(4,minmax(0,1fr)); max-height: 445px; }
+}
+@media (orientation: landscape) {
+  .app-rail .phone-session #session-stage.handset:not(.typing) { --rail-width: 72px; --rail-edge: max(14px, var(--safe-right)); }
+  .app-rail #session-stage.handset:not(.typing):not(:has(.session-bar.floating)) .stage-body { margin-inline: 0; }
+  .app-rail .handset .session-bar:not(.floating) .session-left { display: block; }
+  .app-rail .phone-session .handset .session-bar:not(.floating) { border-radius: 26px; padding: 8px; background: #19182ad9; }
+  .app-rail .handset .session-bar:not(.floating) .phone-actions { gap: 9px; }
+  .app-rail .handset .session-bar:not(.floating) .phone-status { font-size: 12px; }
+  .app-ready .handset .phone-sheet[open] { padding: 15px max(20px, var(--safe-right)) 15px var(--safe-left); }
+  .handset.typing .phone-controls:has(.phone-type:not([data-tab="0"])) {
+    width: clamp(380px,43vw,550px);
+  }
+  .handset .phone-type:not([data-tab="0"]) { padding: 10px 12px max(12px, var(--safe-bottom)); }
+  .handset .phone-type :is(.deck-line,.deck-mods) button { font-size: 15px; }
+  .handset.typing .phone-type:not([data-tab="0"]) { justify-content: center; }
+  .handset .deck-panel { justify-content: center; flex: 0 1 auto; }
+  .handset .phone-type :is(.deck-line,.deck-mods) { flex-basis: clamp(46px, 8dvh, 70px); }
+  .handset .deck-top { flex: none; padding-bottom: 12px; }
+  .handset .phone-type :is(.deck-line,.deck-mods) { max-height: 70px; margin-top: 6px; }
+  .handset .phone-type[data-tab="0"] { padding: 6px 12px 10px; }
+}
+@media (any-hover: hover) {
+  .handset .phone-actions button:hover, .handset .phone-peer-details:hover { background: #ffffff12; border-radius: 12px; }
+}

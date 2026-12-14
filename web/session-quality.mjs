@@ -28,10 +28,10 @@ function pressed(button, selected) {
   button.setAttribute('aria-pressed', String(selected));
 }
 
-export function mountPhoneQuality({ run, lang, t, icon, content, on, signal, toast, network, apply, setColor }) {
+export function mountSessionQuality({ run, lang, t, icon, content, on, signal, toast, network, apply, setColor }) {
   const l = labels[lang] || labels.en;
   const root = document.createElement('div');
-  root.id = 'phone-quality';
+  root.id = 'stream-quality';
   root.className = 'qpanel';
   root.hidden = true;
   // Only bundled labels, icons and numeric constants go into the template.
@@ -65,7 +65,7 @@ export function mountPhoneQuality({ run, lang, t, icon, content, on, signal, toa
   content.append(root);
   const compactEstimate = document.createElement('span');
   compactEstimate.className = 'qcompact';
-  content.closest('.phone-card').querySelector('#phone-dismiss').before(compactEstimate);
+  content.closest('.phone-card')?.querySelector('#phone-dismiss')?.before(compactEstimate);
   const find = selector => root.querySelector(selector);
   const range = find('input');
   const full = find('[data-color="1"]');
