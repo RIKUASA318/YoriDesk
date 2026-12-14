@@ -61,6 +61,7 @@ def check_menu_shape(popup, image):
             assert edge[-1] == (220, 220, 228), edge
             assert any(pixel != edge[-1] for pixel in edge[:3]), edge
             assert len(set(edge)) >= 3, edge
+    return scale
 
 
 main = wait_window("FLUTTER_RUNNER_WIN32_WINDOW")
@@ -135,13 +136,31 @@ try:
     Path("ui-review").mkdir(exist_ok=True)
     image.save("ui-review/tray.png")
     assert ink > 65 and text > 200
-    check_menu_shape(popup, image)
-    send_keys("{HOME}")
-    time.sleep(.3)
-    selected = ImageGrab.grab(bbox=bounds, include_layered_windows=True).convert("RGB")
-    selected.save("ui-review/tray-hover.png")
-    assert selected.getpixel((w - 15, 19)) == (239, 236, 255)
-    check_menu_shape(popup, selected)
+    scale = check_menu_shape(popup, image)
+
+    # Use the pointer and both arrow keys, just like a native popup menu.
+    # Wait for the newly selected row instead of sampling a fixed frame.
+    def row_y(row):
+        return 3 + round((18 + 28 * row) * scale)
+
+    def expect_highlight(row, name):
+        deadline = time.monotonic() + 3
+        while True:
+            time.sleep(.1)
+            frame = ImageGrab.grab(bbox=bounds, include_layered_windows=True).convert("RGB")
+            color = frame.getpixel((w - round(15 * scale), row_y(row)))
+            if color == (239, 236, 255) or time.monotonic() >= deadline:
+                break
+        frame.save(f"ui-review/tray-{name}.png")
+        assert color == (239, 236, 255), (name, color)
+        check_menu_shape(popup, frame)
+
+    win32api.SetCursorPos((bounds[0] + w // 2, bounds[1] + row_y(0)))
+    expect_highlight(0, "hover")
+    send_keys("{DOWN}")
+    expect_highlight(1, "next")
+    send_keys("{UP}")
+    expect_highlight(0, "top")
 finally:
     send_keys("{ESC}")
 
