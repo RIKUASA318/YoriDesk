@@ -1,0 +1,289 @@
+diff --git a/libs/hbb_common/src/config.rs b/libs/hbb_common/src/config.rs
+index cb252bb..8550ecd 100644
+--- a/libs/hbb_common/src/config.rs
++++ b/libs/hbb_common/src/config.rs
+@@ -55,5 +55,5 @@ const CONFIG_STORE_LOG_INTERVAL: Duration = Duration::from_secs(30);
+ #[cfg(target_os = "macos")]
+ lazy_static::lazy_static! {
+-    pub static ref ORG: RwLock<String> = RwLock::new("com.carriez".to_owned());
++    pub static ref ORG: RwLock<String> = RwLock::new("io.github.rikuasa318".to_owned());
+ }
+
+@@ -69,5 +69,5 @@ lazy_static::lazy_static! {
+     pub static ref PROD_RENDEZVOUS_SERVER: RwLock<String> = RwLock::new("".to_owned());
+     pub static ref EXE_RENDEZVOUS_SERVER: RwLock<String> = Default::default();
+-    pub static ref APP_NAME: RwLock<String> = RwLock::new("RustDesk".to_owned());
++    pub static ref APP_NAME: RwLock<String> = RwLock::new("YoriDesk".to_owned());
+     static ref KEY_PAIR: Mutex<Option<KeyPair>> = Default::default();
+     static ref USER_DEFAULT_CONFIG: RwLock<(UserDefaultConfig, Instant)> = RwLock::new((UserDefaultConfig::load(), Instant::now()));
+@@ -1205,15 +1205,15 @@ impl Config {
+     }
+
+-    #[cfg(windows)]
++    #[cfg(any(windows, target_os = "macos"))]
+     fn new_device_number() -> String {
+         rand::thread_rng().gen_range(100_000_000u32..1_000_000_000).to_string()
+     }
+
+-    #[cfg(windows)]
++    #[cfg(any(windows, target_os = "macos"))]
+     fn get_auto_id() -> Option<String> {
+         Some(Self::new_device_number())
+     }
+
+-    #[cfg(not(windows))]
++    #[cfg(not(any(windows, target_os = "macos")))]
+     fn get_auto_id() -> Option<String> {
+         #[cfg(any(target_os = "android", target_os = "ios"))]
+@@ -1462,7 +1462,7 @@ impl Config {
+     pub fn update_id() {
+         // to-do: how about if one ip register a lot of ids?
+-        #[cfg(windows)]
++        #[cfg(any(windows, target_os = "macos"))]
+         let new_id = Self::new_device_number();
+-        #[cfg(not(windows))]
++        #[cfg(not(any(windows, target_os = "macos")))]
+         let new_id = rand::thread_rng().gen_range(1_000_000_000..2_000_000_000).to_string();
+         Config::set_id(&new_id);
+diff --git a/src/common.rs b/src/common.rs
+index b41fd8c..5798fb6 100644
+--- a/src/common.rs
++++ b/src/common.rs
+@@ -2518,5 +2518,5 @@ pub fn rustdesk_interval(i: Interval) -> ThrottledInterval {
+ pub fn load_custom_client() {
+     load_client_configuration();
+-    #[cfg(windows)]
++    #[cfg(any(windows, target_os = "macos"))]
+     {
+         *config::APP_NAME.write().unwrap() = "YoriDesk".to_owned();
+diff --git a/src/flutter_ffi.rs b/src/flutter_ffi.rs
+index 5708399..4a5097a 100644
+--- a/src/flutter_ffi.rs
++++ b/src/flutter_ffi.rs
+@@ -2879,5 +2879,5 @@ fn verified_update_artifact_for_release_page_url(
+
+ pub fn main_set_common(_key: String, _value: String) {
+-    #[cfg(windows)]
++    #[cfg(any(windows, target_os = "macos"))]
+     if _key == "yori-nine-digit-id" {
+         if crate::ipc::set_config(&_key, _value).is_err() {
+diff --git a/src/ipc.rs b/src/ipc.rs
+index eecaf1b..57b5faa 100644
+--- a/src/ipc.rs
++++ b/src/ipc.rs
+@@ -1004,5 +1004,5 @@ async fn handle(data: Data, stream: &mut Connection) {
+                     value = Some(Config::get_id());
+                 } else if name == "temporary-password" {
+-                    #[cfg(windows)]
++                    #[cfg(any(windows, target_os = "macos"))]
+                     crate::yori_access::refresh(false, false);
+                     value = Some(password::temporary_password());
+@@ -1055,5 +1055,5 @@ async fn handle(data: Data, stream: &mut Connection) {
+             }
+             Some(value) => {
+-                #[cfg(windows)]
++                #[cfg(any(windows, target_os = "macos"))]
+                 if name == "yori-nine-digit-id" {
+                     // A local request can only retire a specific, still-current
+@@ -1089,7 +1089,7 @@ async fn handle(data: Data, stream: &mut Connection) {
+                     }
+                 } else if name == "temporary-password" {
+-                    #[cfg(windows)]
++                    #[cfg(any(windows, target_os = "macos"))]
+                     crate::yori_access::refresh(false, true);
+-                    #[cfg(not(windows))]
++                    #[cfg(not(any(windows, target_os = "macos")))]
+                     password::update_temporary_password();
+                 } else if name == "permanent-password" {
+diff --git a/src/platform/macos.rs b/src/platform/macos.rs
+index 9ba3bd4..bac542f 100644
+--- a/src/platform/macos.rs
++++ b/src/platform/macos.rs
+@@ -395,4 +395,5 @@ fn correct_app_name(s: &str) -> String {
+     }
+     s = s.replace("rustdesk", &crate::get_app_name().to_lowercase());
++    s = s.replace("com.carriez.", "io.github.rikuasa318.");
+     s = s.replace("RustDesk", &crate::get_app_name());
+     s
+@@ -423,9 +424,9 @@ fn write_plist_atomically(path: &str, body: &str) -> ResultType<()> {
+ pub fn write_plists() -> ResultType<()> {
+     let daemon_plist_path = format!(
+-        "/Library/LaunchDaemons/com.carriez.{}_service.plist",
++        "/Library/LaunchDaemons/io.github.rikuasa318.{}_service.plist",
+         crate::get_app_name()
+     );
+     let agent_plist_path = format!(
+-        "/Library/LaunchAgents/com.carriez.{}_server.plist",
++        "/Library/LaunchAgents/io.github.rikuasa318.{}_server.plist",
+         crate::get_app_name()
+     );
+@@ -884,6 +885,5 @@ pub fn lock_screen() {
+ pub fn start_os_service() {
+     log::info!("Username: {}", crate::username());
+-    // Silent auto-update — runs as root via LaunchDaemon, no osascript dialog needed
+-    crate::updater::start_auto_update_macos();
++    // The YoriDesk Mac beta does not consume upstream RustDesk releases.
+     if let Err(err) = crate::ipc::start("_service") {
+         log::error!("Failed to start ipc_service: {}", err);
+@@ -1253,6 +1253,6 @@ pub fn update_from_dmg_as_root(dmg_path: &str, expected_version: &str) -> Result
+         std::fs::set_permissions(&tmp_dir, std::fs::Permissions::from_mode(0o700))?;
+     }
+-    let agent_plist = format!("/Library/LaunchAgents/com.carriez.{}_server.plist", app_name);
+-    let daemon_plist = format!("/Library/LaunchDaemons/com.carriez.{}_service.plist", app_name);
++    let agent_plist = format!("/Library/LaunchAgents/io.github.rikuasa318.{}_server.plist", app_name);
++    let daemon_plist = format!("/Library/LaunchDaemons/io.github.rikuasa318.{}_service.plist", app_name);
+
+     log::info!("[root-update] Starting silent root update from {}", dmg_path);
+@@ -1386,6 +1386,6 @@ pub fn update_from_dmg_as_root(dmg_path: &str, expected_version: &str) -> Result
+     // We cannot directly replace /Applications/RustDesk.app while it is running,
+     // so we spawn a script that waits, kills processes, copies, and restarts.
+-    let daemon_label = format!("com.carriez.{}_service", app_name);
+-    let agent_label = format!("com.carriez.{}_server", app_name);
++    let daemon_label = format!("io.github.rikuasa318.{}_service", app_name);
++    let agent_label = format!("io.github.rikuasa318.{}_server", app_name);
+     let script_path = format!("{}/rustdesk_update.sh", tmp_dir);
+     let script = format!(
+diff --git a/src/server/connection.rs b/src/server/connection.rs
+index 852f734..d6637e2 100644
+--- a/src/server/connection.rs
++++ b/src/server/connection.rs
+@@ -391,5 +391,5 @@ pub struct Connection<'a> {
+     require_2fa: Option<totp_rs::TOTP>,
+     awaiting_2fa: bool,
+-    #[cfg(windows)]
++    #[cfg(any(windows, target_os = "macos"))]
+     manual_request: crate::yori_access::ManualRequest,
+     trusted_device: Option<crate::trusted_devices::host::Attempt>,
+@@ -613,5 +613,5 @@ impl Connection<'_> {
+             require_2fa: crate::auth_2fa::get_2fa(None),
+             awaiting_2fa: false,
+-            #[cfg(windows)]
++            #[cfg(any(windows, target_os = "macos"))]
+             manual_request: Default::default(),
+             trusted_device: None,
+@@ -796,5 +796,5 @@ impl Connection<'_> {
+                     match data {
+                         ipc::Data::Authorize => {
+-                            #[cfg(windows)]
++                            #[cfg(any(windows, target_os = "macos"))]
+                             {
+                                 if conn.authorized || conn.awaiting_2fa {
+@@ -808,5 +808,5 @@ impl Connection<'_> {
+                             conn.trusted_device = None;
+                             // Local approval is the first factor. Honor a configured TOTP.
+-                            #[cfg(not(windows))]
++                            #[cfg(not(any(windows, target_os = "macos")))]
+                             conn.require_2fa.take();
+                             if !conn.send_logon_response_and_keep_alive().await {
+@@ -1290,5 +1290,5 @@ impl Connection<'_> {
+         }
+
+-        #[cfg(windows)]
++        #[cfg(any(windows, target_os = "macos"))]
+         if conn.is_authed_remote_conn() {
+             crate::yori_access::refresh(true, false);
+@@ -1853,5 +1853,5 @@ impl Connection<'_> {
+     fn normalize_conn_audit_auth_fields(&mut self) {
+         if self.conn_audit_primary_auth == ConnAuditPrimaryAuth::SwitchSides
+-            || (!cfg!(windows) && self.conn_audit_primary_auth == ConnAuditPrimaryAuth::Click)
++            || (!cfg!(any(windows, target_os = "macos")) && self.conn_audit_primary_auth == ConnAuditPrimaryAuth::Click)
+         {
+             self.conn_audit_two_factor = ConnAuditTwoFactor::None;
+@@ -1929,9 +1929,9 @@ impl Connection<'_> {
+             return true;
+         }
+-        #[cfg(windows)]
++        #[cfg(any(windows, target_os = "macos"))]
+         if Config::get_option("enable-reach-incoming") == "N" {
+             return false;
+         }
+-        if self.require_2fa.is_some() && (cfg!(windows) || !self.is_recent_session(true)) && !self.from_switch {
++        if self.require_2fa.is_some() && (cfg!(any(windows, target_os = "macos")) || !self.is_recent_session(true)) && !self.from_switch {
+             self.require_2fa.as_ref().map(|totp| {
+                 let bot = crate::auth_2fa::TelegramBot::get();
+@@ -1986,5 +1986,5 @@ impl Connection<'_> {
+         // Setup above may await other services. Apply the host's current policy
+         // once more, immediately before granting any access.
+-        #[cfg(windows)]
++        #[cfg(any(windows, target_os = "macos"))]
+         if !crate::yori_access::HostPolicy::current().permits(
+             self.conn_audit_primary_auth,
+@@ -1996,5 +1996,5 @@ impl Connection<'_> {
+         self.authorized = true;
+         self.unauthorized_id = None;
+-        #[cfg(not(windows))]
++        #[cfg(not(any(windows, target_os = "macos")))]
+         // One-time means gone once it has let a peer in, not once that peer
+         // leaves. This session's later logins come in on the password the
+@@ -2762,9 +2762,9 @@ impl Connection<'_> {
+
+     fn validate_password(&mut self, allow_permanent_password: bool) -> bool {
+-        #[cfg(windows)]
++        #[cfg(any(windows, target_os = "macos"))]
+         crate::yori_access::refresh(false, false);
+-        #[cfg(windows)]
++        #[cfg(any(windows, target_os = "macos"))]
+         let mode = crate::yori_access::codes();
+-        #[cfg(not(windows))]
++        #[cfg(not(any(windows, target_os = "macos")))]
+         let mode = crate::yori_access::Codes::Either;
+         if mode.temporary() && password::temporary_enabled() {
+@@ -2800,5 +2800,5 @@ impl Connection<'_> {
+                     return true;
+                 }
+-            } else if !cfg!(windows) {
++            } else if !cfg!(any(windows, target_os = "macos")) {
+                 let (hard, salt) = Config::get_preset_password_storage_and_salt();
+                 if preset_permanent_password_storage_is_usable_for_auth(&hard, &salt)
+@@ -3056,5 +3056,5 @@ impl Connection<'_> {
+         // After handling CloseReason messages, proceed to process other message types
+         if let Some(message::Union::LoginRequest(lr)) = msg.union {
+-            #[cfg(windows)]
++            #[cfg(any(windows, target_os = "macos"))]
+             if Config::get_option("enable-reach-incoming") == "N" {
+                 self.send_login_error_before_close("Connection not allowed").await;
+@@ -3064,5 +3064,5 @@ impl Connection<'_> {
+                 return false;
+             }
+-            #[cfg(windows)]
++            #[cfg(any(windows, target_os = "macos"))]
+             {
+                 self.manual_request = Default::default();
+@@ -3202,10 +3202,10 @@ impl Connection<'_> {
+                     && is_logon();
+
+-            #[cfg(windows)]
++            #[cfg(any(windows, target_os = "macos"))]
+             if lr.password.is_empty() && !crate::yori_access::manual_enabled() {
+                 self.send_login_error_before_close("Password Required").await;
+                 return false;
+             }
+-            if !cfg!(windows) && ((password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
++            if !cfg!(any(windows, target_os = "macos")) && ((password::approve_mode() == ApproveMode::Click && !allow_logon_screen_password)
+                 || password::approve_mode() == ApproveMode::Both && !password::has_valid_password())
+             {
+@@ -3225,5 +3225,5 @@ impl Connection<'_> {
+                 }
+                 return true;
+-            } else if !cfg!(windows) && self.is_recent_session(false) {
++            } else if !cfg!(any(windows, target_os = "macos")) && self.is_recent_session(false) {
+                 if !self.send_logon_response_and_keep_alive().await {
+                     return false;
+@@ -3238,8 +3238,8 @@ impl Connection<'_> {
+                     }
+                 }
+-                #[cfg(windows)]
++                #[cfg(any(windows, target_os = "macos"))]
+                 self.manual_request.open();
+                 self.try_start_cm(lr.my_id, lr.my_name, false);
+-                #[cfg(windows)]
++                #[cfg(any(windows, target_os = "macos"))]
+                 self.send_login_error(crate::client::LOGIN_MSG_NO_PASSWORD_ACCESS).await;
+             } else {
+@@ -3253,5 +3253,5 @@ impl Connection<'_> {
+                     self.send_login_error(crate::client::LOGIN_MSG_PASSWORD_WRONG)
+                         .await;
+-                    #[cfg(not(windows))]
++                    #[cfg(not(any(windows, target_os = "macos")))]
+                     self.try_start_cm(lr.my_id, lr.my_name, false);
+                 } else {

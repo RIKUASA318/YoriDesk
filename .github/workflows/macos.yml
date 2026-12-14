@@ -64,6 +64,7 @@ jobs:
             flutter/lib/generated_bridge*.dart
             flutter/macos/Runner/bridge_generated.h
   mac:
+    needs: bridge
     runs-on: macos-26
     timeout-minutes: 100
     steps:
@@ -77,9 +78,7 @@ jobs:
         run: |
           test "$(uname -m)" = arm64
           xcodebuild -version
-          brew install gnu-sed
           command -v pkg-config || brew install pkg-config
-          echo "$(brew --prefix gnu-sed)/libexec/gnubin" >> "$GITHUB_PATH"
       # The pinned AOM port looks up NASM even on arm64. Its flags require 2.x.
       - name: Install verified NASM 2.16.03
         working-directory: ${{ runner.temp }}
@@ -104,3 +103,79 @@ jobs:
         run: |
           mkdir -p "$RUNNER_TEMP/mac-vcpkg"
           "$VCPKG_ROOT/vcpkg" install --triplet arm64-osx --x-install-root="$VCPKG_ROOT/installed"
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          path: yori
+          fetch-depth: 0
+      - name: Check history and apply the Mac overlay
+        run: |
+          python3 yori/security/scan.py history
+          python3 yori/macos/prepare.py . "${{ github.run_number }}"
+          sips -z 60 60 yori/branding/ReachLink.png --out res/mac-tray-dark-x2.png >/dev/null
+          echo 'MACOSX_DEPLOYMENT_TARGET=12.3' >> "$GITHUB_ENV"
+          echo "LIBCLANG_PATH=$(xcode-select -p)/Toolchains/XcodeDefault.xctoolchain/usr/lib" >> "$GITHUB_ENV"
+      - uses: actions/download-artifact@3e5f45b2cfb9172054b4087a40e8e0b5a5461e7c
+        with:
+          name: bridge-macos
+          path: ./
+      - uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
+        with:
+          toolchain: ${{ env.MAC_RUST_VERSION }}
+          targets: aarch64-apple-darwin
+      - uses: subosito/flutter-action@1a449444c387b1966244ae4d4f8c696479add0b2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER_VERSION }}
+      - name: Resolve the locked Flutter plugins and test the desktop UI
+        working-directory: flutter
+        run: |
+          flutter config --no-enable-swift-package-manager
+          # Same frame scheduling workaround as the pinned macOS build.
+          sed -i '' 's/_setFramesEnabledState(false);/\/\/_setFramesEnabledState(false);/g' "$FLUTTER_ROOT/packages/flutter/lib/src/scheduler/binding.dart"
+          flutter pub get --enforce-lockfile
+          flutter test --no-pub test/{id_formatter,desktop_controls,custom_code_dialog,shortcut_recording_dialog,reach_session,reach_device_ownership,reach_device_toolbar,network_health}_test.dart
+      - name: Restore native dependencies
+        id: cargo
+        uses: actions/cache/restore@0057852bfaa89a56745cba8c7296529d2fc39830
+        with:
+          key: cargo-macos26-arm64-v1-${{ env.UPSTREAM_REV }}-${{ env.MAC_RUST_VERSION }}-${{ env.VCPKG_COMMIT_ID }}-${{ hashFiles('Cargo.toml', 'Cargo.lock', 'libs/**/Cargo.toml', 'vcpkg.json') }}
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            target/release
+      - name: Test authorization and build the Rust core with ScreenCaptureKit
+        run: |
+          rustc --edition=2021 --test yori/session/access.rs -o "$RUNNER_TEMP/access-tests"
+          "$RUNNER_TEMP/access-tests"
+          features=$(python3 build.py --flutter --hwcodec --unix-file-copy-paste --screencapturekit --print-features)
+          cargo build --locked --release --lib --bin service --features "$features"
+      - name: Save dependencies without client binaries
+        if: steps.cargo.outputs.cache-hit != 'true'
+        run: |
+          mkdir "$RUNNER_TEMP/yori-core"
+          cp target/release/{liblibrustdesk.dylib,service} "$RUNNER_TEMP/yori-core/"
+          cargo clean --offline --release --package rustdesk
+      - uses: actions/cache/save@0057852bfaa89a56745cba8c7296529d2fc39830
+        if: steps.cargo.outputs.cache-hit != 'true'
+        with:
+          key: ${{ steps.cargo.outputs.cache-primary-key }}
+          path: |
+            ~/.cargo/registry/cache
+            ~/.cargo/registry/index
+            ~/.cargo/git/db
+            target/release
+      - name: Sign locally and verify the application and disk image
+        run: |
+          if [ -d "$RUNNER_TEMP/yori-core" ]; then
+            cp "$RUNNER_TEMP/yori-core/"* target/release/
+          fi
+          bash yori/macos/package.sh "${{ github.run_number }}"
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: YoriDesk-Mac-Apple-Silicon-Beta
+          if-no-files-found: error
+          path: |
+            dist/*.dmg
+            dist/*.sha256

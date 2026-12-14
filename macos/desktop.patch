@@ -1,0 +1,554 @@
+diff --git a/Cargo.toml b/Cargo.toml
+index b517ee8..b02c5f9 100644
+--- a/Cargo.toml
++++ b/Cargo.toml
+@@ -283,5 +283,5 @@ name = "RustDesk"
+ identifier = "com.carriez.rustdesk"
+ icon = ["res/32x32.png", "res/128x128.png", "res/128x128@2x.png"]
+-osx_minimum_system_version = "10.14"
++osx_minimum_system_version = "12.3"
+ # View Camera needs NSCameraUsageDescription or macOS kills the process at the
+ # camera permission prompt; the Flutter bundle gets it via its own Info.plist.
+diff --git a/flutter/lib/common.dart b/flutter/lib/common.dart
+index 8a22040..01bb55d 100644
+--- a/flutter/lib/common.dart
++++ b/flutter/lib/common.dart
+@@ -57,4 +57,5 @@ final isIOS = isIOS_;
+ final isWindows = isWindows_;
+ final isMacOS = isMacOS_;
++final useYoriDesktop = isWindows || isMacOS;
+ final isLinux = isLinux_;
+ final isDesktop = isDesktop_;
+@@ -412,10 +413,9 @@ class MyTheme {
+     dividerColor: const Color(0xFFE8E7F2),
+     scaffoldBackgroundColor: const Color(0xFFF8F9FD),
+-    dialogBackgroundColor: Colors.white,
+     appBarTheme: const AppBarTheme(
+       shadowColor: Colors.transparent,
+       elevation: 0,
+     ),
+-    dialogTheme: DialogTheme(
++    dialogTheme: DialogThemeData(
+       elevation: 2,
+       shadowColor: const Color(0x18141322),
+@@ -459,5 +459,5 @@ class MyTheme {
+     hintColor: const Color(0xFF9A96AE),
+     visualDensity: VisualDensity.adaptivePlatformDensity,
+-    tabBarTheme: const TabBarTheme(
++    tabBarTheme: const TabBarThemeData(
+       labelColor: Color(0xFF141322),
+       unselectedLabelColor: Color(0xFF6C6880),
+@@ -543,10 +543,9 @@ class MyTheme {
+     dividerColor: const Color(0xFF2E2D42),
+     scaffoldBackgroundColor: const Color(0xFF151521),
+-    dialogBackgroundColor: const Color(0xFF201F30),
+     appBarTheme: const AppBarTheme(
+       shadowColor: Colors.transparent,
+       elevation: 0,
+     ),
+-    dialogTheme: DialogTheme(
++    dialogTheme: DialogThemeData(
+       elevation: 2,
+       shadowColor: const Color(0x40000000),
+@@ -594,5 +593,5 @@ class MyTheme {
+     hintColor: const Color(0xFF777490),
+     visualDensity: VisualDensity.adaptivePlatformDensity,
+-    tabBarTheme: const TabBarTheme(
++    tabBarTheme: const TabBarThemeData(
+       labelColor: Color(0xFFF3F4F8),
+       unselectedLabelColor: Color(0xFFA1A0B5),
+@@ -1012,5 +1011,5 @@ class OverlayDialogManager {
+       }
+
+-      if (isWindows && reachPeer != null && showCancel) {
++      if (useYoriDesktop && reachPeer != null && showCancel) {
+         return reachProgressDialog('Connecting to device', reachPeer, cancel);
+       }
+@@ -1372,5 +1371,5 @@ void msgBox(SessionID sessionId, String type, String title, String text,
+   // The rendezvous server can reject the connection before the peer
+   // ever sees the request. Never treat a peer denial as a login prompt.
+-  if (isWindows && !isMainDesktopWindow && type.contains('error') &&
++  if (useYoriDesktop && !isMainDesktopWindow && type.contains('error') &&
+       isPublicLoginNotice(text) && !bind.isDisableAccount()) {
+     Future<void> openLogin() async {
+@@ -2214,5 +2213,5 @@ Future<bool> restoreWindowPosition(WindowType type,
+         // Windows reports the work area in physical pixels. Keep defaults
+         // below it at every DPI, without resizing existing saved windows.
+-        if (isWindows && !bind.isIncomingOnly()) {
++        if (useYoriDesktop && !bind.isIncomingOnly()) {
+           try {
+             final screen = await window_size.getCurrentScreen();
+@@ -2787,10 +2786,10 @@ connect(BuildContext context, String id,
+     String loginMethod = ''}) async {
+   if (id == '') return;
+-  if (isWindows && desktopType == DesktopType.main &&
++  if (useYoriDesktop && desktopType == DesktopType.main &&
+       trimID(id).isNotEmpty && trimID(id) == trimID(gFFI.serverModel.serverId.text)) {
+     showToast(translate('Enter the ID of the other computer.'));
+     return;
+   }
+-  if (isWindows && desktopType == DesktopType.main &&
++  if (useYoriDesktop && desktopType == DesktopType.main &&
+       loginMethod.isEmpty && (password == null || password.isEmpty) &&
+       (connToken == null || connToken.isEmpty) && !isRDP && !isTerminal && !isTcpTunneling) {
+@@ -3468,7 +3467,7 @@ Widget buildRemoteBlock(
+           preventMouseKeyBuilder(child: child, block: block.value),
+           // mask block click, cm not block click and still use check_click_time to avoid block local click
+-          if (mask && isWindows && block.value)
++          if (mask && useYoriDesktop && block.value)
+             const ReachReadOnlyNotice()
+-          else if (mask && !isWindows)
++          else if (mask && !useYoriDesktop)
+             Offstage(
+                 offstage: !block.value,
+diff --git a/flutter/lib/common/widgets/dialog.dart b/flutter/lib/common/widgets/dialog.dart
+index 4858a05..03c5017 100644
+--- a/flutter/lib/common/widgets/dialog.dart
++++ b/flutter/lib/common/widgets/dialog.dart
+@@ -547,4 +547,5 @@ class DialogTextField extends StatelessWidget {
+                 keyboardType: keyboardType,
+                 inputFormatters: inputFormatters,
++                selectAllOnFocus: isDesktop ? false : null,
+                 maxLength: maxLength,
+               ),
+diff --git a/flutter/lib/common/widgets/login.dart b/flutter/lib/common/widgets/login.dart
+index 59360ff..8ad18ac 100644
+--- a/flutter/lib/common/widgets/login.dart
++++ b/flutter/lib/common/widgets/login.dart
+@@ -722,5 +722,5 @@ Future<bool?> _openLoginDialogOnce() async {
+
+ Future<bool?> _openLoginDialog() async {
+-  final publicLogin = isWindows && await bind.mainIsUsingPublicServer() &&
++  final publicLogin = useYoriDesktop && await bind.mainIsUsingPublicServer() &&
+       await bind.mainGetApiServer() == 'https://admin.rustdesk.com';
+   final hideAccountPasswordLogin = publicLogin ||
+diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
+index 109bec3..243ee10 100644
+--- a/flutter/lib/desktop/pages/connection_page.dart
++++ b/flutter/lib/desktop/pages/connection_page.dart
+@@ -145,5 +145,5 @@ class _OnlineStatusWidgetState extends State<OnlineStatusWidget> {
+             // ready && public
+             // No need to show the guide if is custom client.
+-            if (!isWindows && !isIncomingOnly) setupServerWidget(),
++            if (!useYoriDesktop && !isIncomingOnly) setupServerWidget(),
+           ],
+         );
+@@ -263,5 +263,5 @@ class _ConnectionPageState extends State<ConnectionPage>
+     }
+     _idFocusNode.addListener(onFocusChanged);
+-    if (!isWindows && _idController.text.isEmpty) {
++    if (!useYoriDesktop && _idController.text.isEmpty) {
+       WidgetsBinding.instance.addPostFrameCallback((_) async {
+         final lastRemoteId = await bind.mainGetLastRemoteId();
+@@ -1088,4 +1088,5 @@ class _ConnectionPageState extends State<ConnectionPage>
+                                   horizontal: 15, vertical: 12)),
+                           controller: fieldTextEditingController,
++                          selectAllOnFocus: isDesktop ? false : null,
+                           inputFormatters: [IDTextInputFormatter()],
+                           onChanged: (v) {
+diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
+index 09955e4..5627a7e 100644
+--- a/flutter/lib/desktop/pages/desktop_home_page.dart
++++ b/flutter/lib/desktop/pages/desktop_home_page.dart
+@@ -31,4 +31,6 @@ import 'package:window_size/window_size.dart' as window_size;
+ import '../widgets/button.dart';
+
++part 'mac_permissions.dart';
++
+ class DesktopHomePage extends StatefulWidget {
+   const DesktopHomePage({Key? key}) : super(key: key);
+@@ -49,8 +51,4 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+   StreamSubscription? _uniLinksSubscription;
+   var svcStopped = false.obs;
+-  var watchIsCanScreenRecording = false;
+-  var watchIsProcessTrust = false;
+-  var watchIsInputMonitoring = false;
+-  var watchIsCanRecordAudio = false;
+   Timer? _updateTimer;
+   bool isCardClosed = false;
+@@ -98,5 +96,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+     super.build(context);
+     final isIncomingOnly = bind.isIncomingOnly();
+-    if (isWindows && !isIncomingOnly) {
++    if (useYoriDesktop && !isIncomingOnly) {
+       return _buildBlock(child: ConnectionPage(localPane: buildAssistedDevice, onLeaveHome: _conceal));
+     }
+@@ -397,5 +395,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+             ]);
+           }),
+-          buildHelpCards(''),
++          if (isMacOS && active) const MacPermissions() else if (!isMacOS) buildHelpCards(''),
+         ]);
+       },
+@@ -814,44 +812,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+       }
+     } else if (isMacOS) {
+-      final isOutgoingOnly = bind.isOutgoingOnly();
+-      if (!(isOutgoingOnly || bind.mainIsCanScreenRecording(prompt: false))) {
+-        return buildInstallCard("Permissions", "config_screen", "Configure",
+-            () async {
+-          bind.mainIsCanScreenRecording(prompt: true);
+-          // macOS shows the request prompt only once per app, so later
+-          // presses would do nothing without opening the settings pane.
+-          launchUrl(Uri.parse(
+-              'x-apple.systempreferences:com.apple.preference.security?Privacy_ScreenCapture'));
+-          watchIsCanScreenRecording = true;
+-        }, help: 'Help', link: translate("doc_mac_permission"));
+-      } else if (!isOutgoingOnly && !bind.mainIsProcessTrusted(prompt: false)) {
+-        return buildInstallCard("Permissions", "config_acc", "Configure",
+-            () async {
+-          bind.mainIsProcessTrusted(prompt: true);
+-          watchIsProcessTrust = true;
+-        }, help: 'Help', link: translate("doc_mac_permission"));
+-      } else if (!bind.mainIsCanInputMonitoring(prompt: false)) {
+-        return buildInstallCard("Permissions", "config_input", "Configure",
+-            () async {
+-          bind.mainIsCanInputMonitoring(prompt: true);
+-          watchIsInputMonitoring = true;
+-        }, help: 'Help', link: translate("doc_mac_permission"));
+-      } else if (!isOutgoingOnly &&
+-          !svcStopped.value &&
+-          bind.mainIsInstalled() &&
+-          !bind.mainIsInstalledDaemon(prompt: false)) {
+-        return buildInstallCard("", "install_daemon_tip", "Install", () async {
+-          bind.mainIsInstalledDaemon(prompt: true);
+-        });
+-      }
+-      //// Disable microphone configuration for macOS. We will request the permission when needed.
+-      // else if ((await osxCanRecordAudio() !=
+-      //     PermissionAuthorizeType.authorized)) {
+-      //   return buildInstallCard("Permissions", "config_microphone", "Configure",
+-      //       () async {
+-      //     osxRequestAudio();
+-      //     watchIsCanRecordAudio = true;
+-      //   });
+-      // }
++      return const MacPermissions();
+     } else if (isLinux) {
+       if (bind.isOutgoingOnly()) {
+@@ -1058,40 +1017,4 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+         setState(() {});
+       }
+-      if (watchIsCanScreenRecording) {
+-        if (bind.mainIsCanScreenRecording(prompt: false)) {
+-          watchIsCanScreenRecording = false;
+-          setState(() {});
+-        }
+-      }
+-      if (watchIsProcessTrust) {
+-        if (bind.mainIsProcessTrusted(prompt: false)) {
+-          watchIsProcessTrust = false;
+-          setState(() {});
+-        }
+-      }
+-      if (watchIsInputMonitoring) {
+-        if (bind.mainIsCanInputMonitoring(prompt: false)) {
+-          watchIsInputMonitoring = false;
+-          // Do not notify for now.
+-          // Monitoring may not take effect until the process is restarted.
+-          // rustDeskWinManager.call(
+-          //     WindowType.RemoteDesktop, kWindowDisableGrabKeyboard, '');
+-          setState(() {});
+-        }
+-      }
+-      if (watchIsCanRecordAudio) {
+-        if (isMacOS) {
+-          Future.microtask(() async {
+-            if ((await osxCanRecordAudio() ==
+-                PermissionAuthorizeType.authorized)) {
+-              watchIsCanRecordAudio = false;
+-              setState(() {});
+-            }
+-          });
+-        } else {
+-          watchIsCanRecordAudio = false;
+-          setState(() {});
+-        }
+-      }
+     });
+     Get.put<RxBool>(svcStopped, tag: 'stop-service');
+@@ -1130,5 +1053,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+         windowOnTop(null);
+       } else if (call.method == kOpenServerLogin) {
+-        if (!isWindows || bind.isDisableAccount()) return false;
++        if (!useYoriDesktop || bind.isDisableAccount()) return false;
+         await windowOnTop(null);
+         if (!mounted) return false;
+diff --git a/flutter/lib/desktop/pages/desktop_setting_page.dart b/flutter/lib/desktop/pages/desktop_setting_page.dart
+index e16c473..23dd26c 100644
+--- a/flutter/lib/desktop/pages/desktop_setting_page.dart
++++ b/flutter/lib/desktop/pages/desktop_setting_page.dart
+@@ -32,4 +32,5 @@ import 'package:flutter_hbb/common/widgets/reach_setting_icon.dart';
+ part 'reach_settings.dart';
+ part 'windows_preferences.dart';
++part 'mac_about.dart';
+
+ const double _kTabWidth = 200;
+@@ -77,11 +78,11 @@ class DesktopSettingPage extends StatefulWidget {
+         bind.mainGetBuildinOption(key: kOptionHideSecuritySetting) != 'Y')
+       SettingsTabKey.safety,
+-    if (isWindows && !bind.isIncomingOnly()) SettingsTabKey.display,
+-    if (isWindows && !bind.isIncomingOnly()) SettingsTabKey.keyboard,
++    if (useYoriDesktop && !bind.isIncomingOnly()) SettingsTabKey.display,
++    if (useYoriDesktop && !bind.isIncomingOnly()) SettingsTabKey.keyboard,
+     if (!bind.isDisableSettings() &&
+         bind.mainGetBuildinOption(key: kOptionHideNetworkSetting) != 'Y')
+       SettingsTabKey.network,
+-    if (!isWindows && !bind.isIncomingOnly()) SettingsTabKey.display,
+-    if (!isWindows && !bind.isDisableAccount()) SettingsTabKey.account,
++    if (!useYoriDesktop && !bind.isIncomingOnly()) SettingsTabKey.display,
++    if (!useYoriDesktop && !bind.isDisableAccount()) SettingsTabKey.account,
+     SettingsTabKey.about,
+   ];
+@@ -220,5 +221,5 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+           break;
+         case SettingsTabKey.display:
+-          settingTabs.add(_TabInfo(tab, isWindows ? 'Screen settings' : 'Display',
++          settingTabs.add(_TabInfo(tab, useYoriDesktop ? 'Screen settings' : 'Display',
+               Icons.desktop_windows_outlined, Icons.desktop_windows));
+           break;
+@@ -259,5 +260,7 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+           break;
+         case SettingsTabKey.about:
+-          children.add(isWindows
++          children.add(isMacOS
++              ? const _MacAbout()
++              : isWindows
+               ? ListView(padding: _settingsPadding, children: const [ReachUpdateSettings()])
+               : const _About());
+@@ -283,5 +286,5 @@ class _DesktopSettingPageState extends State<DesktopSettingPage>
+           ),
+         ),
+-        if (isWindows && (videoConnBlock || _block.value))
++        if (useYoriDesktop && (videoConnBlock || _block.value))
+           const ReachReadOnlyNotice()
+         else if (videoConnBlock)
+@@ -648,5 +651,5 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+   @override
+   Widget build(BuildContext context) {
+-    if (isWindows && widget.keyboardOnly) {
++    if (useYoriDesktop && widget.keyboardOnly) {
+       return KeyboardShortcutsPageBody(settingsFooter: [
+         if (shouldShowKeyboardModeSetting()) const _WindowsKeyboardMode(),
+@@ -673,5 +676,6 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+               detail: 'Keep the computer awake while remote access is available.'),
+         ],
+-        if (!isWeb && !isWindows) service(),
++        if (!isWeb && !useYoriDesktop) service(),
++        if (isMacOS) const MacPermissions(showAll: true),
+         theme(),
+         if (isWindows && bind.mainIsInstalled())
+@@ -683,6 +687,6 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+                 if (mounted) setState(() {});
+               })),
+-        if (isWindows) language() else _Card(title: 'Language', children: [language()]),
+-        if (!isWindows) ...[
++        if (useYoriDesktop) language() else _Card(title: 'Language', children: [language()]),
++        if (!useYoriDesktop) ...[
+         if (!isWeb) _hardwareCodec(context),
+         if (!isWeb) audio(context),
+@@ -690,5 +694,5 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+         other(),
+         ],
+-        if (!isWindows && !bind.isIncomingOnly()) keyboardShortcuts(),
++        if (!useYoriDesktop && !bind.isIncomingOnly()) keyboardShortcuts(),
+         ],
+       ],
+@@ -742,5 +746,5 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+
+     final isOptFixed = isOptionFixed(kCommConfKeyTheme);
+-    if (isWindows) {
++    if (useYoriDesktop) {
+       return _SettingRow(ReachSettingIcon.theme, 'Theme',
+           _settingChoice('Theme', current, const {
+@@ -1070,5 +1074,5 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
+       reloadAllWindows();
+     }
+-    if (isWindows) {
++    if (useYoriDesktop) {
+       return _SettingRow(ReachSettingIcon.language, 'Language',
+           _settingChoice('Language', current, choices, fixed ? null : select));
+@@ -1207,5 +1211,5 @@ class _Safety extends StatefulWidget {
+
+   @override
+-  State<_Safety> createState() => isWindows ? _WindowsSafetyState() : _SafetyState();
++  State<_Safety> createState() => useYoriDesktop ? _WindowsSafetyState() : _SafetyState();
+ }
+
+@@ -1984,5 +1988,5 @@ class _Network extends StatefulWidget {
+
+   @override
+-  State<_Network> createState() => isWindows ? _WindowsNetworkState() : _NetworkState();
++  State<_Network> createState() => useYoriDesktop ? _WindowsNetworkState() : _NetworkState();
+ }
+
+@@ -2246,5 +2250,5 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
+   @override
+   Widget build(BuildContext context) {
+-    if (isWindows) {
++    if (useYoriDesktop) {
+       return ListView(padding: _settingsPadding, children: [
+         viewStyle(context),
+@@ -2273,5 +2277,5 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
+
+     final groupValue = bind.mainGetUserDefaultOption(key: kOptionViewStyle);
+-    if (isWindows) {
++    if (useYoriDesktop) {
+       return _SettingRow(ReachSettingIcon.display, 'Default View Style',
+         _settingChoice('Default View Style', groupValue, const {
+@@ -2349,5 +2353,5 @@ class _DisplayState extends State<_Display> with _InputSettings<_Display> {
+     final isOptFixed = isOptionFixed(kOptionImageQuality);
+     final groupValue = bind.mainGetUserDefaultOption(key: kOptionImageQuality);
+-    if (isWindows) {
++    if (useYoriDesktop) {
+       return _SettingRow(ReachSettingIcon.quality, 'Default Image Quality',
+         _settingChoice('Default Image Quality', groupValue, const {
+@@ -2777,5 +2781,5 @@ Widget _Card(
+           width: DesktopTabPage.usesSidebarSettings ? double.infinity : _kCardFixedWidth,
+           child: Builder(builder: (context) => Card(
+-            margin: isWindows ? const EdgeInsets.only(bottom: 6) : null,
++            margin: useYoriDesktop ? const EdgeInsets.only(bottom: 6) : null,
+             color: Theme.of(context).brightness == Brightness.light ? Colors.white : Theme.of(context).cardColor,
+             elevation: 0,
+@@ -2786,5 +2790,5 @@ Widget _Card(
+                 Row(
+                   children: [
+-                    if (isWindows && icon != null) ...[icon.build(context), const SizedBox(width: 12)],
++                    if (useYoriDesktop && icon != null) ...[icon.build(context), const SizedBox(width: 12)],
+                     Expanded(
+                         child: Text(
+@@ -2802,5 +2806,5 @@ Widget _Card(
+               ],
+             ).marginOnly(bottom: 10),
+-          )).marginOnly(left: isWindows ? 0 : _kCardLeftMargin, top: isWindows ? 0 : 10),
++          )).marginOnly(left: useYoriDesktop ? 0 : _kCardLeftMargin, top: useYoriDesktop ? 0 : 10),
+         ),
+       ),
+@@ -2855,5 +2859,5 @@ Widget _OptionCheckBox(
+   }
+
+-  if (isWindows && checkedIcon == null) {
++  if (useYoriDesktop && checkedIcon == null) {
+     const permissionIcons = {
+       kOptionEnableKeyboard: ReachSettingIcon.keyboard,
+diff --git a/flutter/lib/desktop/pages/desktop_tab_page.dart b/flutter/lib/desktop/pages/desktop_tab_page.dart
+index 606db9c..eccca2d 100644
+--- a/flutter/lib/desktop/pages/desktop_tab_page.dart
++++ b/flutter/lib/desktop/pages/desktop_tab_page.dart
+@@ -23,5 +23,5 @@ class DesktopTabPage extends StatefulWidget {
+   State<DesktopTabPage> createState() => _DesktopTabPageState();
+
+-  static bool get usesSidebarSettings => isWindows && !bind.isIncomingOnly();
++  static bool get usesSidebarSettings => useYoriDesktop && !bind.isIncomingOnly();
+   static Color shellColor(ThemeData theme) => theme.brightness == Brightness.dark
+       ? const Color(0xFF1C1B2A) : const Color(0xFFEFF1F8);
+@@ -109,9 +109,9 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+     const help = 'https://rikuasa318.github.io/YoriDesk';
+     final entries = <String, IconData>{
+-      'Lock this Windows desktop': Icons.lock_outline,
++      if (isWindows) 'Lock this Windows desktop': Icons.lock_outline,
+       'Help and feedback': Icons.help_outline,
+       'How to add a device': Icons.add_circle_outline,
+       'About': Icons.info_outline,
+-      'Check for updates': Icons.system_update_alt,
++      if (isWindows) 'Check for updates': Icons.system_update_alt,
+     };
+     return Builder(builder: (anchor) => ActionIcon(
+@@ -187,5 +187,5 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+               controller: tabController,
+               tail: Row(mainAxisSize: MainAxisSize.min, children: [
+-                if (isWindows && !bind.isDisableAccount())
++                if (useYoriDesktop && !bind.isDisableAccount())
+                   Obx(() {
+                     final user = gFFI.userModel;
+@@ -214,5 +214,5 @@ class _DesktopTabPageState extends State<DesktopTabPage> {
+                   }),
+                 if (!bind.isIncomingOnly() && !bind.isDisableSettings())
+-                  if (isWindows) reachMenu() else ActionIcon(message: 'Settings', icon: Icons.menu_rounded, iconSize: 17, boxSize: 38,
++                  if (useYoriDesktop) reachMenu() else ActionIcon(message: 'Settings', icon: Icons.menu_rounded, iconSize: 17, boxSize: 38,
+                     onTap: DesktopTabPage.onAddSetting),
+               ]),
+diff --git a/flutter/lib/desktop/widgets/tabbar_widget.dart b/flutter/lib/desktop/widgets/tabbar_widget.dart
+index f208bce..21549d6 100644
+--- a/flutter/lib/desktop/widgets/tabbar_widget.dart
++++ b/flutter/lib/desktop/widgets/tabbar_widget.dart
+@@ -535,5 +535,5 @@ class _DesktopTabState extends State<DesktopTab>
+             !(kUseCompatibleUiMode && isHideSingleItem())) {
+           final showBottomDivider = _showTabBarBottomDivider(tabType);
+-          final barHeight = _kTabBarHeight + (isWindows && tabType == DesktopTabType.main ? 16.0 : 0.0);
++          final barHeight = _kTabBarHeight + (useYoriDesktop && tabType == DesktopTabType.main ? 16.0 : 0.0);
+           return SizedBox(
+             height: barHeight,
+@@ -653,5 +653,5 @@ class _DesktopTabState extends State<DesktopTab>
+                           width: 78,
+                         )),
+-                    if (isWindows && tabType == DesktopTabType.main && !bind.isIncomingOnly())
++                    if (useYoriDesktop && tabType == DesktopTabType.main && !bind.isIncomingOnly())
+                       Padding(
+                         padding: const EdgeInsets.only(left: 16),
+@@ -1502,5 +1502,5 @@ class _TabDropDownButtonState extends State<_TabDropDownButton> {
+ bool _showTabBarBottomDivider(DesktopTabType tabType) {
+   return tabType == DesktopTabType.install ||
+-      (tabType == DesktopTabType.main && !(isWindows && !bind.isIncomingOnly()));
++      (tabType == DesktopTabType.main && !(useYoriDesktop && !bind.isIncomingOnly()));
+ }
+
+diff --git a/flutter/lib/models/model.dart b/flutter/lib/models/model.dart
+index 6471147..a7f4af4 100644
+--- a/flutter/lib/models/model.dart
++++ b/flutter/lib/models/model.dart
+@@ -1057,5 +1057,5 @@ class FfiModel with ChangeNotifier {
+       {bool? hasCancel}) async {
+     // The public server needs a user action. A timer cannot fix this denial.
+-    if (isWindows && isPublicLoginNotice(text)) hasRetry = false;
++    if (useYoriDesktop && isPublicLoginNotice(text)) hasRetry = false;
+     final noteAllowed = parent.target != null &&
+         allowAskForNoteAtEndOfConnection(parent.target, false) &&
+@@ -1205,5 +1205,5 @@ class FfiModel with ChangeNotifier {
+     clearWaitingForImage(dialogManager, sessionId);
+     dialogManager.show(
+-      (setState, close, context) => isWindows
++      (setState, close, context) => useYoriDesktop
+           ? dialogManager.reachProgressDialog('Receiving first picture',
+               parent.target?.id ?? '', onClose)
+diff --git a/flutter/lib/models/server_model.dart b/flutter/lib/models/server_model.dart
+index e7fc381..cf27471 100644
+--- a/flutter/lib/models/server_model.dart
++++ b/flutter/lib/models/server_model.dart
+@@ -105,5 +105,5 @@ class ServerModel with ChangeNotifier {
+     ].indexOf(_verificationMethod);
+     if (index < 0) {
+-      return isWindows ? kUseTemporaryPassword : kUseBothPasswords;
++      return useYoriDesktop ? kUseTemporaryPassword : kUseBothPasswords;
+     }
+     return _verificationMethod;
+@@ -256,5 +256,5 @@ class ServerModel with ChangeNotifier {
+     final temporaryPassword = await bind.mainGetTemporaryPassword();
+     final verificationMethod =
+-        await bind.mainGetOption(key: isWindows ? 'yori-code-method' : kOptionVerificationMethod);
++        await bind.mainGetOption(key: useYoriDesktop ? 'yori-code-method' : kOptionVerificationMethod);
+     final temporaryPasswordLength =
+         await bind.mainGetOption(key: "temporary-password-length");
+diff --git a/flutter/macos/Podfile b/flutter/macos/Podfile
+index 049abe2..252ea8a 100644
+--- a/flutter/macos/Podfile
++++ b/flutter/macos/Podfile
+@@ -1,3 +1,3 @@
+-platform :osx, '10.14'
++platform :osx, '12.3'
+
+ # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
+diff --git a/flutter/pubspec.yaml b/flutter/pubspec.yaml
+index e037c23..87a34c6 100644
+--- a/flutter/pubspec.yaml
++++ b/flutter/pubspec.yaml
+@@ -111,7 +111,7 @@ dependencies:
+   device_info_plus: ^9.1.0
+   qr_flutter: ^4.1.0
+-  extended_text: 14.0.0
++  extended_text: 15.0.2
+   xterm: 4.0.0
+   sqflite: 2.2.0
+-  google_fonts: ^6.2.1
++  google_fonts: ^8.1.0
+   vector_math: ^2.1.4
