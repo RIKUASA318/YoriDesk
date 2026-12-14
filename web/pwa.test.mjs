@@ -134,6 +134,62 @@ test('phone search accepts grouped IDs, mixed case and full-width digits', async
   assert.deepEqual(filterDevices(ids, aliases, ''), ids);
 });
 
+test('home tabs lift only after a hold, preview continuously and commit only on release', async () => {
+  const { homeTabs } = await import('./pwa/mobile-ui.mjs');
+  let lift, position;
+  const frame = Object.assign(new EventTarget(), {
+    getComputedStyle: () => ({ display: 'grid' }),
+    setTimeout: fn => { lift = fn; },
+    clearTimeout: () => { lift = undefined; },
+  });
+  const tabs = ['home', 'devices', 'prefs'].map(tab => Object.assign(new EventTarget(), {
+    dataset: { tab }, offsetWidth: 92, setPointerCapture() {}, hasAttribute: () => tab === 'home',
+  }));
+  const nav = Object.assign(new EventTarget(), {
+    ownerDocument: { defaultView: frame },
+    querySelectorAll: () => tabs,
+    classList: { add() {}, remove() {} },
+    style: { setProperty: (_, value) => { position = Number(value); }, removeProperty: () => { position = undefined; } },
+  });
+  const selected = [];
+  homeTabs(nav, tab => selected.push(tab));
+  function send(el, type, clientX = 0, detail = 1) {
+    el.dispatchEvent(Object.assign(new Event(type), { button: 0, isPrimary: true, pointerId: 1, clientX, clientY: 0, detail }));
+  }
+  send(tabs[0], 'pointerdown');
+  send(nav, 'pointerup');
+  assert.equal(lift, undefined);
+  send(tabs[0], 'click');
+  assert.deepEqual(selected, ['home']);
+  send(tabs[0], 'pointerdown');
+  assert.equal(position, undefined);
+  lift();
+  for (const [x, expected] of [[-30, 0], [23, .25], [138, 1.5], [270, 2], [78, 78 / 92]]) {
+    send(nav, 'pointermove', x);
+    assert.equal(position, expected);
+  }
+  assert.deepEqual(selected, ['home']);
+  send(nav, 'pointerup', 78);
+  send(tabs[0], 'click');
+  assert.equal(position, undefined);
+  assert.deepEqual(selected, ['home', 'devices']);
+  for (const type of ['pointercancel', 'lostpointercapture', 'resize']) {
+    send(tabs[2], 'pointerdown');
+    lift();
+    send(type === 'resize' ? frame : nav, type);
+    send(nav, 'pointerup');
+    send(tabs[2], 'click');
+    assert.equal(position, undefined);
+  }
+  send(tabs[2], 'pointerdown');
+  send(nav, 'pointermove', 30);
+  assert.equal(lift, undefined);
+  send(tabs[2], 'click');
+  assert.deepEqual(selected, ['home', 'devices']);
+  send(tabs[2], 'click', 0, 0); // keyboard activation after a cancelled gesture
+  assert.deepEqual(selected, ['home', 'devices', 'prefs']);
+});
+
 test('the installed home pinch guard releases the gesture handlers for sessions and other tabs', async () => {
   const { homePinchGuard } = await import('./pwa/mobile-ui.mjs');
   const doc = new EventTarget();

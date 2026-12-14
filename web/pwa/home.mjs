@@ -1,4 +1,4 @@
-import { mobileWord, feedback, filterDevices, swipeRows, connectingView, homePinchGuard, homeViewport } from './mobile-ui.mjs?v=5';
+import { mobileWord, feedback, filterDevices, swipeRows, homeTabs, connectingView, homePinchGuard, homeViewport } from './mobile-ui.mjs?v=6';
 
 // Mobile view. Account state, code validation and connections stay in control.js.
 const copy = {
@@ -139,6 +139,7 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
   const controls = byId('controls');
   const strip = byId('cap-strip');
   const tabs = ['home', 'devices', 'prefs'];
+  const tabFace = id => icon(id) + text(id);
   const pages = document.createElement('div');
   pages.className = 'app-pages';
   pages.innerHTML = `
@@ -178,7 +179,12 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
       ${heading('general')}<div class="app-list" id="app-general">${row('appearance')}${row('language')}${row('help')}${row('about')}</div>
       <div id="app-data">${heading('privacy')}<div class="app-list">${row('clear', 'clearRecent')}</div></div>
     </section>
-    <nav class="app-nav">${tabs.map(id => `<button data-tab="${id}">${icon(id)}${text(id)}</button>`).join('')}</nav>`;
+    <nav class="app-nav">
+      ${tabs.map(id => `<button data-tab="${id}">${tabFace(id)}</button>`).join('')}
+      <div class="app-lens" aria-hidden="true">
+        <div class="lens-strip">${tabs.map(id => `<span class="lens-tab">${tabFace(id)}</span>`).join('')}</div>
+      </div>
+    </nav>`;
   const sheet = document.createElement('dialog');
   sheet.className = 'app-sheet';
   sheet.setAttribute('aria-labelledby', 'app-heading');
@@ -394,7 +400,7 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
     }
     active = tab;
     lockHomeZoom?.(tab === 'home');
-    for (const item of nav.children) {
+    for (const item of nav.querySelectorAll('[data-tab]')) {
       const selected = item.dataset.tab === tab;
       page(item.dataset.tab).hidden = !selected;
       if (selected) item.setAttribute('aria-current', 'page');
@@ -418,7 +424,7 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
     byId('app-heading').focus({ preventScroll: true });
     sheet.querySelector('.app-sheet-body').scrollTop = 0;
   }
-  for (const btn of nav.children) btn.onclick = () => select(btn.dataset.tab);
+  const cancelTabDrag = homeTabs(nav, select);
   for (const btn of document.querySelectorAll('[data-open]')) {
     btn.setAttribute('aria-haspopup', 'dialog');
     btn.onclick = () => open(btn.dataset.open);
@@ -672,6 +678,7 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
     progress(waiting, lang, t, field.value);
     controls.hidden = idle || waiting;
     byId('app-quick').inert = busy;
+    if (busy) cancelTabDrag();
     nav.inert = busy;
     header.inert = busy;
     page('home').querySelector('.app-hero').inert = busy;
@@ -702,6 +709,7 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
     const typing = shell.contains(document.activeElement) && document.activeElement.matches('input');
     const reduced = window.visualViewport && window.visualViewport.height < window.innerHeight - 110;
     nav.hidden = !!(typing && reduced);
+    if (nav.hidden) cancelTabDrag();
   }
   window.visualViewport?.addEventListener('resize', keyboard);
   document.addEventListener('focusin', keyboard);

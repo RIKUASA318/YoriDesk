@@ -15,6 +15,7 @@ name: Build YoriDesk
       - '.github/workflows/macos.yml'
       - 'macos/**'
       - 'web/pwa/**'
+      - 'web/pwa.test.mjs'
       - 'docs/**'
       - 'README.md'
   workflow_dispatch: {}

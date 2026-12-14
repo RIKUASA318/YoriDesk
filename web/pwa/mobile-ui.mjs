@@ -92,6 +92,71 @@ export function feedback() {
   if (!matchMedia('(prefers-reduced-motion: reduce)').matches) navigator.vibrate?.(8);
 }
 
+// A short tap stays a native click. A long press lifts the lens and previews
+// fractional positions without navigating until the finger is released.
+export function homeTabs(nav, select) {
+  const frame = nav.ownerDocument.defaultView;
+  const tabs = [...nav.querySelectorAll('[data-tab]')];
+  let press;
+  let skipClick = false;
+  function reset() {
+    frame.clearTimeout(press.timer);
+    press = null;
+    nav.classList.remove('holding');
+    nav.style.removeProperty('--scrub');
+  }
+  function cancel() {
+    if (!press) return;
+    skipClick = true;
+    reset();
+  }
+  for (const [index, tab] of tabs.entries()) {
+    tab.addEventListener('click', e => {
+      // Pointer capture can generate a click on the starting button after a drag.
+      if (!skipClick || !e.detail) select(tab.dataset.tab);
+    });
+    tab.addEventListener('pointerdown', e => {
+      if (!e.isPrimary || e.button !== 0 || press) return;
+      skipClick = false;
+      // tablet.css uses a flex row with ordinary buttons.
+      if (nav.inert || frame.getComputedStyle(nav).display !== 'grid') return;
+      tab.setPointerCapture(e.pointerId);
+      press = { id: e.pointerId, x: e.clientX, y: e.clientY, index, width: tab.offsetWidth, held: false };
+      press.timer = frame.setTimeout(() => {
+        press.held = true;
+        skipClick = true;
+        nav.style.setProperty('--scrub', String(index));
+        nav.classList.add('holding');
+      }, 240);
+    });
+  }
+  function position(x) {
+    const offset = (x - press.x) / press.width;
+    return Math.max(0, Math.min(tabs.length - 1, press.index + offset));
+  }
+  nav.addEventListener('pointermove', e => {
+    if (press?.id !== e.pointerId) return;
+    if (!press.held) {
+      if (Math.hypot(e.clientX - press.x, e.clientY - press.y) > 10) cancel();
+      return;
+    }
+    nav.style.setProperty('--scrub', String(position(e.clientX)));
+  });
+  nav.addEventListener('pointerup', e => {
+    if (press?.id !== e.pointerId) return;
+    const { held } = press;
+    const target = tabs[Math.round(position(e.clientX))];
+    reset();
+    if (held && !target.hasAttribute('aria-current')) select(target.dataset.tab);
+  });
+  nav.addEventListener('contextmenu', e => { if (press) e.preventDefault(); });
+  for (const type of ['pointercancel', 'lostpointercapture']) {
+    nav.addEventListener(type, e => { if (press?.id === e.pointerId) cancel(); });
+  }
+  for (const type of ['blur', 'pagehide', 'resize']) frame.addEventListener(type, cancel);
+  return cancel;
+}
+
 // Only horizontal swipes own the pointer. Native scrolling wins on vertical motion.
 export function swipeRows(container) {
   let shown;

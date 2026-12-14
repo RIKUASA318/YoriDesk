@@ -289,7 +289,8 @@ html.app-ready {
   backdrop-filter: blur(26px) saturate(145%);
   -webkit-backdrop-filter: blur(26px) saturate(145%);
 }
-.app-nav button {
+.app-lens { display: none; }
+.app-nav button, .app-nav .lens-tab {
   display: flex;
   flex: 1;
   align-items: center;
@@ -312,27 +313,78 @@ html.app-ready {
   .app-nav {
     display: grid;
     grid-template-columns: repeat(3, minmax(0, 1fr));
-    width: min(298px, 100% - 2 * var(--edge));
-    /* Leave 20px above the screen edge on iPhones, reclaiming at most 14px. */
-    bottom: max(10px, min(20px, var(--bottom)), var(--bottom) - 14px);
+    width: min(286px, 100% - 2 * var(--edge));
+    /* Leave 21px on iPhones with a 34px bottom inset. */
+    bottom: max(10px, min(21px, var(--bottom)), var(--bottom) - 13px);
+    touch-action: pan-y;
+    -webkit-user-select: none;
+    -webkit-touch-callout: none;
     padding: 4px;
     border: 1px solid var(--border);
     border-radius: 999px;
     box-shadow: 0 8px 26px #17143314, 0 2px 6px #17143308, inset 0 1px 0 #ffffff29;
   }
+  .app-nav button { min-height: 50px; }
   .app-nav [aria-current] { font-weight: 500; }
-  .app-nav [data-tab=home], .app-nav::before { grid-area: 1 / 1; }
-  .app-nav:has([aria-current])::before {
-    content: "";
+  .app-nav [data-tab=home], .app-lens { grid-area: 1 / 1; }
+  .app-nav:has([data-tab=devices][aria-current]) { --selected: 1; }
+  .app-nav:has([data-tab=prefs][aria-current]) { --selected: 2; }
+  .app-lens {
+    --position: var(--scrub, var(--selected, 0));
+    display: block;
     z-index: -1;
     pointer-events: none;
     border-radius: inherit;
+    overflow: hidden;
     background: var(--primary-soft);
+    translate: calc(100% * var(--position)) 0;
   }
-  .app-nav:has([data-tab=devices][aria-current])::before { transform: translateX(100%); }
-  .app-nav:has([data-tab=prefs][aria-current])::before { transform: translateX(200%); }
+  .lens-strip { display: none; }
+  .app-nav.holding .app-lens {
+    z-index: 1;
+    background: linear-gradient(145deg, #ffffff24, transparent 48%, var(--primary-soft)), var(--surface);
+    box-shadow: 0 4px 12px #23195729, 0 1px 3px #2319571a;
+  }
+  @supports (backdrop-filter: blur(8px)) or (-webkit-backdrop-filter: blur(8px)) {
+    .app-nav.holding .app-lens {
+      background-color: color-mix(in srgb, var(--surface) 82%, transparent);
+      -webkit-backdrop-filter: blur(8px) saturate(140%);
+      backdrop-filter: blur(8px) saturate(140%);
+    }
+  }
+  /* Move the magnified artwork back under the moving clip. The real buttons
+     stay still, including their hit targets and accessible names. */
+  .app-nav.holding .lens-strip {
+    display: grid;
+    height: 100%;
+    grid-template-columns: repeat(3, 100%);
+    transform: translateX(calc(-100% * var(--position)));
+  }
+  .app-nav.holding .app-lens::after {
+    content: "";
+    position: absolute;
+    inset: 0;
+    border-radius: inherit;
+    box-shadow: inset 0 0 0 1px #aaa0dc52, inset 0 2px 2px #ffffff80,
+      inset 0 5px 6px #32276b14, inset 0 -2px 3px #ffffff52, inset 0 0 7px var(--primary-soft);
+  }
+  .app-nav .lens-tab { color: var(--primary); }
+  .app-nav .lens-tab svg { fill: var(--primary-soft); stroke-width: 2.1; }
+  .app-nav.holding button { color: var(--ink-muted); }
+  .app-nav.holding button svg { fill: none; stroke-width: 1.8; }
   @media (prefers-reduced-motion: no-preference) {
-    .app-nav::before { transition: transform .26s cubic-bezier(.2,.8,.25,1); }
+    .app-lens { transition: translate .26s cubic-bezier(.2,.8,.25,1), scale .18s, box-shadow .18s; }
+    .app-nav.holding .app-lens {
+      /* Widen between stops, independently of the spring on lift. */
+      --stretch: calc(.5 - .5 * cos(var(--position) * 1turn));
+      transform: scale(calc(1 + .1 * var(--stretch)), calc(1 - .06 * var(--stretch)));
+      scale: 1.18 1.3;
+      transition: scale .22s cubic-bezier(.2,.9,.35,1.3), box-shadow .16s;
+    }
+    .app-nav.holding .lens-strip {
+      scale: calc(.93 - .08 * var(--stretch)) calc(.85 + .05 * var(--stretch));
+    }
+    .app-ready body .app-nav.holding button:active { transform: none; opacity: 1; }
   }
 }
 .app-list { overflow: hidden; border-radius: 20px; }
@@ -509,7 +561,7 @@ html.app-ready {
 }
 @media (orientation: landscape) and (max-height: 560px) {
   .app-nav { width: min(394px, 100% - 2 * var(--edge)); bottom: max(7px, var(--bottom)); }
-  .app-nav button { flex-direction: row; gap: 7px; font-size: 14px; min-height: 44px; }
+  .app-nav button, .app-nav .lens-tab { flex-direction: row; gap: 7px; font-size: 14px; min-height: 44px; }
   .app-nav svg { width: 19px; height: 19px; }
 }
 @media (prefers-reduced-motion: no-preference) {
