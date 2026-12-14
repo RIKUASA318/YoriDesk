@@ -42,7 +42,7 @@ const mobile = nested
       if (dark) document.querySelector('meta[name=theme-color]').content = '#161527';
     } catch {}
   </script>
-  <link rel="stylesheet" data-theme href="./home.css?v=11">
+  <link rel="stylesheet" data-theme href="./home.css?v=12">
   <link rel="stylesheet" data-handset href="./handset.css?v=5">
   <link rel="stylesheet" media="(min-width: 600px) and (min-height: 561px)" href="./tablet.css?v=2">
   <link rel="modulepreload" data-home href="./home.mjs?v=11">

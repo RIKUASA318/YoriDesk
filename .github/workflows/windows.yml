@@ -3,7 +3,7 @@ name: Build YoriDesk
   push:
     branches:
     - main
-    # Mac, documentation and CI maintenance changes do not ship a Windows release.
+    # PWA, Mac, documentation and CI maintenance changes do not ship a Windows release.
     paths-ignore:
       - '.github/workflows/windows.yml'
       - '.github/workflows/windows-ui.yml'
@@ -14,6 +14,7 @@ name: Build YoriDesk
       - 'updater/test_*.py'
       - '.github/workflows/macos.yml'
       - 'macos/**'
+      - 'web/pwa/**'
       - 'docs/**'
       - 'README.md'
   workflow_dispatch: {}

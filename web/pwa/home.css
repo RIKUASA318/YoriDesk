@@ -277,23 +277,64 @@ html.app-ready {
   transform: rotate(-7deg);
 }
 .app-empty-icon svg { width: 30px; height: 30px; }
+/* Home tabs only. The tablet stylesheet supplies its own layout. */
 .app-nav {
   display: flex;
   position: fixed;
   z-index: 20;
-  bottom: 0;
-  left: 0;
-  right: 0;
-  padding: 6px max(var(--edge), (100% - 530px)/2) calc(8px + var(--bottom));
-  border-top: 1px solid color-mix(in srgb, var(--border) 87%, transparent);
+  inset-inline: 0;
+  margin-inline: auto;
+  background: var(--surface);
   background: color-mix(in srgb, var(--surface) 88%, transparent);
   backdrop-filter: blur(26px) saturate(145%);
   -webkit-backdrop-filter: blur(26px) saturate(145%);
 }
-.app-nav button { display: flex; flex: 1; align-items: center; justify-content: center; gap: 3px; flex-direction: column; min-height: 54px; color: var(--ink-subtle); font-size: 12px; font-weight: 500; }
-.app-nav svg { width: 25px; height: 25px; }
+.app-nav button {
+  display: flex;
+  flex: 1;
+  align-items: center;
+  justify-content: center;
+  gap: 2px;
+  flex-direction: column;
+  border-radius: inherit;
+  min-height: 48px;
+  color: var(--ink-muted);
+  font-size: 12px;
+  font-weight: 500;
+}
+.app-nav svg { width: 20px; height: 20px; }
 .app-nav [aria-current] { color: var(--primary); font-weight: 650; }
 .app-nav [aria-current] svg { fill: var(--primary-soft); stroke-width: 2.1; }
+
+/* Complement of tablet.css. The highlight shares the first tab's grid cell,
+   so moving it by 100% always advances exactly one tab, including on rotation. */
+@media not all and (min-width: 600px) and (min-height: 561px) {
+  .app-nav {
+    display: grid;
+    grid-template-columns: repeat(3, minmax(0, 1fr));
+    width: min(298px, 100% - 2 * var(--edge));
+    /* Leave 20px above the screen edge on iPhones, reclaiming at most 14px. */
+    bottom: max(10px, min(20px, var(--bottom)), var(--bottom) - 14px);
+    padding: 4px;
+    border: 1px solid var(--border);
+    border-radius: 999px;
+    box-shadow: 0 8px 26px #17143314, 0 2px 6px #17143308, inset 0 1px 0 #ffffff29;
+  }
+  .app-nav [aria-current] { font-weight: 500; }
+  .app-nav [data-tab=home], .app-nav::before { grid-area: 1 / 1; }
+  .app-nav:has([aria-current])::before {
+    content: "";
+    z-index: -1;
+    pointer-events: none;
+    border-radius: inherit;
+    background: var(--primary-soft);
+  }
+  .app-nav:has([data-tab=devices][aria-current])::before { transform: translateX(100%); }
+  .app-nav:has([data-tab=prefs][aria-current])::before { transform: translateX(200%); }
+  @media (prefers-reduced-motion: no-preference) {
+    .app-nav::before { transition: transform .26s cubic-bezier(.2,.8,.25,1); }
+  }
+}
 .app-list { overflow: hidden; border-radius: 20px; }
 .app-device, .app-row, .app-device button { display: flex; align-items: center; width: 100%; }
 .device-row + .device-row, .app-row + .app-row { border-top: 1px solid var(--border); }
@@ -465,9 +506,11 @@ html.app-ready {
   .app-ready #connect { padding: 14px 18px; }
   #connect-form .field:nth-child(2) { padding: 7px 0 10px; }
   #connect-form .field:first-child { padding-bottom: 4px; }
-  .app-nav { padding-block-start: 0; padding-block-end: max(2px, var(--bottom)); }
-  .app-nav button { flex-direction: row; gap: 8px; font-size: 14px; min-height: 46px; }
-  .app-nav svg { width: 19px; }
+}
+@media (orientation: landscape) and (max-height: 560px) {
+  .app-nav { width: min(394px, 100% - 2 * var(--edge)); bottom: max(7px, var(--bottom)); }
+  .app-nav button { flex-direction: row; gap: 7px; font-size: 14px; min-height: 44px; }
+  .app-nav svg { width: 19px; height: 19px; }
 }
 @media (prefers-reduced-motion: no-preference) {
   @keyframes app-page { from { opacity: .4; transform: translateY(5px); } }
