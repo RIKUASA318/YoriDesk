@@ -1,5 +1,6 @@
 import { keyboardDeck } from './handset-keys.mjs';
-import { actionsText, mountHandsetActions } from './handset-actions.mjs';
+import { actionsText } from './handset-labels.mjs';
+import { mountHandsetActions } from './handset-actions.mjs';
 import { attachKeyboard } from './phone-keyboard.mjs';
 import { phoneBar, movableBar } from './session-bars.mjs';
 import { mountTouch } from './mobile-touch.mjs';
@@ -52,6 +53,14 @@ const labels = {
 };
 
 const paths = {
+  security: 'M12 2 4 5v6c0 5.4 3.3 8.4 8 11 4.7-2.6 8-5.6 8-11V5zM8.6 11.6 11 14l4.6-5',
+  manager: 'M8 20h8m-4-3v3M4 4h16q2 0 2 2v9q0 2-2 2H4q-2 0-2-2V6q0-2 2-2zM6 11h3l2-4 2 7 2-4h3',
+  forceQuit: 'M5 4h14q2 0 2 2v12q0 2-2 2H5q-2 0-2-2V6q0-2 2-2zM9 9l6 6m0-6-6 6',
+  lock: 'M6 10h12q2 0 2 2v7q0 2-2 2H6q-2 0-2-2v-7q0-2 2-2ZM7 10V7a5 5 0 1 1 10 0v3',
+  restart: 'M4 11a8 8 0 1 1 2 6M4 5v6h6',
+  mute: 'M3 9h4l5-4v14l-5-4H3zm13 0 6 6m0-6-6 6',
+  paste: 'M8 5H6q-2 0-2 2v12q0 2 2 2h6M8 3h8v4H8zM16 5h2q2 0 2 2v2M10 14h11m-4-4 4 4-4 4',
+
   desktop: 'M4 4h16q2 0 2 2v10H2V6q0-2 2-2ZM8 20h8m-4-4v4',
   tasks: 'M3 4h13v11H3zM8 18v2h13V9h-2',
   files: 'M3 6h7l2 2h9v12H3ZM7 13h10m-3-3 3 3-3 3',
@@ -94,13 +103,15 @@ function zoomIllustration(fill) {
 }
 
 export function mountPhoneSession(run, {
-  lang, t, setDrawer, closePopovers, disconnect, startPad = false, attachGrip, openFiles, restart, toast: notify,
+  lang, t, setDrawer, closePopovers, disconnect, startPad = false, attachGrip, openFiles, send, alias, toast: notify,
 }) {
   const text = { ...(labels[lang] || labels.en), ...(actionsText[lang] || actionsText.en) };
   const get = id => document.getElementById(id);
   const stage = get('session-stage');
   stage.classList.toggle('handset', !!run.handset);
   const standalone = document.documentElement.classList.contains('app-standalone');
+  const rail = standalone || run.handset;
+  document.documentElement.classList.toggle('app-rail', rail);
   const bar = stage.querySelector('.session-bar');
   const menu = bar.querySelector('.session-center');
   const end = get('end');
@@ -118,7 +129,7 @@ export function mountPhoneSession(run, {
   function layoutDisplay() {
     const { width, height } = run.geometry;
     if (width && height) stage.style.setProperty('--peer-ratio', String(width / height));
-    if (standalone) stage.classList.toggle('right-cutout', cutoutOnRight(window));
+    if (rail) stage.classList.toggle('right-cutout', cutoutOnRight(window));
   }
   function size() {
     // Keep the form stationary when focus moves from its input to Send.
@@ -136,7 +147,7 @@ export function mountPhoneSession(run, {
     on(visual, 'scroll', size);
   }
   on(window, 'resize', size);
-  if (standalone) {
+  if (rail) {
     on(window, 'pageshow', size);
     on(window, 'resize', layoutDisplay);
     on(window, 'orientationchange', layoutDisplay);
@@ -162,10 +173,18 @@ export function mountPhoneSession(run, {
   actions.className = 'phone-actions';
   const quick = run.handset && (run.windows || run.mac)
     ? (run.windows ? button('desktop') : '') + button('tasks') : '';
-  actions.innerHTML = button('keyboard') + quick + button('tools') + button('hide');
-  if (attachGrip) actions.insertAdjacentHTML('afterbegin', button('dock'));
+  if (run.handset) {
+    actions.innerHTML = quick + button('keyboard') + button('paste') + button('tools') + button('hide');
+    for (const el of actions.children) {
+      const name = text.dockNames[el.id.slice(6)];
+      if (name) el.append(name);
+    }
+  } else {
+    actions.innerHTML = button('keyboard') + button('tools') + button('hide');
+  }
+  if (attachGrip && !run.handset) actions.insertAdjacentHTML('afterbegin', button('dock'));
   end.before(actions);
-  const dockBar = attachGrip ? movableBar(stage, bar, get('phone-dock'), signal) : null;
+  const dockBar = attachGrip && !run.handset ? movableBar(stage, bar, get('phone-dock'), signal) : null;
   if (standalone && dockBar) {
     on(matchMedia('(orientation: landscape)'), 'change', dockBar);
   }
@@ -257,9 +276,15 @@ export function mountPhoneSession(run, {
     else host.append(node);
   }
   move(menu, home, true);
-  const details = standalone ? document.createElement('div') : null;
+  const details = run.handset ? document.createElement('button') : standalone ? document.createElement('div') : null;
+  const peer = alias || get('session-peer-id').textContent;
+  let highLatency = false;
   if (details) {
     details.className = 'phone-peer-details';
+    if (run.handset) {
+      details.type = 'button';
+      details.setAttribute('aria-label', text.network);
+    }
     home.prepend(details);
   }
   move(stats, get('quality-menu'));
@@ -289,7 +314,7 @@ export function mountPhoneSession(run, {
       el.style.setProperty('--phone-icon', `url("data:image/svg+xml,${encodeURIComponent(icon(name))}")`);
     }
   }
-  get('fs-btn').hidden = !document.fullscreenEnabled || !stage.requestFullscreen;
+  get('fs-btn').hidden = (standalone && run.handset) || !document.fullscreenEnabled || !stage.requestFullscreen;
 
   const resetKeyboard = attachKeyboard(keyboard, run.input, text, signal);
   const deck = run.handset ? keyboardDeck(keyboard, run, lang, signal, size) : null;
@@ -318,15 +343,15 @@ export function mountPhoneSession(run, {
   });
 
   function panel(view) {
-    const titles = { power: text.power, tools: text.tools, zoom: text.zoom, quality: t('tbQuality'), keys: t('tbKeys'), clip: t('tbClip') };
-    if (extra) extra.options.hidden = view !== 'power';
+    const titles = { network: text.network, security: text.security, power: text.power, tools: text.tools, zoom: text.zoom, quality: t('tbQuality'), keys: t('tbKeys'), clip: t('tbClip') };
+    if (extra) extra.show(view);
     home.hidden = view !== 'tools';
     zoom.hidden = view !== 'zoom';
     get('phone-back').hidden = view === 'tools';
     get('phone-title').textContent = titles[view];
     closePopovers();
     setDrawer(view === 'clip' ? 'clip' : null);
-    if (view === 'clip') dialog.append(toast);
+    if (view === 'clip' || extra) dialog.append(toast);
     if (view === 'quality' || view === 'keys') get(view + '-menu').hidden = false;
     content.scrollTop = 0;
     if (!dialog.open) {
@@ -339,6 +364,7 @@ export function mountPhoneSession(run, {
   function dismiss(refocus = true) {
     closePopovers();
     setDrawer(null);
+    if (extra) extra.show(null);
     dialog.close();
     stage.after(toast);
     if (!refocus) return;
@@ -404,7 +430,12 @@ export function mountPhoneSession(run, {
   }
   if (startPad) setMode(true);
   for (const btn of modeButtons) on(btn, 'click', () => {
+    if (run.keyboardDenied) return;
     setMode(btn.dataset.pad === 'true');
+    if (run.viewOnly) {
+      run.viewOnly = false;
+      extra.permissions();
+    }
     if (dialog.open) dismiss();
   });
   for (const [scale, btn] of presets) on(btn, 'click', () => {
@@ -412,15 +443,16 @@ export function mountPhoneSession(run, {
     dismiss();
   });
   if (run.handset) {
-    move(end, menu);
-    get('fs-btn').before(end);
+    move(end, home);
+    end.style.setProperty('--phone-icon', `url("data:image/svg+xml,${encodeURIComponent(icon('end'))}")`);
   }
   const extra = run.handset && mountHandsetActions({
-    run, text, menu, content, restore, on, panel, dismiss, openFiles, restart, toast: notify, showKeyboard, touch,
+    signal, details, getMode: () => pad, icon, t,
+    run, text, menu, content, restore, on, panel, dismiss, openFiles, send, alias, toast: notify, showKeyboard, touch,
   });
   decorateButtons();
   return {
-    ...touch, panel, permissions: extra?.permissions,
+    ...touch, panel, permissions: extra?.permissions, privacyResult: extra?.privacyResult, clipAllowed: extra?.clipAllowed,
     resize() {
       layoutDisplay();
       touch.resize();
@@ -435,7 +467,7 @@ export function mountPhoneSession(run, {
       if (extra) {
         actions.hidden = value;
         if (value) bar.querySelector('.session-right').append(end);
-        else menu.insertBefore(end, get('fs-btn'));
+        else { home.append(end); schedule(); }
         extra.permissions();
       }
       screen.inert = value;
@@ -454,7 +486,12 @@ export function mountPhoneSession(run, {
       delay.textContent = roundTrip;
       route.textContent = rtt ? t('relay') + ' · ' : '';
       latency.data = rtt ? `${rtt} ms` : t('relay');
-      if (details) details.textContent = get('session-peer-id').textContent + ' · ' + status.textContent;
+      if (details) details.textContent = peer + ' · ' + status.textContent;
+      if (extra) {
+        extra.info.textContent = [status.textContent, video].filter(Boolean).join(' · ');
+        if (rtt >= 350 && !highLatency) notify(text.slow);
+        if (rtt >= 350 || rtt < 250) highLatency = rtt >= 350;
+      }
     },
     dispose() {
       if (stage.contains(document.activeElement)) document.activeElement.blur();
@@ -474,8 +511,9 @@ export function mountPhoneSession(run, {
       controls.remove();
       actions.remove();
       status.remove();
-      stage.classList.remove('typing', 'bar-hidden', 'short-viewport', 'right-cutout', 'handset', 'watching');
+      stage.classList.remove('typing', 'bar-hidden', 'short-viewport', 'right-cutout', 'handset', 'watching', 'keep-rail');
       stage.style.removeProperty('--peer-ratio');
+      document.documentElement.classList.remove('app-rail');
       document.body.classList.remove('phone-session');
       for (const key of ['width', 'height', 'top', 'left']) document.body.style.removeProperty('--phone-' + key);
       // Rewriting an unchanged viewport during rotation can reset iOS hit testing.

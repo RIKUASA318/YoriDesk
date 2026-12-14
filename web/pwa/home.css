@@ -728,24 +728,24 @@ html.app-ready:has(body.phone-session) {
 /* The dock lives in the landscape gutter. The keyboard and the floating
    toolbar still use the full safe insets of the stage. */
 @media (orientation: landscape) {
-  .app-standalone #session-stage {
+  .app-rail #session-stage {
     --rail-edge: max(12px, var(--safe-right) - var(--safe-left));
     --rail-width: 62px;
     --rail-center: calc((100% + var(--safe-top) - var(--safe-bottom)) / 2);
   }
-  .app-standalone #session-stage.right-cutout {
+  .app-rail #session-stage.right-cutout {
     --rail-edge: max(12px, var(--safe-right));
   }
   /* Balance the two gutters when the desktop fits at full height. Folding
      the rail then leaves the image and its input coordinates stationary. */
-  .app-standalone #session-stage:not(.typing):not(:has(.session-bar.floating)) .stage-body {
+  .app-rail #session-stage:not(.typing):not(:has(.session-bar.floating)) .stage-body {
     --reserve: calc(var(--rail-edge) + var(--rail-width) + 6px);
     --image-width: calc((var(--phone-height) - var(--safe-top) - var(--safe-bottom)) * var(--peer-ratio, 1));
     --image-gutter: calc((var(--phone-width) - var(--image-width)) / 2);
     margin-left: max(0px, min(var(--reserve), var(--image-gutter)) - var(--safe-left));
     margin-right: max(0px, var(--reserve) - var(--safe-right));
   }
-  .app-standalone .phone-session .session-bar:not(.floating) {
+  .app-rail .phone-session .session-bar:not(.floating) {
     position: absolute;
     top: var(--rail-center);
     right: var(--rail-edge);
@@ -760,40 +760,40 @@ html.app-ready:has(body.phone-session) {
     gap: 8px;
     box-shadow: 0 4px 16px #08081540;
   }
-  .app-standalone .session-bar:not(.floating) :is(.session-right, .phone-actions) {
+  .app-rail .session-bar:not(.floating) :is(.session-right, .phone-actions) {
     flex-direction: column;
     gap: 6px;
   }
-  .app-standalone .session-bar:not(.floating) #end {
+  .app-rail .session-bar:not(.floating) #end {
     padding: 0;
     width: 48px;
     min-width: 44px;
     font-size: 13px;
     border-radius: 14px;
   }
-  .app-standalone .session-bar:not(.floating) .session-left {
+  .app-rail .session-bar:not(.floating) .session-left {
     width: 100%;
     padding: 5px 0 8px;
     border-bottom: 1px solid var(--session-border);
   }
-  .app-standalone .session-bar:not(.floating) .session-peer { justify-content: center; }
-  .app-standalone .session-bar:not(.floating) :is(#session-peer-id, .phone-route) { display: none; }
-  .app-standalone .session-bar:not(.floating) .phone-status {
+  .app-rail .session-bar:not(.floating) .session-peer { justify-content: center; }
+  .app-rail .session-bar:not(.floating) :is(#session-peer-id, .phone-route) { display: none; }
+  .app-rail .session-bar:not(.floating) .phone-status {
     padding: 6px 0 0;
     text-align: center;
     font-size: 11px;
     line-height: 14px;
     font-variant-numeric: tabular-nums;
   }
-  .app-standalone .phone-peer-details {
+  .app-rail .phone-peer-details {
     display: block;
     color: #c9c7e1;
     font-size: 14px;
     margin: 0 0 12px 4px;
     font-variant-numeric: tabular-nums;
   }
-  .app-standalone .session-bar:not(.floating) #phone-hide svg { display: none; }
-  .app-standalone .session-bar:not(.floating) #phone-hide::before {
+  .app-rail .session-bar:not(.floating) #phone-hide svg { display: none; }
+  .app-rail .session-bar:not(.floating) #phone-hide::before {
     content: "";
     width: 9px;
     height: 9px;
@@ -803,7 +803,7 @@ html.app-ready:has(body.phone-session) {
   }
   /* The visible pill is 30px wide. Its full 44px hit area stays outside
      the remote pointer surface, including when zoomed in. */
-  .app-standalone .bar-hidden #phone-show:not(.moved) {
+  .app-rail .bar-hidden #phone-show:not(.moved) {
     inset: var(--rail-center) var(--rail-edge) auto auto;
     width: 44px;
     height: 64px;
@@ -812,14 +812,14 @@ html.app-ready:has(body.phone-session) {
     box-shadow: none;
     transform: translateY(-50%);
   }
-  .app-standalone .bar-hidden #phone-show:not(.moved)::before {
+  .app-rail .bar-hidden #phone-show:not(.moved)::before {
     inset: 0 0 0 14px;
     background: #25243bed;
     border: 1px solid #ffffff26;
     border-radius: 18px;
     box-shadow: 0 3px 12px #08081530;
   }
-  .app-standalone .bar-hidden #phone-show:not(.moved)::after {
+  .app-rail .bar-hidden #phone-show:not(.moved)::after {
     content: "";
     position: absolute;
     top: 15px;
@@ -830,20 +830,21 @@ html.app-ready:has(body.phone-session) {
     background: #35d4b4;
     box-shadow: 0 0 0 3px #35d4b41c;
   }
-  .app-standalone #phone-show:not(.moved) svg {
+  .app-rail #phone-show:not(.moved) svg {
     width: 19px;
     transform: translate(7px, 10px) rotate(90deg);
     color: #e0dbff;
   }
-  .app-standalone .typing .session-bar { display: none; }
+  .app-rail .typing .session-bar { display: none; }
 }
 @media (orientation: landscape) and (prefers-reduced-motion: no-preference) {
-  .app-standalone .phone-session .session-bar:not(.floating) {
-    transition: transform .18s ease-out, opacity .14s ease-out, visibility .18s;
+  .app-rail .phone-session .session-bar:not(.floating) {
+    /* Never animate the vertical centering offset during a phone rotation. */
+    transition: scale .18s ease-out, opacity .14s ease-out, visibility .18s;
   }
-  .app-standalone .phone-session .bar-hidden .session-bar:not(.floating) {
+  .app-rail .phone-session .bar-hidden .session-bar:not(.floating) {
     display: flex;
-    transform: translateY(-50%) scale(.55, .28);
+    scale: .55 .28;
     visibility: hidden;
     opacity: 0;
     pointer-events: none;
@@ -851,12 +852,12 @@ html.app-ready:has(body.phone-session) {
   @keyframes rail-handle {
     from { opacity: 0; transform: translateY(-50%) scale(.8); }
   }
-  .app-standalone .bar-hidden #phone-show:not(.moved) {
+  .app-rail .bar-hidden #phone-show:not(.moved) {
     animation: rail-handle .16s ease-out .06s backwards;
   }
 }
 @media (orientation: landscape) and (max-height: 299px) {
-  .app-standalone .session-bar:not(.floating) .session-left { display: none; }
+  .app-rail .session-bar:not(.floating) .session-left { display: none; }
 }
 .app-ready .phone-session .phone-offline {
   position: absolute;

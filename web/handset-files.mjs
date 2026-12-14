@@ -5,7 +5,7 @@ import {
   connectSession,
   connectWs,
 } from 'ferry-core';
-import { actionsText } from './handset-actions.mjs';
+import { actionsText } from './handset-labels.mjs';
 import {
   childPath,
   downloadBuffer,

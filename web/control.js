@@ -7,6 +7,7 @@ import {
   VideoStream,
   WorkerVideoSink,
   create, MessageSchema, PermissionInfo_Permission as Permission,
+  OptionMessage_BoolOption as Bool, BackNotification_PrivacyModeState as PrivacyState,
   connectSession,
   hashPasswordSalted,
   connectWs,
@@ -25,7 +26,7 @@ import { InputFlow } from './input-flow.mjs';
 import { desktopBar, fitDesktopMenu } from './session-bars.mjs';
 import { connectionError } from './connection-errors.mjs';
 import { retireDesktopWorker, setupMobileInstall } from './install.mjs';
-import { actionsText } from './handset-actions.mjs';
+import { actionsText } from './handset-labels.mjs';
 import { fileAccess } from './handset-access.mjs';
 import { openTransfer } from './handset-files.mjs';
 import { isPhone, mountPhoneSession } from './mobile-session.mjs';
@@ -47,6 +48,7 @@ const app = document.documentElement.dataset.app;
 let handset = false;
 const peerPermissions = new Map([
   [Permission.Keyboard, 'keyboardDenied'], [Permission.Restart, 'restartDenied'],
+  [Permission.PrivacyMode, 'privacyDenied'],
   [Permission.Clipboard, 'clipboardDenied'], [Permission.File, 'fileDenied'],
 ]);
 // Keep the original desktop preferences. Separate the phone's device list and gateway.
@@ -927,7 +929,7 @@ get('clip-copy-local')?.addEventListener('click', async () => {
   const run = current;
   const field = get('clip-remote');
   const text = field.value;
-  if (!run || !text) return;
+  if (!run || !text || (run.handset && !run.phone?.clipAllowed())) return;
   let copied = false;
   try {
     await navigator.clipboard.writeText(text);
@@ -941,7 +943,8 @@ get('clip-copy-local')?.addEventListener('click', async () => {
 });
 
 get('clip-paste-send')?.addEventListener('click', () => {
-  if (current?.clipboardDenied || current?.viewOnly || current?.keyboardDenied) return;
+  if (!current || current.clipboardDenied || current.viewOnly || current.keyboardDenied) return;
+  if (current.handset && !current.phone?.clipAllowed()) return;
   if (current?.offline) return showToast(t('statusOffline'));
   const input = get('clip-send-text');
   const text = input?.value || '';
@@ -1156,6 +1159,11 @@ form.onsubmit = async event => {
         run.live.network.add(msg.union.value.lastDelay, msg.union.value.targetBitrate);
         updateStatsText(run);
       }
+      if (handset && msg.union.case === 'misc' && msg.union.value.union.case === 'backNotification') {
+        const { union, implKey } = msg.union.value.union.value;
+        if (union.case === 'privacyModeState') run.phone?.privacyResult(PrivacyState[union.value], implKey);
+      }
+      if (handset && (run.clipboardOff || run.clipboardDenied || run.keyboardDenied || run.viewOnly || run.offline)) return;
       const clipText = readClipboardMessage(msg);
       if (typeof clipText === 'string' && clipText.length > 0) {
         const remoteClip = get('clip-remote');
@@ -1255,11 +1263,15 @@ form.onsubmit = async event => {
       run.mac = /mac|darwin/i.test(session.peerInfo.platform);
       run.phone = mountPhoneSession(run, { lang, t, setDrawer, closePopovers,
         openFiles: () => transfer(peerId, run), toast: showToast,
-        restart() {
-          if (current !== run || run.offline || run.keyboardDenied || run.viewOnly || run.restartDenied) return;
-          session.send(create(MessageSchema, { union: { case: 'misc', value: {
-            union: { case: 'restartRemoteDevice', value: true },
-          } } }));
+        alias: handset ? favorites.labels().get(peerId) : '',
+        send(kind, payload) {
+          if (current !== run || run.offline || run.keyboardDenied || run.viewOnly || session.isClosed) throw Error('Session ended');
+          if (kind === 'restartRemoteDevice' && run.restartDenied) throw Error('Permission revoked');
+          if (kind === 'togglePrivacyMode' && payload.on && run.privacyDenied) throw Error('Permission revoked');
+          const value = kind === 'option'
+            ? Object.fromEntries(Object.entries(payload).map(([key, enabled]) => [key, enabled ? Bool.Yes : Bool.No]))
+            : payload;
+          session.send(create(MessageSchema, { union: { case: 'misc', value: { union: { case: kind, value } } } }));
         },
         startPad: phoneHome?.trackpad(), attachGrip: phoneHome?.attachGrip,
         disconnect: () => finish(run, t('statusEnded'), 'idle') });

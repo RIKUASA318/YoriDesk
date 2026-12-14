@@ -17,22 +17,100 @@ html.app-ready:has(#session-stage.handset) { --session-bg: #000; }
   width: var(--phone-width, 100vw);
   height: var(--phone-height, 100dvh);
 }
-.handset .phone-icon:disabled, .handset .phone-type button:disabled { opacity: .4; }
+/* A dock is a local input layer. It does not change the canvas dimensions
+   when hidden, so neither pinch zoom nor pointer coordinates jump. */
+.handset .phone-icon:disabled, .handset .phone-type button:disabled,
+.handset .phone-options button:disabled, .handset .phone-modes button:disabled { opacity: .4; }
 .handset.watching :is(.phone-cursor,.phone-wheel) { display: none; }
-.handset.watching .live-dot { background: #efba71; }
-.handset .phone-main #end { height: auto; border-radius: 15px; background: #442834; border-color: #ff94a51c; }
-.handset .phone-main #end::before { background: currentColor; }
-.handset .phone-main #view-btn[aria-pressed=true] { background: #473392; color: #fff; }
-.handset .phone-main .tb-btn { white-space: normal; overflow-wrap: anywhere; }
-.handset .device-power { display: grid; gap: 10px; padding-bottom: 8px; }
-.device-power button {
-  min-height: 48px; font: inherit; color: inherit; background: #ffffff0e;
-  border: 1px solid #ffffff09; border-radius: 13px;
+.handset .watch-label {
+  position: absolute; z-index: 3; top: calc(var(--safe-top) + 8px); left: 50%;
+  transform: translateX(-50%); padding: 5px 11px; border-radius: 16px;
+  pointer-events: none; font-size: 12px; color: #ffcf90; background: #151420cf;
 }
-.device-power button:active { background: #5840b2; }
-.device-power button:disabled { opacity: .45; }
-.device-power button.danger { color: #ffc2c8; background: #522531; }
-.device-power p { color: #c9c8df; margin: 0 5px 5px; font-size: 14px; line-height: 1.6; }
+.handset .phone-actions .phone-icon {
+  flex-direction: column; gap: 3px; font-size: 11px; line-height: 1.18;
+  font-weight: 500; white-space: nowrap;
+}
+.handset .phone-actions svg { width: 22px; height: 22px; }
+.handset .phone-actions #phone-tools { color: #bcaaff; background: transparent; }
+.handset .phone-actions button:active { background: #41386e99; }
+.handset .session-bar:not(.floating) #phone-dock { display: none; }
+.handset .phone-actions #phone-tools::after { right: calc(50% - 15px); }
+@media (orientation: portrait) {
+  .phone-session #session-stage.handset:not(.typing) {
+    padding-block: 0;
+  }
+  .phone-session .handset .session-bar:not(.floating) {
+    position: absolute; inset: auto 0 0; padding: 3px 6px max(4px, var(--safe-bottom) - 12px);
+    background: rgb(0 0 0 / 67%); box-shadow: none; border: 0;
+    touch-action: none;
+  }
+  .handset .session-bar:not(.floating) :is(.session-left, #phone-hide) { display: none; }
+  .handset .session-bar:not(.floating) :is(.session-right, .phone-actions) {
+    width: 100%; gap: 0; justify-content: center;
+  }
+  .handset .session-bar:not(.floating) .phone-actions .phone-icon {
+    flex: 1; height: 48px; min-width: 44px; touch-action: none; text-shadow: 0 1px 2px #0008;
+  }
+  .handset .session-bar:not(.floating) .phone-icon svg { filter: drop-shadow(0 1px 1px #0004); }
+  .handset.bar-hidden #phone-show:not(.moved) {
+    inset: auto 8px max(9px, var(--safe-bottom)) auto;
+    width: 44px; height: 44px; transform: none; border-radius: 18px;
+  }
+  .handset.bar-hidden #phone-show:not(.moved) svg { transform: rotate(180deg); }
+  .phone-session:has(.handset) .session-toast { bottom: calc(var(--safe-bottom) + 64px); }
+}
+.handset .phone-main #end {
+  width: 100%; margin: 5px 0 0; height: 44px; min-height: 44px; border: none; flex: none; flex-direction: row;
+  background: transparent; color: #ffa7b6; font-size: 15px; gap: 8px;
+}
+.handset .phone-main #end::before {
+  content: ''; width: 20px; height: 20px; background: currentColor;
+  -webkit-mask: var(--phone-icon) center/contain no-repeat;
+  mask: var(--phone-icon) center/contain no-repeat;
+}
+.handset .phone-main #end:active { background: #502632; }
+.handset .phone-main .tb-btn { white-space: normal; overflow-wrap: anywhere; }
+.handset .phone-main .phone-peer-details {
+  display: flex; align-items: center; gap: 9px; width: 100%; min-height: 38px;
+  font: inherit; font-size: 13px; font-variant-numeric: tabular-nums; text-align: left;
+  padding: 3px 6px; background: none; color: #c9c7e1; margin: 0 0 7px;
+  overflow-wrap: anywhere; border: 0; justify-content: flex-start;
+}
+.handset .phone-peer-details::before {
+  content: ''; width: 7px; height: 7px; background: #3bdbb9; border-radius: 50%;
+  flex: none; box-shadow: 0 0 0 3px #35d4b41c;
+}
+.handset .phone-peer-details::after {
+  content: ''; width: 6px; height: 6px; transform: rotate(45deg);
+  flex: none; border: solid currentColor; border-width: 1.5px 1.5px 0 0;
+}
+.handset .phone-head { padding-bottom: 0; }
+.handset .phone-modes button { font-size: 14px; line-height: 1.25; min-width: 0; }
+.handset #clip-pane .drawer-row { gap: 5px; }
+.handset #clip-pane .drawer-row .btn { flex: 1; padding-inline: 5px; line-height: 1.2; white-space: normal; }
+.handset .phone-options { display: grid; gap: 8px; padding: 7px 0; }
+.phone-options strong { font-size: 14px; margin: 6px; }
+.phone-options button {
+  display: flex; align-items: center; min-height: 54px; gap: 12px; padding: 10px 14px;
+  font: inherit; font-size: 15px; text-align: left; color: inherit; background: #ffffff0e;
+  border: 1px solid #ffffff09; border-radius: 14px; line-height: 1.45;
+}
+.phone-options button:active { background: #493990; }
+.phone-options button svg { color: #bfb1ff; flex: none; }
+.phone-options button.danger, .phone-options button.danger svg { color: #ffacbb; }
+.phone-options button span { flex: 1; }
+.phone-options button small { display: block; margin-top: 3px; font-size: 12px; color: #bdbcd1; }
+.phone-options p { color: #c9c8df; margin: 1px 6px 6px; font-size: 13px; line-height: 1.55; }
+.phone-options [role=switch] i { width: 43px; height: 26px; padding: 3px; background: #56556b; border-radius: 14px; }
+.phone-options [role=switch] i::before { content: ''; display: block; width: 20px; height: 20px; background: white; border-radius: 50%; }
+.phone-options [aria-checked=true] i { background: #6850db; }
+.phone-options [aria-checked=true] i::before { transform: translateX(17px); }
+@media (orientation: portrait) {
+  .handset .phone-card { padding-bottom: max(10px, var(--safe-bottom)); }
+  .handset .phone-main .tb-btn { min-height: clamp(62px, 9dvh, 80px); }
+  .handset .phone-main #fs-btn { min-height: 44px; }
+}
 .handset .phone-type {
   display: block; width: 100%; background: #1d1c2f; padding: 4px 8px 9px;
   user-select: none; -webkit-user-select: none; -webkit-touch-callout: none;
@@ -80,32 +158,38 @@ html.app-ready:has(#session-stage.handset) { --session-bg: #000; }
   .deck-list { max-height: 245px; }
 }
 @media (max-width: 385px) {
-  .handset .phone-actions { gap: 0; }
-  .handset .phone-route { display: none; }
-  .handset #session-peer-id { font-size: 12px; }
   .handset .phone-type :is(.deck-mods,.deck-line) button { font-size: 12px; }
-}
-@media (max-width: 359px) {
-  .handset .session-bar:not(.floating) #phone-tasks { display: none; }
-  .handset .floating :is(#phone-desktop,#phone-tasks) { display: none; }
+  .handset .phone-actions .phone-icon { font-size: 10px; }
+  .handset .phone-main .tb-btn { font-size: 13px; }
 }
 @media (orientation: landscape) {
-  .app-standalone .phone-session #session-stage.handset:not(.typing) {
+  .handset .phone-actions .phone-icon { font-size: 10px; height: clamp(44px, 12dvh, 50px); }
+  .handset .phone-actions .phone-icon svg { width: 20px; height: 20px; }
+  .handset .phone-card { padding-top: 4px; padding-bottom: max(4px, var(--safe-bottom)); }
+  .handset .phone-main .phone-peer-details { min-height: 30px; margin-bottom: 5px; }
+  .handset .phone-main .phone-modes { margin-top: 7px; }
+  .handset .phone-main #end { margin-top: 1px; }
+  .app-rail .handset .session-bar:not(.floating) .session-left { display: none; }
+  .app-rail .handset .session-bar:not(.floating) #phone-hide { height: 44px; }
+  .app-rail .handset .session-bar:not(.floating) { background: #151424cc; }
+  .handset .phone-main .session-center { grid-auto-rows: minmax(48px,1fr); }
+  .app-rail .phone-session #session-stage.handset:not(.typing) {
     padding-block: 0; --rail-center: 50%; --rail-width: 58px; --rail-edge: max(9px, var(--safe-right) - var(--safe-left));
   }
-  .app-standalone .phone-session #session-stage.handset.right-cutout:not(.typing) { --rail-edge: max(9px,var(--safe-right)); }
-  .app-standalone #session-stage.handset:not(.typing):not(:has(.session-bar.floating)) .stage-body {
+  .app-rail .phone-session #session-stage.handset.right-cutout:not(.typing) { --rail-edge: max(9px,var(--safe-right)); }
+  .app-rail #session-stage.handset:not(.typing):not(:has(.session-bar.floating)) .stage-body {
     --image-width: calc(var(--phone-height) * var(--peer-ratio, 1));
   }
-  .app-standalone .phone-session .handset .session-bar:not(.floating) {
+  .app-rail .phone-session .handset .session-bar:not(.floating) {
     padding: 6px; gap: 5px; border-radius: 21px;
+    max-height: calc(100% - 6px); overflow-y: auto; scrollbar-width: none;
   }
-  .app-standalone .handset .session-bar:not(.floating) .phone-actions { gap: clamp(1px,4dvh - 12px,7px); }
+  .app-rail .handset .session-bar:not(.floating) .phone-actions { gap: clamp(1px,4dvh - 12px,7px); }
   .handset .phone-main .tb-btn { --tile-span: 2; font-size: 13px; }
   .handset .phone-main .session-center { gap: 6px; }
   .handset .phone-main .tb-btn::before { width: 21px; height: 21px; }
   .handset .phone-main .tb-btn { gap: 4px; }
-  .handset .phone-main .phone-modes { margin-top: 8px; }
+
   #session-stage.handset:has(.phone-type:is([data-tab="1"],[data-tab="2"]):not([hidden])) {
     flex-direction: row;
     padding-bottom: 0;
@@ -130,7 +214,7 @@ html.app-ready:has(#session-stage.handset) { --session-bg: #000; }
   .handset .phone-type[data-tab="0"] .phone-compose { margin-top: 0; min-width: 0; }
 }
 @media (orientation: landscape) and (max-height: 375px) {
-  .handset .phone-main .phone-peer-details { display: none; }
+  .handset .phone-main .session-center { grid-auto-rows: minmax(44px,1fr); }
   .handset .phone-main .tb-btn { font-size: 12px; gap: 3px; }
   .handset .phone-main .tb-btn::before { width: 18px; height: 18px; }
 }
@@ -170,10 +254,3 @@ html.app-ready:has(#session-stage.handset) { --session-bg: #000; }
 .transfer-list span { overflow-wrap: anywhere; font-size: 14px; }
 .transfer-list small { flex: none; }
 .handset-files :is(button, a):active { background: #493990; }
-
-.handset .watch-label { font-size: 12px; line-height: 1.2; color: #ffcf90; }
-.handset.watching .session-peer { display: none; }
-.handset.watching .phone-status { padding-left: 0; }
-@media (orientation: landscape) {
-  .app-standalone .handset.watching .session-bar:not(.floating) .session-left { text-align: center; }
-}

@@ -1,6 +1,7 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { keyCatalog, validChord } from './handset-keys.mjs';
+import { canPower, privacyChoices, shutdownWindows } from './handset-power.mjs';
 import { downloadBuffer, childPath, downloadLimit, fileNameAllowed, uploadAvailable } from './handset-transfer.mjs';
 
 test('shortcuts use the peer OS and expose only supported system actions', () => {
@@ -60,4 +61,50 @@ test('a phone download cannot exceed the advertised size or include another file
   assert.throws(() => buffer.blob());
   buffer.write(0, Uint8Array.of(99,100));
   assert.equal(await buffer.blob().text(), 'abcd');
+});
+
+test('Windows power shortcut is scoped to a live authorized session', async () => {
+  const sent = [];
+  const run = { windows: true, input: { sendKeys: chord => sent.push(chord) }, session: {} };
+  const { signal } = new AbortController();
+  const immediate = () => {};
+  for (const key of ['keyboardDenied', 'restartDenied', 'offline', 'viewOnly', 'shutdownSent', 'restartSent']) {
+    const blocked = { ...run, [key]: true };
+    assert.equal(canPower(blocked), false);
+    assert.equal(await shutdownWindows(blocked, signal, immediate), false);
+  }
+  assert.equal(await shutdownWindows({ ...run, windows: false }, signal, immediate), false);
+  assert.equal(canPower({ ...run, session: { isClosed: true } }), false);
+  assert.equal(sent.length, 0);
+  assert.equal(await shutdownWindows(run, signal, immediate), true);
+  assert.deepEqual(sent, [['MetaLeft', 'KeyX'], ['KeyU'], ['KeyU']]);
+});
+
+test('no delayed keys survive a cancellation, a closed connection or a revoked permission', async () => {
+  for (const stop of [1, 2]) {
+    for (const reason of ['abort', 'offline', 'restartDenied', 'keyboardDenied', 'closed']) {
+      const controller = new AbortController();
+      let sent = 0;
+      const run = { windows: true, input: { sendKeys() { sent++; } }, session: {} };
+      assert.equal(await shutdownWindows(run, controller.signal, () => {
+        if (sent !== stop) return;
+        if (reason === 'abort') controller.abort();
+        else if (reason === 'closed') run.session.isClosed = true;
+        else run[reason] = true;
+      }), false);
+      assert.equal(sent, stop);
+    }
+  }
+});
+
+test('only advertise recognized implementations of host-enabled screen privacy', () => {
+  const choices = extras => privacyChoices({ features: { privacyMode: true }, platformAdditions: extras });
+  const key = 'privacy_mode_impl_virtual_display';
+  const mac = 'privacy_mode_impl_macos';
+  const extras = JSON.stringify({ supported_privacy_mode_impl: [['unknown'], [mac], [key], [key]] });
+  assert.deepEqual(privacyChoices({ platformAdditions: extras }), []);
+  for (const malformed of ['{', undefined, 'null', '{}', '{"supported_privacy_mode_impl":["invalid"]}']) {
+    assert.deepEqual(choices(malformed), []);
+  }
+  assert.deepEqual(choices(extras), [[mac, 'overlay'], [key, 'blank']]);
 });

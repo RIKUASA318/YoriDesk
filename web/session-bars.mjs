@@ -50,9 +50,9 @@ export function phoneBar(stage, handle, signal) {
   const on = (el, type, fn) => el.addEventListener(type, fn, { signal });
   function schedule() {
     clearTimeout(timer);
-    if (!landscape.matches || stage.matches('.typing, .bar-hidden') || stage.querySelector('dialog[open]')) return;
+    if (!landscape.matches || stage.matches('.typing, .bar-hidden, .keep-rail') || stage.querySelector('dialog[open]')) return;
     timer = setTimeout(() => {
-      if (stage.querySelector('dialog[open], :active') || stage.matches('.typing')) return;
+      if (stage.querySelector('dialog[open], :active, .phone-offline:not([hidden])') || stage.matches('.typing, .keep-rail')) return;
       stage.classList.add('bar-hidden');
     }, 4200);
   }
@@ -73,6 +73,32 @@ export function phoneBar(stage, handle, signal) {
     position(rect.left + location.x * (rect.width - 44), rect.top + location.y * (rect.height - 44));
   });
   observer.observe(stage.querySelector('#screen'));
+  // Use the dock itself, never the canvas or the OS gesture inset, to hide it.
+  if (stage.classList.contains('handset')) {
+    const actions = stage.querySelector('.phone-actions');
+    let start, swiped;
+    on(actions, 'pointerdown', event => {
+      swiped = false;
+      start = event.isPrimary && !landscape.matches ? event : null;
+    });
+    on(actions, 'pointercancel', () => { start = null; });
+    on(actions, 'pointerup', event => {
+      if (start?.pointerId !== event.pointerId) return;
+      const dy = event.clientY - start.clientY;
+      const dx = event.clientX - start.clientX;
+      start = null;
+      if (!landscape.matches && dy > 20 && dy > Math.abs(dx)) {
+        swiped = true;
+        stage.classList.add('bar-hidden');
+      }
+    });
+    actions.addEventListener('click', event => {
+      if (swiped && event.detail) {
+        event.preventDefault();
+        event.stopPropagation();
+      }
+    }, { capture: true, signal });
+  }
   on(handle, 'pointerdown', e => {
     if (!e.isPrimary) return;
     moved = false;
@@ -93,8 +119,8 @@ export function phoneBar(stage, handle, signal) {
   });
   on(landscape, 'change', () => {
     stage.classList.remove('bar-hidden');
-    // The installed app docks on different edges in portrait and landscape.
-    if (location && stage.closest('.app-standalone')) {
+    // The phone toolbar docks on different edges in portrait and landscape.
+    if (location && stage.closest('.app-rail')) {
       location = drag = null;
       handle.classList.remove('moved');
       handle.style.removeProperty('left');
@@ -104,7 +130,7 @@ export function phoneBar(stage, handle, signal) {
   });
   on(stage, 'pointerdown', () => clearTimeout(timer));
   for (const type of ['pointerup', 'pointercancel', 'click']) on(stage, type, schedule);
-  on(signal, 'abort', () => { clearTimeout(timer); observer.disconnect(); });
+  signal.addEventListener('abort', () => { clearTimeout(timer); observer.disconnect(); }, { once: true });
   schedule();
   return schedule;
 }
