@@ -9,6 +9,7 @@ import 'package:flutter_hbb/common/widgets/setting_widgets.dart'
     show TrackpadSpeedWidget;
 import 'package:flutter_hbb/desktop/widgets/desktop_controls.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_hbb/desktop/widgets/home_controls.dart';
 
 class _TranslationBinding extends Fake implements RustdeskImpl {
   @override
@@ -27,6 +28,132 @@ void main() {
           ),
         ),
       );
+
+  testWidgets('credentials and share use one row even when a heading wraps',
+      (tester) async {
+    for (final width in [360.0, 440.0, 540.0, 622.0, 820.0]) {
+      for (final scale in [1.0, 1.2, 1.6]) {
+        await tester.pumpWidget(page(
+          SizedBox(
+            width: width,
+            child: YoriDeviceDetails(
+              idLabel: const Text('This device ID'),
+              idValue: Row(children: [
+                const Flexible(
+                    child: FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: SelectableText('123 456 789'))),
+                IconButton(
+                    onPressed: () {}, icon: const Icon(Icons.copy_rounded)),
+              ]),
+              codeLabel: YoriChoiceMenu(
+                methodLabel: 'Verification method',
+                current: 'both',
+                options: const {'both': 'Temporary or custom code'},
+                onSelected: (_) {},
+              ),
+              codeValue: Row(children: [
+                const Flexible(child: YoriCodeValue.masked(8)),
+                for (final icon in [
+                  Icons.visibility,
+                  Icons.refresh,
+                  Icons.settings
+                ])
+                  IconButton(
+                      visualDensity: VisualDensity.compact,
+                      onPressed: () {},
+                      icon: Icon(icon)),
+              ]),
+              codeHint: const Text('Refresh after each session'),
+              action: FilledButton.icon(
+                  onPressed: () {},
+                  icon: const Icon(Icons.share),
+                  label: const Text('Share')),
+            ),
+          ),
+          scale: scale,
+        ));
+        await tester.pumpAndSettle();
+        expect(tester.takeException(), isNull, reason: '$width at $scale');
+        final middle = tester.getCenter(find.byType(YoriCodeValue)).dy;
+        for (final icon in [Icons.visibility, Icons.refresh, Icons.settings]) {
+          expect(tester.getCenter(find.byIcon(icon)).dy, closeTo(middle, .5));
+        }
+        if (width >= 440 && scale <= 1.45) {
+          expect(tester.getCenter(find.byType(SelectableText)).dy,
+              closeTo(middle, .5));
+          expect(tester.getCenter(find.byIcon(Icons.copy_rounded)).dy,
+              closeTo(middle, .5));
+        }
+        final action = tester.getCenter(find.byIcon(Icons.share));
+        if (width >= 538 * scale && scale <= 1.2) {
+          expect(action.dy, closeTo(middle, .5));
+        } else {
+          expect(action.dy, greaterThan(middle));
+        }
+      }
+    }
+  });
+
+  testWidgets('setting trigger clips hover and focus to its rounded material',
+      (tester) async {
+    String? selected;
+    Widget field(bool enabled) => page(YoriChoiceMenu(
+          fieldLabel: 'Theme',
+          options: const {
+            'system': 'Follow system',
+            'light': 'Light',
+            'dark': 'Dark'
+          },
+          current: 'system',
+          onSelected: enabled ? (key) => selected = key : null,
+        ));
+    await tester.pumpWidget(field(true));
+    final target = find.byType(YoriChoiceMenu);
+    final geometry = tester.getRect(target);
+    final mouse = await tester.createGesture(kind: PointerDeviceKind.mouse);
+    await mouse.addPointer(location: Offset.zero);
+    addTearDown(mouse.removePointer);
+    await mouse.moveTo(geometry.center);
+    await tester.pumpAndSettle();
+    final material = tester.widget<Material>(
+        find.descendant(of: target, matching: find.byType(Material)).first);
+    final ink = tester.widget<InkWell>(
+        find.descendant(of: target, matching: find.byType(InkWell)).first);
+    expect(material.clipBehavior, Clip.antiAlias);
+    expect(ink.borderRadius, BorderRadius.circular(8));
+    expect((material.shape as RoundedRectangleBorder).borderRadius,
+        ink.borderRadius);
+    expect(tester.getRect(target), geometry);
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.expand_less), findsOneWidget);
+    expect(find.byIcon(Icons.check_rounded), findsOneWidget);
+    await tester.tap(find.text('Dark'));
+    await tester.pumpAndSettle();
+    expect(selected, 'dark');
+    expect(find.byIcon(Icons.expand_more), findsOneWidget);
+    await tester.pumpWidget(field(false));
+    await tester.tap(target);
+    await tester.pumpAndSettle();
+    expect(find.byType(MenuItemButton), findsNothing);
+  });
+
+  testWidgets('file transfer requires a partner and calls its own action once',
+      (tester) async {
+    var count = 0;
+    Widget button(bool enabled) => page(YoriFileTransferButton(
+          size: 48,
+          label: 'Transfer files',
+          onPressed: enabled ? () => count++ : null,
+        ));
+    await tester.pumpWidget(button(false));
+    await tester.tap(find.byIcon(Icons.folder_open_rounded));
+    expect(count, 0);
+    await tester.pumpWidget(button(true));
+    await tester.tap(find.byTooltip('Transfer files'));
+    expect(count, 1);
+  });
 
   testWidgets(
       'security links use the whole row and keep action names accessible',
@@ -163,12 +290,12 @@ void main() {
   testWidgets('compact menu opens below its trigger with a single check',
       (tester) async {
     final changes = <String>[];
-    await tester.pumpWidget(page(YoriCodeMenu(
+    await tester.pumpWidget(page(YoriChoiceMenu(
       options: modes,
       current: 'a',
       onSelected: changes.add,
     )));
-    final anchor = tester.getRect(find.byType(YoriCodeMenu));
+    final anchor = tester.getRect(find.byType(YoriChoiceMenu));
     await tester.tap(find.text('Temporary'));
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.expand_less), findsOneWidget);
@@ -201,7 +328,7 @@ void main() {
             visualDensity: VisualDensity.compact,
             onPressed: () {},
             icon: Icon(icon)),
-      YoriCodeMenu(
+      YoriChoiceMenu(
         options: const {
           's': 'End session',
           '1': 'Hourly',
@@ -260,7 +387,7 @@ void main() {
       (tester) async {
     var changes = 0;
     Widget menu(bool enabled) => page(
-        YoriCodeMenu(
+        YoriChoiceMenu(
           options: const {
             'a': 'Refresh after each session',
             'b': 'Refresh hourly'

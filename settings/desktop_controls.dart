@@ -114,14 +114,15 @@ class YoriSettingsTab extends StatelessWidget {
   }
 }
 
-/// Both verification menus use the same density and a trailing selection mark.
+/// Verification and settings choices share keyboard, hover and selection styles.
 /// The anchor keeps its position visible while the menu is open.
-class YoriCodeMenu extends StatelessWidget {
-  const YoriCodeMenu({
+class YoriChoiceMenu extends StatelessWidget {
+  const YoriChoiceMenu({
     super.key,
     required this.options,
     required this.current,
     required this.onSelected,
+    this.fieldLabel,
     this.methodLabel,
     this.settingsTooltip,
     this.editLabel,
@@ -131,6 +132,7 @@ class YoriCodeMenu extends StatelessWidget {
   final Map<String, String> options;
   final String current;
   final ValueChanged<String>? onSelected;
+  final String? fieldLabel;
   final String? methodLabel;
   final String? settingsTooltip;
   final String? editLabel;
@@ -141,6 +143,7 @@ class YoriCodeMenu extends StatelessWidget {
     final theme = Theme.of(context);
     final colors = theme.colorScheme;
     final isSettings = settingsTooltip != null;
+    final field = fieldLabel;
     final enabled = onSelected != null;
     final accent = enabled ? colors.primary : theme.disabledColor;
     final popup = theme.popupMenuTheme;
@@ -183,6 +186,10 @@ class YoriCodeMenu extends StatelessWidget {
     return StatefulBuilder(
         builder: (context, rebuild) => MenuAnchor(
               onOpen: () => rebuild(() {}),
+              onClose: () {
+                if (context.mounted) rebuild(() {});
+              },
+              clipBehavior: Clip.antiAlias,
               consumeOutsideTap: true,
               crossAxisUnconstrained: false,
               alignmentOffset: Offset(0, isSettings ? 9 : 6),
@@ -192,8 +199,13 @@ class YoriCodeMenu extends StatelessWidget {
                 padding: const WidgetStatePropertyAll(EdgeInsets.all(6)),
                 // Cover the full code row (104 + 3 compact 40px buttons)
                 // when choosing a method, without covering the device ID.
-                minimumSize:
-                    WidgetStatePropertyAll(Size(isSettings ? 184 : 224, 0)),
+                minimumSize: WidgetStatePropertyAll(Size(
+                    field != null
+                        ? 244
+                        : isSettings
+                            ? 184
+                            : 224,
+                    0)),
                 maximumSize:
                     const WidgetStatePropertyAll(Size(340, double.infinity)),
                 elevation: const WidgetStatePropertyAll(5),
@@ -219,6 +231,56 @@ class YoriCodeMenu extends StatelessWidget {
               builder: (context, controller, _) {
                 void toggle() =>
                     controller.isOpen ? controller.close() : controller.open();
+                if (field != null) {
+                  const radius = BorderRadius.all(Radius.circular(8));
+                  final open = controller.isOpen;
+                  return Semantics(
+                    container: true,
+                    button: true,
+                    label: field,
+                    enabled: enabled,
+                    child: Material(
+                      clipBehavior: Clip.antiAlias,
+                      color: theme.brightness == Brightness.dark
+                          ? const Color(0xFF2B2A40)
+                          : const Color(0xFFF6F7FC),
+                      shape: RoundedRectangleBorder(
+                        borderRadius: radius,
+                        side: BorderSide(
+                            color: open ? accent : theme.dividerColor),
+                      ),
+                      child: InkWell(
+                        borderRadius: radius,
+                        hoverColor: colors.primary.withOpacity(.06),
+                        focusColor: colors.primary.withOpacity(.10),
+                        splashFactory: NoSplash.splashFactory,
+                        onTap: enabled ? toggle : null,
+                        child: Container(
+                          width: 244,
+                          constraints: const BoxConstraints(minHeight: 36),
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 12, vertical: 7),
+                          child: Row(children: [
+                            Expanded(
+                                child: Text(options[current] ?? current,
+                                    maxLines: 1,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: enabled
+                                        ? theme.textTheme.bodyMedium
+                                        : theme.textTheme.bodyMedium?.copyWith(
+                                            color: theme.disabledColor))),
+                            const SizedBox(width: 8),
+                            Icon(open ? Icons.expand_less : Icons.expand_more,
+                                size: 16,
+                                color: open || !enabled
+                                    ? accent
+                                    : colors.onSurface),
+                          ]),
+                        ),
+                      ),
+                    ),
+                  );
+                }
                 if (isSettings) {
                   return IconButton(
                     tooltip: settingsTooltip,
@@ -317,6 +379,7 @@ class YoriSettingsCard extends StatelessWidget {
     final dark = theme.brightness == Brightness.dark;
     return Card(
       semanticContainer: false,
+      clipBehavior: Clip.antiAlias,
       color: dark ? theme.cardColor : Colors.white,
       elevation: 0,
       margin: const EdgeInsets.only(bottom: 10),

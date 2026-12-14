@@ -87,70 +87,12 @@ Widget _settingSwitch(String title, bool value, ValueChanged<bool>? change) =>
 
 Widget _settingChoice(String title, String current, Map<String, String> choices,
         ValueChanged<String>? change) =>
-    Builder(builder: (context) {
-      final theme = Theme.of(context);
-      final accent = theme.colorScheme.primary;
-      return Semantics(
-          container: true,
-          label: translate(title),
-          child: PopupMenuButton<String>(
-            enabled: change != null,
-            tooltip: translate(title),
-            position: PopupMenuPosition.under,
-            shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(12),
-                side: BorderSide(color: theme.dividerColor)),
-            elevation: 2,
-            onSelected: change,
-            itemBuilder: (_) => [
-              for (final e in choices.entries)
-                PopupMenuItem(
-                    value: e.key,
-                    height: 36,
-                    padding: const EdgeInsets.symmetric(horizontal: 6),
-                    child: Semantics(
-                        selected: e.key == current,
-                        child: Container(
-                            constraints: const BoxConstraints(minHeight: 32),
-                            decoration: BoxDecoration(
-                                borderRadius: BorderRadius.circular(8),
-                                color: e.key == current
-                                    ? accent.withOpacity(0.10)
-                                    : null),
-                            child: Row(children: [
-                              Container(
-                                  width: 3,
-                                  height: 16,
-                                  decoration: BoxDecoration(
-                                      color: e.key == current ? accent : null,
-                                      borderRadius: BorderRadius.circular(2))),
-                              const SizedBox(width: 8),
-                              Flexible(child: Text(translate(e.value))),
-                            ])))),
-            ],
-            child: Container(
-                width: 244,
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 12, vertical: 7),
-                decoration: BoxDecoration(
-                    color: theme.brightness == Brightness.dark
-                        ? const Color(0xFF2B2A40)
-                        : const Color(0xFFF6F7FC),
-                    border: Border.all(color: theme.dividerColor),
-                    borderRadius: BorderRadius.circular(8)),
-                child: Row(children: [
-                  Expanded(
-                      child: Text(translate(choices[current] ?? current),
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: change == null
-                              ? TextStyle(color: theme.disabledColor)
-                              : null)),
-                  const SizedBox(width: 8),
-                  const Icon(Icons.expand_more, size: 16),
-                ])),
-          ));
-    });
+    YoriChoiceMenu(
+      fieldLabel: translate(title),
+      current: current,
+      options: choices.map((key, value) => MapEntry(key, translate(value))),
+      onSelected: change,
+    );
 
 class _StartupRow extends StatefulWidget {
   const _StartupRow();

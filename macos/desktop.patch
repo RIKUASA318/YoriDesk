@@ -122,50 +122,6 @@ index 59360ff..8ad18ac 100644
 +  final publicLogin = useYoriDesktop && await bind.mainIsUsingPublicServer() &&
        await bind.mainGetApiServer() == 'https://admin.rustdesk.com';
    final hideAccountPasswordLogin = publicLogin ||
-diff --git a/flutter/lib/common/widgets/reach_session.dart b/flutter/lib/common/widgets/reach_session.dart
-index bcb42f6..44d2baa 100644
---- a/flutter/lib/common/widgets/reach_session.dart
-+++ b/flutter/lib/common/widgets/reach_session.dart
-@@ -466,21 +466,24 @@ class ReachApprovalActions extends StatelessWidget {
-               border: Border.all(color: dark ? const Color(0xff47425e) : const Color(0xffe4e2ef)),
-             ),
--            child: CheckboxListTile(
--              value: remember,
--              activeColor: _brandPurple(context),
--              checkColor: Colors.white,
--              onChanged:
--                  confirming ? null : (value) => onRemember!(value == true),
--              title: Text(
--                rememberLabel,
--                style: theme.textTheme.bodyMedium?.copyWith(
--                  fontSize: 13,
--                  fontWeight: FontWeight.w500,
-+            child: Material(
-+              type: MaterialType.transparency,
-+              child: CheckboxListTile(
-+                value: remember,
-+                activeColor: _brandPurple(context),
-+                checkColor: Colors.white,
-+                onChanged:
-+                    confirming ? null : (value) => onRemember!(value == true),
-+                title: Text(
-+                  rememberLabel,
-+                  style: theme.textTheme.bodyMedium?.copyWith(
-+                    fontSize: 13,
-+                    fontWeight: FontWeight.w500,
-+                  ),
-                 ),
-+                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
-+                controlAffinity: ListTileControlAffinity.leading,
-+                dense: true,
-+                visualDensity: VisualDensity.compact,
-               ),
--              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
--              controlAffinity: ListTileControlAffinity.leading,
--              dense: true,
--              visualDensity: VisualDensity.compact,
-             ),
-           ),
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
 index 109bec3..243ee10 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
@@ -250,7 +206,7 @@ index 09955e4..123fb5e 100644
            } : null,
          );
 @@ -397,5 +403,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
-             ]);
+             );
            }),
 -          buildHelpCards(''),
 +          if (isMacOS && active && systemError.isEmpty)
