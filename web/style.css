@@ -522,6 +522,18 @@ input:disabled {
   color: #067d6c;
 }
 
+.relay-preference {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 48px;
+  padding: 5px 0;
+  color: var(--ink);
+  font-size: 14px;
+  cursor: pointer;
+}
+.relay-preference input { width: 18px; height: 18px; flex: none; margin: 0; accent-color: var(--primary); }
+.relay-preference small { display: block; color: var(--ink-muted); font-size: 12px; line-height: 1.5; }
 .server-body {
   margin-top: 0.85rem;
   display: flex;

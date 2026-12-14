@@ -1,5 +1,6 @@
 // Bundled by build.sh against the patched sources. No external connections.
 import './handset-check.mjs';
+import './rtc-check.mjs';
 import { vp9ColorCodec, streamTarget } from './stream-quality.mjs';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';

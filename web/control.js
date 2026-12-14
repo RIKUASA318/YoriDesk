@@ -22,6 +22,7 @@ import { currentLogin, beginLogin, queryLogin, endLogin, needsPublicLogin, login
 import { mobileFavorites } from './mobile-favorites.mjs';
 import { installedMobile, mobileLoginStore } from './mobile-login.mjs';
 import { FrameRate, LiveVideoSink, closeStatus, decoderProbe } from './latency.mjs';
+import { connectRouted } from './rtc-route.mjs';
 import { InputFlow } from './input-flow.mjs';
 import { desktopBar, fitDesktopMenu } from './session-bars.mjs';
 import { connectionError } from './connection-errors.mjs';
@@ -55,6 +56,16 @@ const peerPermissions = new Map([
 const storagePrefix = app === 'mobile' ? 'yoridesk-mobile-' : 'yoridesk-web-';
 const RECENT_KEY = storagePrefix + 'recent';
 const SERVER_KEY = storagePrefix + 'server';
+const relayOnly = document.getElementById('relay-only');
+const relayPreference = storagePrefix + 'relay-only';
+if (relayOnly) {
+  try { relayOnly.checked = localStorage.getItem(relayPreference) === '1'; }
+  catch { relayOnly.checked = true; }
+  relayOnly.onchange = () => {
+    try { localStorage.setItem(relayPreference, relayOnly.checked ? '1' : '0'); }
+    catch { showToast(t('routeStoreError')); }
+  };
+}
 
 const isPublicDemo = document.documentElement.hasAttribute('data-public-demo');
 const get = id => document.getElementById(id);
@@ -485,6 +496,7 @@ function transfer(peerId, run, savedRef) {
   const close = openTransfer({
     peerId, lang, t, formatDeviceId, resolveConnection, formatErrorMessage,
     access: run?.fileAccess, myId: run?.myId,
+    relayOnly: relayOnly?.checked ?? true, publicRoute: onPublicRoute(),
     loadCode: !run && savedRef ? () => favorites.unlock(peerId, savedRef) : undefined,
   });
   if (run) run.closeFiles = close;
@@ -605,7 +617,7 @@ function updateStatsText(run) {
   }
   const delay = rtt ? `RTT ${rtt} ms` : '';
   if (run.phone) run.phone.status(rtt, video.join(' · '), delay);
-  else el.textContent = [t('relay'), ...video, delay].filter(Boolean).join(' · ');
+  else el.textContent = [t(run.route), ...video, delay].filter(Boolean).join(' · ');
   el.title = details.join('\n');
 }
 
@@ -1173,7 +1185,7 @@ form.onsubmit = async event => {
     };
 
     run.myId = config.myId ?? crypto.randomUUID();
-    const result = await connectSession({
+    const result = await connectRouted(connectSession, {
       idServer: config.idServer,
       serverKey: config.serverKey,
       peerId,
@@ -1207,7 +1219,7 @@ form.onsubmit = async event => {
         if (current === run) setStatus(t('statusWaiting'), 'waiting');
       },
       onEvent,
-    });
+    }, run, relayOnly?.checked ?? true);
 
     const { session } = result;
     if (current !== run) {

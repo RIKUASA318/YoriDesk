@@ -296,7 +296,8 @@ export function mountPhoneSession(run, {
   move(stats, get('quality-menu'));
   const stream = document.createElement('span');
   const delay = document.createElement('span');
-  stats.replaceChildren(t('relay'), stream, delay);
+  const path = document.createTextNode(t(run.route));
+  stats.replaceChildren(path, stream, delay);
   get('fit-btn').textContent = text.zoom;
   move(get('quality-menu'), content);
   move(get('keys-menu'), content);
@@ -505,8 +506,9 @@ export function mountPhoneSession(run, {
       if (quality) quality.status();
       stream.textContent = video;
       delay.textContent = roundTrip;
-      route.textContent = rtt ? t('relay') + ' · ' : '';
-      latency.data = rtt ? `${rtt} ms` : t('relay');
+      path.data = t(run.route);
+      route.textContent = rtt ? path.data + ' · ' : '';
+      latency.data = rtt ? `${rtt} ms` : path.data;
       if (details) details.textContent = peer + ' · ' + status.textContent;
       if (extra) {
         extra.info.textContent = [status.textContent, video].filter(Boolean).join(' · ');

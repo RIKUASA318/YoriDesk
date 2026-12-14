@@ -5,6 +5,7 @@ import {
   connectSession,
   connectWs,
 } from 'ferry-core';
+import { connectRouted } from './rtc-route.mjs';
 import { actionsText } from './handset-labels.mjs';
 import {
   childPath,
@@ -102,7 +103,7 @@ function bytes(size) {
 // The host still authenticates and checks permissions on the file channel.
 // A live code login answers its challenge without prompting for a second code.
 export function openTransfer({
-  peerId, lang, t, formatDeviceId, resolveConnection, formatErrorMessage, access, myId, loadCode,
+  peerId, lang, t, formatDeviceId, resolveConnection, formatErrorMessage, access, myId, loadCode, publicRoute, relayOnly,
 }) {
   const text = translations[lang] || translations.en;
   const labels = actionsText[lang] || actionsText.en;
@@ -211,7 +212,7 @@ export function openTransfer({
   };
   async function start(savedCode) {
     if (active || !dialog.open) return;
-    const attempt = { sockets: new Set() };
+    const attempt = { sockets: new Set(), publicRoute };
     active = attempt;
     let password = code.value.trim();
     code.value = '';
@@ -227,7 +228,7 @@ export function openTransfer({
         if (active !== attempt) return;
         if (!password) return reset(t('errSavedCode'));
       }
-      const { session } = await connectSession({
+      const { session } = await connectRouted(connectSession, {
         idServer: config.idServer,
         serverKey: config.serverKey,
         peerId,
@@ -237,6 +238,7 @@ export function openTransfer({
         token: config.token,
         myName: 'YoriDesk Mobile',
         myPlatform: 'Web',
+        version: CLIENT_VERSION,
         fileTransfer: {},
         requireDisplay: false,
         pageIsHttps: location.protocol === 'https:',
@@ -262,7 +264,7 @@ export function openTransfer({
           if (info.case === 'permissionInfo' && info.value.permission === Permission.File && !info.value.enabled)
             reset(labels.denied);
         },
-      });
+      }, attempt, relayOnly);
       if (active !== attempt) return session.close();
       attempt.session = session;
       attempt.files = new FileSession(session);

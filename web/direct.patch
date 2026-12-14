@@ -1,0 +1,248 @@
+diff --git a/core/src/crypto/handshake.ts b/core/src/crypto/handshake.ts
+index be4e7be..4f58700 100644
+--- a/core/src/crypto/handshake.ts
++++ b/core/src/crypto/handshake.ts
+@@ -30,6 +30,8 @@ export interface SecureHandshakeOptions {
+   timeoutMs?: number;
+   /** Randomness source (tests only). */
+   rand?: RandomBytes;
++  /** Only a connected DataChannel can supply a DTLS fingerprint. */
++  dtlsFingerprint?: string;
+ }
+
+ export const DEFAULT_HANDSHAKE_TIMEOUT_MS = 15_000;
+@@ -45,7 +47,7 @@ export async function secureHandshake(
+   relay: FrameTransport,
+   assignment: Pick<RelayAssignment, "pk">,
+   opts: SecureHandshakeOptions,
+-): Promise<SecureTransport> {
++): Promise<FrameTransport> {
+   const timeoutMs = opts.timeoutMs ?? DEFAULT_HANDSHAKE_TIMEOUT_MS;
+   try {
+     // connection.ts:163-176 / client.rs:1679-1685
+@@ -76,6 +78,7 @@ export async function secureHandshake(
+       msg.union.value.id,
+       peerSignPk,
+       opts.peerId,
++      opts.dtlsFingerprint,
+     );
+
+     // connection.ts:223-231 / client.rs:1723-1739
+@@ -94,6 +97,9 @@ export async function secureHandshake(
+         }),
+       ),
+     );
++    // hbb_common WebRTCStream::set_key authenticates the connection.
++    // DTLS already protects each message. WebSocket still uses secretbox.
++    if (opts.dtlsFingerprint !== undefined) return relay;
+     return new SecureTransport(relay, kx.sessionKey);
+   } catch (e) {
+     relay.close(1008, "secure handshake failed");
+diff --git a/core/src/crypto/keyexchange.ts b/core/src/crypto/keyexchange.ts
+index 9eb1fd0..da329bf 100644
+--- a/core/src/crypto/keyexchange.ts
++++ b/core/src/crypto/keyexchange.ts
+@@ -119,6 +119,7 @@ export function verifyPeerSignedId(
+   signedId: Uint8Array,
+   peerSignPk: Uint8Array,
+   expectedId: string,
++  dtlsFingerprint?: string,
+ ): { peerBoxPk: Uint8Array; peerKxVersion: number } {
+   if (peerSignPk.length !== ED25519_PK_BYTES)
+     throw new SecureError("BAD_KEY", "peer signing key must be 32 bytes");
+@@ -131,6 +132,10 @@ export function verifyPeerSignedId(
+       "ID_MISMATCH",
+       `SignedId is for ${JSON.stringify(idpk.id)}, expected ${JSON.stringify(expectedId)}`,
+     );
++  if (dtlsFingerprint !== undefined &&
++      (!dtlsFingerprint || idpk.dtlsFingerprint !== dtlsFingerprint)) {
++    throw new SecureError("BAD_SIGNATURE", "SignedId does not bind this DTLS channel");
++  }
+   if (idpk.pk.length !== BOX_PK_BYTES)
+     throw new SecureError(
+       "BAD_KEY",
+diff --git a/core/src/rendezvous/client.ts b/core/src/rendezvous/client.ts
+index 6814120..89587fc 100644
+--- a/core/src/rendezvous/client.ts
++++ b/core/src/rendezvous/client.ts
+@@ -12,6 +12,7 @@ import {
+ import type { RelayAssignment, RelayRequest } from "./messages.js";
+
+ export interface RequestRelayOptions {
++  onIce?: (key: string, candidate: string) => void;
+   /** Overall deadline for hbbs to answer. Default 15000 ms. */
+   timeoutMs?: number;
+ }
+@@ -37,7 +38,12 @@ export async function requestRelay(
+       const remaining = deadline - Date.now();
+       if (remaining <= 0) throw new TransportTimeoutError(timeoutMs);
+       const frame = await transport.recv(remaining);
+-      const answer = interpretAnswer(parseRendezvousMessage(frame));
++      const message = parseRendezvousMessage(frame);
++      if (message.union.case === "iceCandidate") {
++        const ice = message.union.value;
++        opts.onIce?.(ice.sessionKey, ice.candidate);
++      }
++      const answer = interpretAnswer(message);
+       if (answer) return answer;
+     }
+   } catch (e) {
+diff --git a/core/src/rendezvous/messages.ts b/core/src/rendezvous/messages.ts
+index 541f972..6eb7a3d 100644
+--- a/core/src/rendezvous/messages.ts
++++ b/core/src/rendezvous/messages.ts
+@@ -17,6 +17,8 @@ import { create, fromBinary, toBinary } from "@bufbuild/protobuf";
+ import { failureToError, RendezvousError } from "./errors.js";
+
+ export interface RelayRequest {
++  offer?: string;
++  version?: string;
+   /** Peer ID to connect to. */
+   peerId: string;
+   /** hbbs public key (base64 id_ed25519.pub contents), sent as licence_key. Empty for none. */
+@@ -31,6 +33,7 @@ export interface RelayRequest {
+ }
+
+ export interface RelayAssignment {
++  answer?: string;
+   /** Relay address as hbbs forwarded it from the peer (e.g. "rustdesk-relay.example.net"); may be empty. */
+   relayServer: string;
+   /** Pairing token the browser must present to hbbr in RequestRelay. */
+@@ -50,6 +53,11 @@ export function buildPunchHoleRequest(req: RelayRequest): Uint8Array {
+         value: create(PunchHoleRequestSchema, {
+           id: req.peerId,
+           natType: NatType.SYMMETRIC,
++          // WS requires a relay assignment for fallback. The offer itself
++          // advertises full ICE for a peer that also speaks WebRTC.
++          forceRelay: !!req.offer,
++          webrtcSdpOffer: req.offer ?? "",
++          version: req.offer ? req.version : undefined,
+           licenceKey: req.licenceKey,
+           connType: req.connType ?? ConnType.DEFAULT_CONN,
+           token: req.token ?? "",
+@@ -121,6 +129,7 @@ export function assignmentFromRelayResponse(
+   // Same check as the reference client (connection.ts: `if (!rr.version)`).
+   if (!rr.version) throw new RendezvousError("PEER_VERSION_TOO_OLD");
+   return {
++    ...(rr.webrtcSdpAnswer ? { answer: rr.webrtcSdpAnswer } : {}),
+     relayServer: rr.relayServer,
+     uuid: rr.uuid,
+     pk: rr.union.case === "pk" ? rr.union.value : new Uint8Array(0),
+diff --git a/core/src/session/connect.ts b/core/src/session/connect.ts
+index 9384efa..e5086ca 100644
+--- a/core/src/session/connect.ts
++++ b/core/src/session/connect.ts
+@@ -14,7 +14,7 @@ import {
+ } from "../rendezvous/index.js";
+ import type { RelayAssignment } from "../rendezvous/index.js";
+ import { ConnType } from "../gen/rendezvous_pb.js";
+-import { secureHandshake, verifyServerSignedIdPk } from "../crypto/index.js";
++import { SecureError, secureHandshake, verifyServerSignedIdPk } from "../crypto/index.js";
+ import { connectWs } from "../transport/ws.js";
+ import type { ConnectFn, FrameTransport } from "../transport/types.js";
+ import { encodeCloseReason } from "./codec.js";
+@@ -58,6 +58,14 @@ export interface ConnectSessionOptions
+   token?: string;
+   /** Socket opener; default connectWs. */
+   connect?: ConnectFn;
++  direct?: {
++    offer: Promise<string>;
++    onIce: (key: string, candidate: string) => void;
++    open: (socket: FrameTransport, answer: string) => Promise<
++      { transport: FrameTransport; fingerprint: string } | undefined
++    >;
++    close: () => void;
++  };
+   /** Per-stage deadlines in ms. */
+   timeouts?: {
+     /** Each WebSocket open. Default 10000. */
+@@ -93,41 +101,68 @@ export async function connectSession(
+   const idUrl = idServerUrl(opts.idServer, opts.pageIsHttps);
+   const idSocket = await connect(idUrl, { timeoutMs: connectMs });
+   let assignment: RelayAssignment;
++  let secure: FrameTransport | undefined;
++  let peerSignPk: Uint8Array;
++  const direct = opts.direct;
+   try {
++    const offer = await direct?.offer;
+     assignment = await requestRelay(
+       idSocket,
+       {
+         peerId: opts.peerId,
+         licenceKey: opts.serverKey,
+         token: opts.token,
++        offer,
++        version: opts.version,
+         // A file-transfer session says so to hbbs too, as the native client does.
+         connType: opts.fileTransfer ? ConnType.FILE_TRANSFER : undefined,
+       },
+-      { timeoutMs: opts.timeouts?.rendezvousMs },
++      {
++        // Leave time for one plain request if an older server drops offers.
++        timeoutMs: opts.timeouts?.rendezvousMs ?? (offer ? 5500 : undefined),
++        onIce: direct?.onIce,
++      },
+     );
++    ({ peerSignPk } = verifyServerSignedIdPk(assignment.pk, opts.serverKey, opts.peerId));
++    if (direct && offer && assignment.answer) {
++      const channel = await direct.open(idSocket, assignment.answer);
++      if (channel) {
++        try {
++          secure = await secureHandshake(channel.transport, assignment, {
++            peerId: opts.peerId,
++            serverKey: opts.serverKey,
++            dtlsFingerprint: channel.fingerprint,
++            timeoutMs: 2000,
++          });
++        } catch (error) {
++          // Never retry a failed identity check or resend a login.
++          if (!(error instanceof SecureError) ||
++              (error.code !== "CLOSED" && error.code !== "TIMEOUT")) throw error;
++        }
++      }
++    }
+   } finally {
+-    idSocket.close(); // the reference closes right after the answer (connection.ts:119)
++    idSocket.close();
++    if (!secure) direct?.close();
+   }
+
+-  // Fail before opening a relay socket if hbbs's signed IdPk does not verify.
+-  const { peerSignPk } = verifyServerSignedIdPk(assignment.pk, opts.serverKey, opts.peerId);
+-
+-  // connection.ts:146-151: relay_server -> getrUriFromRs(.., true, 2), else the default.
+-  const rUrl = assignment.relayServer
+-    ? relayUrl(assignment.relayServer, opts.pageIsHttps)
+-    : defaultRelayUrl(opts.idServer, opts.pageIsHttps);
+-  const relay: FrameTransport = await connect(rUrl, { timeoutMs: connectMs });
+-  let secure: FrameTransport;
+-  try {
+-    relay.send(buildRequestRelay(assignment.uuid, opts.serverKey));
+-    secure = await secureHandshake(relay, assignment, {
+-      serverKey: opts.serverKey,
+-      peerId: opts.peerId,
+-      timeoutMs: opts.timeouts?.handshakeMs,
+-    });
+-  } catch (e) {
+-    relay.close(1008, "connect failed");
+-    throw e;
++  let rUrl = "";
++  if (!secure) {
++    rUrl = assignment.relayServer
++      ? relayUrl(assignment.relayServer, opts.pageIsHttps)
++      : defaultRelayUrl(opts.idServer, opts.pageIsHttps);
++    const relay: FrameTransport = await connect(rUrl, { timeoutMs: connectMs });
++    try {
++      relay.send(buildRequestRelay(assignment.uuid, opts.serverKey));
++      secure = await secureHandshake(relay, assignment, {
++        serverKey: opts.serverKey,
++        peerId: opts.peerId,
++        timeoutMs: opts.timeouts?.handshakeMs,
++      });
++    } catch (e) {
++      relay.close(1008, "connect failed");
++      throw e;
++    }
+   }
+
+   const loginResult = await login(secure, {

@@ -30,6 +30,13 @@
 - 双指快速滚动后轻触即可停止惯性滚动。系统开启减少动态效果时关闭惯性和轻触反馈。触感反馈取决于设备和浏览器支持。
 - 浏览器报告离线时暂停输入。如果原会话仍有效，恢复联网后请求新画面。已断开的连接需要重新确认，不自动重发验证码。
 
+## 直连与中继
+
+- 手机、平板和电脑网页默认优先尝试 WebRTC 直连。远控和文件传输分别协商线路。ID 服务器需要支持转发 WebRTC 协商消息，被控端也要支持该协议。服务器不支持或直连超时时，网页会在登录前改走中继。同一 Wi-Fi 下也可能受访客网络隔离、代理或浏览器限制。
+- 在手机「工具」顶部或电脑网页会话栏查看实际线路。双方选中的本地地址在同一私网网段时显示「局域网直连」。浏览器隐藏地址或无法确认网段时显示「P2P 直连」。使用中继服务器转发时显示「中继」。RTT 只表示网络往返时间，不包含完整的采集、编码、解码和显示耗时。
+- 直连时双方可能看到彼此的 IP 地址。在「连接线路」勾选「仅使用中继」后，新连接跳过 WebRTC 和 STUN。公共线路尝试直连时，浏览器可向 Cloudflare 和 Google 的 STUN 服务查询网络地址。自建线路的网页不配置外部 STUN 服务。
+- [直连补丁](direct.patch) 验证服务器签发的设备密钥，并比对电脑签名中的证书指纹和浏览器验证的 DTLS 指纹。签名或身份校验失败时会终止连接。登录、手动确认和文件传输权限沿用原有流程。会话断开后需要重新连接。
+
 ## 主要功能
 
 - 公共线路使用 RustDesk 登录。在 GitHub、Google 或 Microsoft 授权后返回本页，再输入对方设备码。若浏览器拦截弹窗，点击「打开授权页」。
@@ -59,8 +66,18 @@ bash web/build.sh --public-demo
 
 需要 Git、Node.js 22+ 与 npm。核心传输与解码复用 [Ferry](https://github.com/notryanfraser/ferry/tree/9aebdd25a1ce13be576b23e9e1095c2aad802ecb/core)，并通过 [`approval.patch`](approval.patch) 支持被控端人工确认连接。[视频传输补丁](streaming.patch) 取消逐帧网络回执，[解码队列](latency.mjs) 在积压时从新的关键帧恢复。构建时会运行本地加密回环测试。
 
+构建后可选用浏览器做本地回环测试。以下命令在仓库根目录执行，测试文件只放在本机的构建目录。
+
+```bash
+cd web
+.build/ferry/core/node_modules/.bin/esbuild rtc-browser-check.mjs --bundle --format=esm --alias:ferry-core=./.build/ferry/core/src/index.ts --outfile=.build/rtc-browser.js
+python3 -m http.server 8090 --bind 127.0.0.1 --directory .build
+```
+
+在浏览器打开 `http://127.0.0.1:8090/`，在开发者控制台执行 `await (await import('/rtc-browser.js')).exercise('direct')`。可将参数改为 `bad-pin`、`legacy`、`dropped`、`blocked` 或 `relay-only`。`direct` 和 `bad-pin` 要求浏览器允许本机两个 WebRTC 端点相互通信。测试使用模拟 ID 服务和临时密钥。
+
 ## 安全部署
 
 - 将构建后的整个 `web/dist/` 部署到可信的 HTTPS 站点，包含同源的 `audio-worklet.js` 和 `video-worker.js`。页面只在安全的顶层窗口中启用控制，禁止内嵌使用。能配置响应头时，建议再添加 `Content-Security-Policy: frame-ancestors 'none'` 和 `X-Content-Type-Options: nosniff`。不要在部署时改写已计算哈希的启动脚本。
-- 公共版的账号请求只发往官方账号服务。自建线路允许用户指定 HTTPS 网关，连接时只使用所选网关的 `/ws/id` 和 `/ws/relay`。请从可信渠道核对网关和公钥，配置损坏时重新选择线路。HTTP 仅供本机同源回环调试。
+- 公共版的账号请求只发往官方账号服务。自建线路允许用户指定 HTTPS 网关，信令与中继只使用所选网关的 `/ws/id` 和 `/ws/relay`。请从可信渠道核对网关和公钥，配置损坏时重新选择线路。HTTP 仅供本机同源回环调试。
 - 运行 `bash web/build.sh` 生成仅自建版本。在页面同一目录提供 `config.json`，包含服务器的 `publicKey` 和可选的 `gatewayOrigin`（默认为当前站点）。配置必须直接返回，不跟随重定向、不携带 Cookie。请勿上传私钥。固定网关的部署还可以在服务器响应头中将 `connect-src` 限制为 `'self'` 和该网关的 WSS 地址。

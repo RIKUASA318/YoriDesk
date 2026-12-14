@@ -6,8 +6,8 @@
   <meta name="referrer" content="no-referrer">
   <title>网页控制 · YoriDesk</title>
   <link rel="icon" href="reach.png">
-  <link rel="stylesheet" href="style.css?v=@VERSION@-web7">
-  <script type="module" src="control.js?v=@VERSION@-web8"></script>
+  <link rel="stylesheet" href="style.css?v=@VERSION@-web8">
+  <script type="module" src="control.js?v=@VERSION@-web9"></script>
 </head>
 <body>
   <header class="topbar">
@@ -67,6 +67,10 @@
             </div>
           </div>
 
+          <label class="relay-preference">
+            <input type="checkbox" id="relay-only">
+            <span><b data-i18n="relayOnly">仅使用中继</b><small data-i18n="directHint">默认优先直连，双方可能看到彼此的 IP 地址。</small></span>
+          </label>
           <div class="form-actions">
             <button id="start" type="submit" class="btn btn-primary" data-i18n="connectBtn">请求连接</button>
           </div>
