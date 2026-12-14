@@ -6,6 +6,7 @@ import json
 import os
 import re
 import urllib.request
+from urllib.parse import urlsplit
 
 REPO = os.environ.get("GITHUB_REPOSITORY", "RIKUASA318/YoriDesk")
 DOCS_DIR = Path(__file__).resolve().parents[1]
@@ -67,6 +68,13 @@ def render_inline(text: str) -> str:
     def stash_link(match: re.Match[str]) -> str:
         label = normalize_brand(match.group(1))
         url = normalize_url(match.group(2))
+        if url not in ("index.html", "web-demo/"):
+            try:
+                parsed = urlsplit(url)
+                if parsed.scheme != "https" or not parsed.hostname:
+                    return label
+            except ValueError:
+                return label
         # Use the current navigation label without rewriting historical notes.
         if url == "web-demo/" and label == "网页控制（公测）":
             label = "网页控制"
@@ -119,10 +127,25 @@ def extract_version_label(release: dict) -> str:
     return name or release.get("tag_name") or "最新正式版"
 
 
-def render_releases_html(releases: list[dict]) -> str:
-    visible = [r for r in releases if not r.get("draft")]
-    latest_tag = next((r["tag_name"] for r in visible if not r.get("prerelease")), None)
+def platform(release: dict) -> str:
+    return "macos" if release.get("tag_name", "").lower().startswith("macos-") else "windows"
 
+
+def newest_first(releases: list[dict]) -> list[dict]:
+    # GitHub can list a pinned older release first even after /latest changes.
+    return sorted(
+        (r for r in releases if not r.get("draft")),
+        key=lambda r: r.get("published_at") or r.get("created_at") or "",
+        reverse=True,
+    )
+
+
+def latest_stable(releases: list[dict]) -> dict | None:
+    return next((r for r in releases if not r.get("draft") and not r.get("prerelease")), None)
+
+
+def render_platform(visible: list[dict]) -> tuple[str, str]:
+    latest_tag = (latest_stable(visible) or {}).get("tag_name")
     cards: list[str] = []
     recent_toc: list[str] = []
     for idx, rel in enumerate(visible):
@@ -156,15 +179,30 @@ def render_releases_html(releases: list[dict]) -> str:
       </article>"""
         )
 
+    return "\n".join(recent_toc), "\n".join(cards)
+
+
+def render_releases_html(releases: list[dict]) -> str:
+    visible = newest_first(releases)
+    switch, navigation, sections = [], [], []
+    for key, label in (("windows", "Windows"), ("macos", "Mac")):
+        group = [r for r in visible if platform(r) == key]
+        if not group:
+            continue
+        toc, cards = render_platform(group)
+        switch.append(f'<a href="#{key}" data-channel="{key}">{label}</a>')
+        navigation.append(f'<ul data-list="{key}" aria-label="{label}">\n{toc}\n</ul>')
+        sections.append(f'<section id="{key}" class="release-group" aria-label="{label}">\n{cards}\n</section>')
+
     return f"""<!doctype html>
 <html lang="zh-CN">
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>更新日志 · YoriDesk</title>
-  <meta name="description" content="YoriDesk Windows 客户端全部历史版本与更新日志。">
+  <meta name="description" content="YoriDesk 更新日志，按 Windows 和 Mac 分别查看最新功能、安装要求和已知限制。">
   <link rel="icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="style.css?v=1.8.4-web6">
+  <link rel="stylesheet" href="style.css?v=1.8.9">
 </head>
 <body data-page="releases">
   <header class="site-header">
@@ -192,18 +230,17 @@ def render_releases_html(releases: list[dict]) -> str:
   <main class="container doc-body">
     <aside class="doc-toc" aria-label="发布记录">
       <h2 data-i18n="rel.tocTitle">近期版本</h2>
-      <ul>
-{chr(10).join(recent_toc)}
-      </ul>
+      <div class="release-switch">{''.join(switch)}</div>
+      {chr(10).join(navigation)}
       <p class="toc-note" data-i18n-html="rel.upgradeNote">
         <strong>如何升级客户端</strong><br>
-        1.7.0 及以上版本可在「设置 → 关于」点击「检查更新」。<br>
+        Windows 在「设置 → 关于」检查更新。Mac 请从下载页手动更新。<br>
         <a href="guide.html#update">查看升级说明 →</a>
       </p>
     </aside>
 
     <div class="doc-content">
-{chr(10).join(cards)}
+{chr(10).join(sections)}
     </div>
   </main>
 
@@ -220,14 +257,14 @@ def render_releases_html(releases: list[dict]) -> str:
       </div>
     </div>
   </footer>
-  <script src="i18n.js?v=1.8.4-web6"></script>
+  <script src="releases.js"></script>\n  <script src="i18n.js?v=1.8.9"></script>
 </body>
 </html>
 """
 
 
 def update_index_badge(releases: list[dict]) -> None:
-    latest = next((r for r in releases if not r.get("draft") and not r.get("prerelease")), None)
+    latest = latest_stable([r for r in newest_first(releases) if platform(r) == "windows"])
     if not latest:
         return
     label = extract_version_label(latest)
@@ -249,6 +286,36 @@ def update_index_badge(releases: list[dict]) -> None:
         index_path.write_text(updated, encoding="utf-8")
 
 
+def sync_mac_package(releases: list[dict]) -> None:
+    """Update the beta download, its checksum and release link as one unit."""
+    page = DOCS_DIR / "mac.html"
+    for rel in newest_first(releases):
+        tag = rel.get("tag_name", "")
+        match = re.fullmatch(r"macos-v(\d+\.\d+\.\d+)-beta\.(\d+)", tag)
+        if not match:
+            continue
+        version, build = match.groups()
+        filename = f"YoriDesk-{version}-beta.{build}-macos-arm64.dmg"
+        assets = {a["name"]: a for a in rel.get("assets", [])}
+        digest = assets.get(filename, {}).get("digest") or ""
+        if filename + ".sha256" not in assets or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
+            raise ValueError(f"Missing Mac image, checksum or SHA-256 for {tag}")
+        content = page.read_text(encoding="utf-8")
+        substitutions = (
+            (r"macos-v\d+\.\d+\.\d+-beta\.\d+", tag, 3),
+            (r"YoriDesk-\d+\.\d+\.\d+-beta\.\d+-macos-arm64\.dmg", filename, 3),
+            (r'<span class="mac-beta">[^<>]+</span>',
+             f'<span class="mac-beta">{version} Beta {build}</span>', 1),
+            (r"<code>[0-9a-f]{64}</code>", f"<code>{digest[7:]}</code>", 1),
+        )
+        for pattern, value, expected in substitutions:
+            content, count = re.subn(pattern, value, content)
+            if count != expected:
+                raise ValueError(f"Unexpected mac.html template for {pattern}")
+        page.write_text(content, encoding="utf-8")
+        return
+
+
 def main() -> None:
     parser = argparse.ArgumentParser()
     parser.add_argument("--input", help="Optional local GitHub releases JSON file")
@@ -256,6 +323,7 @@ def main() -> None:
     releases = fetch_releases(args.input)
     (DOCS_DIR / "releases.html").write_text(render_releases_html(releases), encoding="utf-8")
     update_index_badge(releases)
+    sync_mac_package(releases)
     print(f"Generated docs/releases.html with {len([r for r in releases if not r.get('draft')])} releases.")
 
 

@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>连接指南 · YoriDesk</title>
-  <meta name="description" content="用手机、平板或电脑远程操作 Windows，了解首次连接、临时协助和无人值守设置。">
+  <meta name="description" content="选择 Windows、Mac 或浏览器，按步骤完成第一次远程协助。">
   <link rel="icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="style.css?v=1.8.4-web6">
+  <link rel="stylesheet" href="style.css?v=1.8.9">
 </head>
 <body data-page="guide">
   <header class="site-header">
@@ -27,7 +27,7 @@
     <div class="container">
       <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="nav.guide">连接指南</span></div>
       <h1 data-i18n="guide.h1">连接指南</h1>
-      <p data-i18n="guide.sub">用手机、平板或电脑远程操作 Windows，了解首次连接、临时协助和无人值守设置。</p>
+      <p data-i18n="guide.sub">选择 Windows、Mac 或浏览器，按步骤完成第一次远程协助。</p>
     </div>
   </section>
 
@@ -36,7 +36,7 @@
       <h2 data-i18n="guide.tocTitle">本页目录</h2>
       <ul>
         <li><a href="#connect" data-i18n="guide.toc1">从 Windows 客户端连接</a></li>
-        <li><a href="mac.html" data-i18n="mac.guide">Mac 测试版下载与安装</a></li>
+        <li><a href="mac.html" data-i18n="mac.guide">Mac 下载与安装</a></li>
         <li><a href="#web" data-i18n="guide.toc2">从手机、平板或电脑浏览器连接</a></li>
         <li><a href="#assist" data-i18n="guide.toc3">临时协助别人的电脑</a></li>
         <li><a href="#pair" data-i18n="guide.toc4">管理验证码</a></li>
@@ -55,6 +55,10 @@
           <li data-i18n="guide.s1.li2">请对方在「本机设备码」点击「复制设备码」。在你的「连接伙伴设备」中粘贴，点击「连接」。公共服务提示登录时，在发起端顶部的账户入口完成登录。</li>
           <li data-i18n="guide.s1.li3">选择「请求对方允许」并等待对方确认，或输入对方提供的临时验证码。</li>
         </ol>
+        <figure class="guide-film" id="video-connect">
+          <video controls playsinline preload="none" width="1280" height="720" poster="media/video/connect.jpg" src="media/video/connect.mp4" aria-labelledby="label-connect"></video>
+          <figcaption id="label-connect"><span data-i18n="films.connect">让对方手动确认连接</span> · 20 s</figcaption>
+        </figure>
       </section>
 
       <section class="doc-card" id="web">
@@ -66,8 +70,13 @@
         </ol>
         <p><a class="more-link" href="tablet.html" data-i18n="tablet.link">看 23 秒平板演示</a></p>
         <p data-i18n="guide.s2.install">电脑上可直接使用网页控制。如需安装 Windows 客户端，请在官网首页选择「Windows 下载」。在官网上，手机选择「安装手机版」，平板选择「添加到主屏幕」。iPhone 和 iPad 用 Safari 选择「分享」→「添加到主屏幕」，Android 用 Chrome 菜单安装。安装后仍需联网并通过连接验证。</p>
-        <p><a href="mac.html" data-i18n="mac.guide">Mac 测试版下载与安装</a></p>
+        <p><a href="mac.html" data-i18n="mac.guide">Mac 下载与安装</a></p>
         <p data-i18n="guide.s2.p">RustDesk 公共线路仅供测试。从主屏幕打开手机版，登录时默认勾选「在此设备上保持登录」。授权失效或连续 30 天未成功连接时需重新登录。可在「设置 → 公共线路账号」退出。普通浏览器刷新后需重新登录。使用自建服务器时，双方需使用相同的 WSS 网关和公钥。</p>
+        <p data-i18n="films.touch">触摸模式轻点是左键，长按是右键。适应画面时双指滑动滚屏，放大后双指移动画面，右侧滚轮负责滚屏。触控板模式用单指移动鼠标。</p>
+        <figure class="guide-film" id="video-gestures">
+          <video controls playsinline preload="none" width="1280" height="720" poster="media/video/gestures.jpg" src="media/video/gestures.mp4" aria-labelledby="label-gestures"></video>
+          <figcaption id="label-gestures"><span data-i18n="films.gestures">在手机和平板上点击、滚屏与缩放</span> · 20 s</figcaption>
+        </figure>
       </section>
 
       <section class="doc-card" id="assist">
@@ -81,8 +90,8 @@
       <section class="doc-card" id="pair">
         <h2 data-i18n="guide.s4.h2">管理验证码与无人值守访问</h2>
         <ol>
-          <li data-i18n="guide.s4.li1">从 1.8.1 起，旧版「始终允许」不再生效。升级前请确保能操作被控电脑。</li>
-          <li data-i18n="guide.s4.li2">在「开始协助 → 验证方式」选择自定义验证码或同时使用两种验证码。在本机设置专用验证码，切勿分享。</li>
+          <li data-i18n="guide.s4.li1">临时帮忙优先使用手动确认或临时验证码。只有需要长期访问自己的电脑时，才设置自定义验证码。</li>
+          <li data-i18n="guide.s4.li2">在「开始协助 → 本设备 → 验证方式」选择自定义或混合模式。要更改或删除，回到同一菜单点「修改自定义验证码」。自定义验证码请勿分享。</li>
           <li data-i18n="guide.s4.li3">保持被控电脑开机、联网且未休眠。离开前测试连接。恢复「仅使用临时验证码」可停用自定义验证码。</li>
         </ol>
       </section>
@@ -93,6 +102,10 @@
           <li data-i18n="guide.s5.li1">在设备列表选中对方的电脑，从可用操作打开「文件传输」。也可以从连接按钮旁的菜单选择文件传输。</li>
           <li data-i18n="guide.s5.li2">取得对方授权，在文件窗口里确认来源和目标电脑，选好文件与目标文件夹，再发起传输。先用一个小文件测试，在目标目录打开它确认传输完成。</li>
         </ol>
+        <figure class="guide-film" id="video-files">
+          <video controls playsinline preload="none" width="1280" height="720" poster="media/video/files.jpg" src="media/video/files.mp4" aria-labelledby="label-files"></video>
+          <figcaption id="label-files"><span data-i18n="films.files">从本机上传文件到远端</span> · 20 s</figcaption>
+        </figure>
       </section>
 
       <section class="doc-card" id="display">
@@ -108,9 +121,9 @@
       <section class="doc-card" id="update">
         <h2 data-i18n="guide.s8.h2">安装位置、语言和在线更新</h2>
         <ol>
-          <li data-i18n="guide.s8.li1">手动安装时可以选择简体中文、日本語或 English。选择中文时桌面快捷方式叫「Yori 远程」，选择日语或英语时叫「YoriDesk」。卸载时沿用安装语言。1.5.15 起，全新安装或手动升级到更高版本时可选本机程序目录。</li>
-          <li data-i18n-html="guide.s8.li2">从 1.6.10 或更早版本升级时，请先结束远程会话，<a href="https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe">下载 Windows 正式版</a>并覆盖安装。</li>
-          <li data-i18n="guide.s8.li3">从 1.7.0 开始，可以在「设置 → 关于」点「检查更新」，也可以开启「启动时检查更新」。安装前会询问。</li>
+          <li data-i18n="guide.s8.li1">Windows 安装时可选择安装位置和语言，支持简体中文、日本語和 English。</li>
+          <li data-i18n-html="guide.s8.li2">Windows 在「设置 → 关于」点击「检查更新」。先结束远程会话，确认后安装。</li>
+          <li data-i18n="guide.s8.li3">Mac 需要手动更新。请前往 Mac 下载页，核对系统要求和 SHA-256 后再安装。</li>
         </ol>
       </section>
 
@@ -134,6 +147,6 @@
       </div>
     </div>
   </footer>
-  <script src="i18n.js?v=1.8.8-mac4"></script>
+  <script src="i18n.js?v=1.8.9"></script>
 </body>
 </html>

@@ -8,8 +8,10 @@ on:
       - 'branding/ReachLink.png'
       - 'branding/ReachLink.ico'
       - '.github/workflows/pages.yml'
-  release:
-    types: [published, edited, deleted]
+  # Pages accepts main only. A release event itself runs under a tag ref.
+  workflow_run:
+    workflows: ["Validate website release notes"]
+    types: [completed]
   workflow_dispatch: {}
 
 permissions:
@@ -23,6 +25,7 @@ concurrency:
 
 jobs:
   build-and-deploy:
+    if: github.ref == 'refs/heads/main' && (github.event_name != 'workflow_run' || (github.event.workflow_run.conclusion == 'success' && github.event.workflow_run.event == 'release' && github.event.workflow_run.head_repository.full_name == github.repository))
     environment:
       name: github-pages
       url: ${{ steps.deployment.outputs.page_url }}
@@ -43,7 +46,9 @@ jobs:
         env:
           GITHUB_TOKEN: ${{ github.token }}
           GITHUB_REPOSITORY: ${{ github.repository }}
-        run: python3 docs/scripts/sync_releases.py
+        run: |
+          python3 -B -m unittest discover -s docs/scripts
+          python3 -B docs/scripts/sync_releases.py
       - name: Prepare Pages artifact directory
         run: |
           mkdir -p _site/web-demo

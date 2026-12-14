@@ -6,7 +6,7 @@
   <title>常见问题 · YoriDesk</title>
   <meta name="description" content="查找设备支持、画面设置、远程授权和连接错误的解答。">
   <link rel="icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="style.css?v=1.8.4-web6">
+  <link rel="stylesheet" href="style.css?v=1.8.9">
 </head>
 <body data-page="faq">
   <header class="site-header">
@@ -41,6 +41,8 @@
         <li><a href="#access" data-i18n="faq.g4">授权与账号</a></li>
       </ul>
       <p class="toc-note" data-i18n-html="faq.tocNote">第一次上手？<br><a href="guide.html">查看分步连接指南 →</a></p>
+      <a href="guide.html#video-gestures" data-i18n="films.gestures">在手机和平板上点击、滚屏与缩放</a>
+      <a href="guide.html#video-connect" data-i18n="films.connect">让对方手动确认连接</a>
     </aside>
 
     <div class="doc-content">
@@ -71,7 +73,7 @@
         <details class="faq-item">
           <summary data-i18n="faq.q3">能用 YoriDesk 控制 Mac 或把平板用作无线副屏吗？</summary>
           <p data-i18n="faq.a3">Apple Silicon（M 系列）Mac 可试用测试版。被控时需授权屏幕录制和辅助功能，实际跨设备控制仍待验证。暂不支持把平板用作无线副屏。</p>
-          <p><a href="mac.html" data-i18n="mac.guide">Mac 测试版下载与安装</a></p>
+          <p><a href="mac.html" data-i18n="mac.guide">Mac 下载与安装</a></p>
         </details>
       </section>
 
@@ -128,12 +130,12 @@
 
         <details class="faq-item">
           <summary data-i18n="faq.q14">为什么设备码有 9 位和 10 位？怎么换号？</summary>
-          <p data-i18n="faq.a14">1.8.2 起新设备使用 9 位。已有设备升级后保留原号码，连接时请完整输入。要换号，请在本机联网且没有远程会话时，进入「开始协助」，点击「换用 9 位设备码」并确认。旧码随即失效，请重新分享新码并更新收藏。</p>
+          <p data-i18n="faq.a14">新设备使用 9 位设备码，已有设备的号码继续有效。请完整输入。要换号，在本机联网且没有远程会话时，到「开始协助」选择「换用 9 位设备码」。</p>
         </details>
 
         <details class="faq-item">
           <summary data-i18n="faq.q12">被控电脑旁边没人，还能连上吗？</summary>
-          <p data-i18n="faq.a12">可以。请提前在被控电脑首页设置自定义验证码，保持电脑开机、联网且未休眠。1.8.1 不再接受旧配对授权。</p>
+          <p data-i18n="faq.a12">可以。仅在自己的电脑上设置自定义验证码，保持开机、联网且未休眠。离开前先试连一次。</p>
         </details>
 
         <details class="faq-item">
@@ -168,7 +170,7 @@
     </div>
   </footer>
 
-  <script src="i18n.js?v=1.8.8-mac4"></script>
+  <script src="i18n.js?v=1.8.9"></script>
   <script>
     (function () {
       const input = document.getElementById('faqSearch');

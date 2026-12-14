@@ -4,9 +4,9 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <title>更新日志 · YoriDesk</title>
-  <meta name="description" content="YoriDesk Windows 客户端全部历史版本与更新日志。">
+  <meta name="description" content="YoriDesk 更新日志，按 Windows 和 Mac 分别查看最新功能、安装要求和已知限制。">
   <link rel="icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="style.css?v=1.8.4-web6">
+  <link rel="stylesheet" href="style.css?v=1.8.9">
 </head>
 <body data-page="releases">
   <header class="site-header">
@@ -27,36 +27,109 @@
     <div class="container">
       <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="nav.releases">更新日志</span></div>
       <h1 data-i18n="rel.h1">更新日志</h1>
-      <p data-release-count="25">共记录 25 个公开版本，由 GitHub Releases 自动同步生成。</p>
+      <p data-release-count="32">共记录 32 个公开版本，由 GitHub Releases 自动同步生成。</p>
     </div>
   </section>
 
   <main class="container doc-body">
     <aside class="doc-toc" aria-label="发布记录">
       <h2 data-i18n="rel.tocTitle">近期版本</h2>
-      <ul>
+      <div class="release-switch"><a href="#windows" data-channel="windows">Windows</a><a href="#macos" data-channel="macos">Mac</a></div>
+      <ul data-list="windows" aria-label="Windows">
+        <li><a href="#preview-103">YoriDesk 1.8.9</a></li>
+        <li><a href="#preview-99">YoriDesk 1.8.8</a></li>
+        <li><a href="#preview-96">YoriDesk 1.8.7</a></li>
+        <li><a href="#preview-94">YoriDesk 1.8.6</a></li>
+        <li><a href="#preview-92">YoriDesk 1.8.5</a></li>
         <li><a href="#preview-91">YoriDesk 1.8.4</a></li>
         <li><a href="#preview-88">YoriDesk 1.8.3</a></li>
         <li><a href="#preview-83">YoriDesk 1.8.2</a></li>
-        <li><a href="#preview-80">YoriDesk 1.8.1</a></li>
-        <li><a href="#preview-74">YoriDesk 1.8.0</a></li>
-        <li><a href="#preview-71">YoriDesk 1.7.1</a></li>
-        <li><a href="#preview-69">YoriDesk 1.7.0</a></li>
-        <li><a href="#preview-66">YoriDesk 1.6.10</a></li>
-      </ul>
+</ul>
+<ul data-list="macos" aria-label="Mac">
+        <li><a href="#macos-v1.8.9-beta.5">YoriDesk for Mac 1.8.9 Beta 5</a></li>
+        <li><a href="#macos-v1.8.8-beta.4">YoriDesk for Mac 1.8.8 Beta 4</a></li>
+</ul>
       <p class="toc-note" data-i18n-html="rel.upgradeNote">
         <strong>如何升级客户端</strong><br>
-        1.7.0 及以上版本可在「设置 → 关于」点击「检查更新」。<br>
+        Windows 在「设置 → 关于」检查更新。Mac 请从下载页手动更新。<br>
         <a href="guide.html#update">查看升级说明 →</a>
       </p>
     </aside>
 
     <div class="doc-content">
+<section id="windows" class="release-group" aria-label="Windows">
+      <article class="release-card" id="preview-103">
+        <div class="release-head">
+          <div class="release-title">
+            <h2>YoriDesk 1.8.9</h2>
+            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>
+          </div>
+          <span class="release-date">2026-12-14</span>
+        </div>
+        <div class="release-body">
+          <p>Windows 版 1.8.9 更新了托盘菜单、在线更新和来访确认窗口。</p>
+        <ul><li>在「临时或自定义验证码」模式下，「复制并分享」下方不再重复显示修改按钮。要更改或删除自定义验证码，打开「开始协助 → 本设备 → 验证方式 → 修改自定义验证码」。</li><li>托盘菜单更窄、更紧凑。Windows 11 优先使用系统圆角，其他环境保留兼容绘制。图标与高亮边缘跟随显示缩放。</li><li>检查更新、下载和安装确认使用统一的圆角窗口。下载校验、签名验证和取消行为保持不变。</li><li>新的协助请求突出设备名称、设备码和本次权限。核对身份后再允许连接，不认识的请求请拒绝。</li></ul>
+        <p>适用于 Windows 10 / 11 x64。在「设置 → 关于」检查更新，也可以下载 YoriDesk-Setup.exe。</p>
+        <p><a href="https://rikuasa318.github.io/YoriDesk/guide.html" target="_blank" rel="noopener">连接指南与视频</a> · <a href="https://rikuasa318.github.io/YoriDesk/mac.html" target="_blank" rel="noopener">Mac 下载说明</a></p>
+        </div>
+      </article>
+      <article class="release-card" id="preview-99">
+        <div class="release-head">
+          <div class="release-title">
+            <h2>YoriDesk 1.8.8</h2>
+          </div>
+          <span class="release-date">2026-12-14</span>
+        </div>
+        <div class="release-body">
+          <p>1.8.8 更新了 Windows 托盘菜单、验证码弹窗和设置页面。</p>
+        <ul><li>托盘右键菜单更紧凑，保留原字号和四角圆角。深色外观跟随系统，较长的外文菜单会自动加宽。</li><li>修复设置自定义验证码时输入框显示不全的问题。在「开始协助 → 本设备 → 验证方式」可修改或删除自定义验证码。删除前会再次确认，删除后切换为仅使用临时验证码。</li><li>快捷键弹窗只显示一处录入提示。组合键无效或与其他操作冲突时，会在录入框下说明原因。</li><li>在「设置 → 画面」选择自定义画质后，码率和帧率显示在同一张卡片里。拖动时可预览数值，松开时保存。</li><li>帮助与反馈弹窗统一了图标、间距和关闭按钮。设置标签的悬停和选中范围保持一致，触控板速度支持按回车或移出输入框保存。</li></ul>
+        <p>Windows 10 / 11 x64 用户可在客户端中检查更新，或下载 YoriDesk-Setup.exe。使用 1.6.10 及更早版本时，请手动下载安装。</p>
+        </div>
+      </article>
+      <article class="release-card" id="preview-96">
+        <div class="release-head">
+          <div class="release-title">
+            <h2>YoriDesk 1.8.7</h2>
+          </div>
+          <span class="release-date">2026-12-13</span>
+        </div>
+        <div class="release-body">
+          <p>1.8.7 改善了网络波动时的操作响应和画面恢复，修复了网页控制意外断线后可能无法返回连接页的问题。</p>
+        <ul><li>Windows 客户端在直连持续偏慢时，会在下次重连尝试中继。近期多次测得中继明显更快时，会再沿用一次。不会打断当前会话，手动指定的线路仍然优先。</li><li>Windows 和网页控制会合并积压的连续鼠标悬停位置，减少点击前的等待。拖动、按键和滚轮仍按顺序发送。</li><li>网页控制在连接开始和桌面静止后更快绘制首帧。网络和解码恢复稳定后，帧率会更快回升。手机和平板在浏览器限制刷新率时，画面更稳定。</li><li>修复网页端解码超时后旧画面影响后续请求、画质面板偶尔缺少分辨率，以及按住鼠标或键盘时掉线可能无法退出远控页的问题。</li></ul>
+        <p>Windows 10 / 11 x64 用户可下载 YoriDesk-Setup.exe。1.7.0 及以上版本可在客户端内检查更新，1.6.10 及更早版本请手动安装。建议控制端和被控端都更新。网页用户结束会话后刷新页面即可，手机和平板可关闭并重新打开网页 App。</p>
+        </div>
+      </article>
+      <article class="release-card" id="preview-94">
+        <div class="release-head">
+          <div class="release-title">
+            <h2>YoriDesk 1.8.6</h2>
+          </div>
+          <span class="release-date">2026-12-13</span>
+        </div>
+        <div class="release-body">
+          <p>1.8.6 加强了远程连接授权、网页控制和 Windows 防火墙规则检查。建议在被控电脑上更新客户端。</p>
+        <ul><li>被控端在放行连接前重新核对当前安全设置。手动确认只对本次待处理请求有效，已启用的两步验证仍需完成。</li><li>网页控制只在安全的独立窗口中启用，限制脚本来源和连接地址。自建线路配置损坏时会要求重新选择或修复，避免误连公共服务。</li><li>网页登录过期后需要重新登录。手机和平板关闭「记住登录」时，正在保存的凭据也会失效。</li><li>Windows 安装和升级时重建应用专用的局域网入站规则，仅适用于域网络或专用网络的本地子网，不在公用网络上额外放行。</li><li>保留原有视频传输、键鼠和触摸处理方式，安全检查不增加逐帧网络往返。</li></ul>
+        <p>Windows x64 请下载 YoriDesk-Setup.exe。1.7.0 及以上版本可在客户端内检查更新，1.6.10 及更早版本请手动安装。网页用户结束会话后刷新页面即可，手机和平板可关闭并重新打开网页 App。</p>
+        </div>
+      </article>
+      <article class="release-card" id="preview-92">
+        <div class="release-head">
+          <div class="release-title">
+            <h2>YoriDesk 1.8.5</h2>
+          </div>
+          <span class="release-date">2026-12-13</span>
+        </div>
+        <div class="release-body">
+          <p>1.8.5 改善了平板滚动和高帧率远程控制的流畅度。</p>
+        <ul><li>手机、平板和电脑网页端可在「画质」中选择 30、60、90 或 120 FPS，默认上限为 60 FPS。手机和平板从「控制工具」进入「画质」。</li><li>网页端可以提前解码下一帧。画面持续排队、来不及显示或网络延迟升高时，会自动降低请求帧率，情况好转后逐步恢复。</li><li>手机和平板双指滚动时，轻滑即可触发滚动。在触摸模式下，放大后双指移动画面，使用右侧滚动条滚屏。触控板模式下，放大后仍可双指滚屏。</li><li>Windows 客户端更早处理持续积压的画面，网络恢复后能更快提帧。被控电脑收到降低帧率的请求后，会及时调整画面采集频率。</li></ul>
+        <p>帧率选项表示上限。实际帧率受被控电脑、网络、浏览器和省电设置影响。若画面不稳定，建议先用「智能均衡」和 60 FPS。</p>
+        <p>Windows x64 安装包请下载 YoriDesk-Setup.exe。1.7.0 及以上版本可以在客户端内检查更新，1.6.10 及更早版本请手动安装。</p>
+        </div>
+      </article>
       <article class="release-card" id="preview-91">
         <div class="release-head">
           <div class="release-title">
             <h2>YoriDesk 1.8.4</h2>
-            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>
           </div>
           <span class="release-date">2026-12-13</span>
         </div>
@@ -365,6 +438,40 @@
           <p>客户端版本统一为 1.5.9。「关于」保留版本和在线更新，精简打印和外围设置。顶部与设备导航使用同一底色，右侧内容独立显示。</p>
         </div>
       </article>
+</section>
+<section id="macos" class="release-group" aria-label="Mac">
+      <article class="release-card" id="macos-v1.8.9-beta.5">
+        <div class="release-head">
+          <div class="release-title">
+            <h2>YoriDesk for Mac 1.8.9 Beta 5</h2>
+            <span class="tag tag-pre" data-i18n="rel.preTag">测试版</span>
+          </div>
+          <span class="release-date">2026-12-14</span>
+        </div>
+        <div class="release-body">
+          <p>适用于 Apple Silicon（M 系列），构建目标为 macOS 12.3 或更高版本。请在更新前结束远程会话。</p>
+        <ul><li>渲染组件可用时默认使用纹理显示。保留软件回退选项，可在「设置 → 画面」切换后重新连接。</li><li>临时或自定义验证码模式下，从「验证方式」菜单修改自定义验证码，移除分享按钮下方的重复入口。</li><li>增加安装包检查，在云端 Apple Silicon 上测试窗口启动、本机测试视频、鼠标输入和可见反馈。模拟高延迟时仍可能出现偶发卡顿。测试不代表跨网延迟，Mac 作为被控端的跨设备验证仍在进行。</li></ul>
+        <p>此包只有本机签名，未使用 Apple Developer ID 签名，也未经 Apple 公证，系统可能阻止打开。请保持系统安全保护开启。可使用<a href="web-demo/">网页控制</a>作为发起连接的一端。</p>
+        <p><a href="https://rikuasa318.github.io/YoriDesk/mac.html" target="_blank" rel="noopener">安装和权限说明</a> · <a href="https://github.com/RIKUASA318/YoriDesk/actions/runs/49226752635" target="_blank" rel="noopener">安装包测试记录</a> · <a href="https://github.com/RIKUASA318/YoriDesk/actions/runs/49229400265" target="_blank" rel="noopener">模拟输入对比</a></p>
+        </div>
+      </article>
+      <article class="release-card" id="macos-v1.8.8-beta.4">
+        <div class="release-head">
+          <div class="release-title">
+            <h2>YoriDesk for Mac 1.8.8 Beta 4</h2>
+            <span class="tag tag-pre" data-i18n="rel.preTag">测试版</span>
+          </div>
+          <span class="release-date">2026-12-14</span>
+        </div>
+        <div class="release-body">
+          <p>面向 Apple Silicon（M 系列）的首个 Mac 公开测试版。构建目标为 macOS 12.3 及以上，不支持 Intel Mac。Windows 1.8.8 正式版和在线更新不受影响。</p>
+        <p><strong>下载前请留意</strong>  本包只有本机签名，未使用 Apple Developer ID 签名，也未经 Apple 公证。macOS 26.7.3 的 Gatekeeper 评估拒绝了这个包，浏览器下载后可能无法打开。请保持系统安全保护开启。仅需控制另一台电脑时，可以使用<a href="web-demo/">网页控制</a>。<a href="https://support.apple.com/zh-cn/102445" target="_blank" rel="noopener">了解 Apple 的安全提示</a></p>
+        <ul><li>在本页下载 DMG 和对应的 .sha256 文件。在下载目录运行 <code>shasum -a 256 -c YoriDesk-1.8.8-beta.4-macos-arm64.dmg.sha256</code> 核对完整性。如果校验失败，请勿安装。</li><li>打开磁盘映像，把 YoriDesk 拖到「应用程序」。测试版需手动更新。使用公共线路时，在发起连接的一端登录。</li><li>仅发起连接无需本机屏幕录制和辅助功能权限。允许他人操作本机时，请在「设置 → 常规」按需授权，并保持 Mac 登录、唤醒且应用正在运行。</li></ul>
+        <p><strong>验证范围</strong>  在云端 Apple Silicon Mac 上完成了 DMG 挂载、复制、主窗口启动和本机模拟会话测试。已验证连接请求、模拟视频数据传输期间的心跳和对端断开后的进程状态。尚未验证两台真机之间的实际画面、键鼠控制、被控授权和跨网延迟。请先在非关键场景试用。</p>
+        <p><a href="https://github.com/RIKUASA318/YoriDesk/actions/runs/49216358779" target="_blank" rel="noopener">构建记录</a> · <a href="https://github.com/RIKUASA318/YoriDesk/actions/runs/49220708758" target="_blank" rel="noopener">安装和模拟连接测试</a> · <a href="https://github.com/RIKUASA318/YoriDesk/issues" target="_blank" rel="noopener">反馈问题</a>（请隐去设备码、验证码、账号及其他个人信息）</p>
+        </div>
+      </article>
+</section>
     </div>
   </main>
 
@@ -381,6 +488,7 @@
       </div>
     </div>
   </footer>
-  <script src="i18n.js?v=1.8.4-web6"></script>
+  <script src="releases.js"></script>
+  <script src="i18n.js?v=1.8.9"></script>
 </body>
 </html>

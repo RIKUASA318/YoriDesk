@@ -15,3 +15,22 @@
 - Flutter SDK 和自定义引擎每次解包前都校验 SHA-256。接口文件与上游提交和工具版本绑定。修改生成方式时递增 `bridge-v1` 的版本号。
 - Cargo 使用精确匹配的锁文件、依赖清单、上游提交和工具链配置。写入缓存前清除主程序和虚拟显示模块，确保下次根据当前源码构建。修改原生构建参数或需要废弃旧缓存时递增 `cargo-v1` 的版本号。
 - 在仓库根目录执行 `python -B -m unittest ci.test_windows_build` 可验证构建脚本的分支和失败处理，无需安装 Windows 工具链。
+
+## 代码结构
+
+| 改动目标 | 入口 | 如何检查 |
+| --- | --- | --- |
+| 设备、设置、验证码 | `devices/`、`settings/` | 对应的 Flutter 测试和桌面小窗口测试 |
+| 会话及权限 | `session/approval.dart` 负责来访界面，`session/access.rs` 决定是否允许连接 | 分别运行 Flutter 和 Rust 测试，改文案时无需调整授权逻辑 |
+| 托盘和更新弹窗 | `branding/tray/windows_menu.rs`、`updater/UpdateDialog.cs` | 测试版安装后运行桌面检查。下载、验签、安装分别在 ReachUpdate、SigstoreVerifier 和 installer 目录 |
+| Mac 图像渲染 | `macos/renderer.patch`、`macos/prepare.py` | 打包后在 Apple Silicon 上检查窗口、视频和输入 |
+| 官网、教程与更新日志 | `docs/`、`docs/scripts/film/`、`docs/scripts/sync_releases.py` | `python3 -B -m unittest discover -s docs/scripts`。发布页和版本标签由脚本生成 |
+| 网页控制、移动布局 | `web/control.js`、`web/pwa/` | `bash web/build.sh --public-demo` 会运行网页、协议和加密视频回环测试 |
+
+桌面构建按 `updater/integrate.py` 中的顺序向干净的上游检出应用补丁，再复制独立模块。Mac 构建在公共层之后应用平台补丁。修改上游入口前先用 `git grep -n '^diff --git ' -- patches macos` 找出涉及该文件的所有补丁。多个补丁可能依次改动同一个文件。新增控件、授权判断和平台行为优先写成独立模块，在入口只保留调用。
+
+### 安装包交互测试
+
+- `ci/desktop/windows_dialogs.py` 仅在一次性的 Windows 测试机上运行。测试用回环地址发送未授权的示例请求，检查允许和拒绝按钮，再点击拒绝。测试结束时关闭直连，截图只保留三天。
+- `ci/desktop/mac_feedback.py` 在隔离的 macOS 测试机上连接本地测试画面，从发送鼠标点击到观察到颜色改变计时。每组预热 4 次后取 30 个样本。额外等待 0、50 和 150 毫秒仅模拟响应时间，无法反映真实网络拥堵、远端采集或显示器物理响应。
+- 多平台共用的测试消息读写在 `ci/desktop/media.py`，不打包进客户端。

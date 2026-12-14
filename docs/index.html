@@ -3,13 +3,13 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>YoriDesk 远程桌面｜用手机、平板或电脑远程控制 Windows</title>
-  <meta name="description" content="Yori 远程基于 RustDesk 开发，免费开源。在 Windows 电脑上安装客户端，即可从手机、平板或另一台电脑的浏览器发起连接，经授权后远程操作。">
+  <title>YoriDesk 远程桌面｜Windows、Mac 与网页控制</title>
+  <meta name="description" content="Yori 远程是基于 RustDesk 的开源远程桌面。下载 Windows 或 Apple Silicon Mac 客户端，也可以用手机、平板和电脑浏览器发起连接。">
   <link rel="canonical" href="https://rikuasa318.github.io/YoriDesk/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="YoriDesk">
-  <meta property="og:title" content="YoriDesk 远程桌面｜用手机、平板或电脑远程控制 Windows">
-  <meta property="og:description" content="Yori 远程基于 RustDesk 开发，免费开源。在 Windows 电脑上安装客户端，即可从手机、平板或另一台电脑的浏览器发起连接，经授权后远程操作。">
+  <meta property="og:title" content="YoriDesk 远程桌面｜Windows、Mac 与网页控制">
+  <meta property="og:description" content="Yori 远程是基于 RustDesk 的开源远程桌面。下载 Windows 或 Apple Silicon Mac 客户端，也可以用手机、平板和电脑浏览器发起连接。">
   <meta property="og:url" content="https://rikuasa318.github.io/YoriDesk/">
   <meta property="og:image" content="https://rikuasa318.github.io/YoriDesk/share.png">
   <meta property="og:image:width" content="1200">
@@ -18,7 +18,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image:alt" content="YoriDesk 手机和平板网页控制界面，使用示例设备码">
   <link rel="icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="style.css?v=1.8.8-mac4">
+  <link rel="stylesheet" href="style.css?v=1.8.9">
 </head>
 <body data-page="index">
   <header class="site-header">
@@ -37,7 +37,7 @@
   </header>
 
   <main>
-    <!-- Centered UU-Style Hero: Sticky Fading Header + Complete 4-Sided Rising Dual-Device Stage -->
+    <!-- Desktop downloads and mobile web control -->
     <section class="hero-wrap">
       <div class="hero-geo hero-geo-1" aria-hidden="true"></div>
       <div class="hero-geo hero-geo-2" aria-hidden="true"></div>
@@ -47,7 +47,7 @@
           <!-- LATEST_BADGE_START -->
         <a class="release-pill" href="releases.html">
           <span class="dot" aria-hidden="true"></span>
-          <span>v1.8.4 正式版</span>
+          <span>v1.8.9 正式版</span>
           <span class="sep">|</span>
           <span class="pill-link" data-i18n="hero.pillLink">更新日志 →</span>
         </a>
@@ -60,7 +60,7 @@
           <p class="hero-sub">
             <span data-i18n="hero.sub1">开源免费</span>
             <span class="pipe">|</span>
-            <span data-i18n="hero.sub2">不限次数时长，无需排队</span>
+            <span data-i18n="hero.sub2">临时协助或远程办公</span>
             <span class="pipe">|</span>
             <span data-i18n="hero.sub3">支持手机和平板网页控制</span>
           </p>
@@ -72,6 +72,10 @@
                 <span data-i18n="hero.download">Windows 下载</span>
               </a>
             </span>
+            <a class="btn btn-mac" href="mac.html">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4.5" width="16" height="12" rx="1.8"/><path d="M2 18h20l-1.5 2H3.5z"/></svg>
+              <span data-i18n="mac.link">Mac 下载</span>
+            </a>
             <a class="btn btn-web" href="web-demo/">
               <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
                 <path d="M12 17H4a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v7M10 17v4M7 21h6"/>
@@ -81,14 +85,7 @@
             </a>
           </div>
 
-          <div class="hero-note">
-            <span data-i18n="hero.note">支持 Windows 10 / 11 (x64) · 内置在线更新</span>
-            <a class="mac-link" href="mac.html">
-              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4.5" width="16" height="12" rx="1.8"/><path d="M2 18h20l-1.5 2H3.5z"/></svg>
-              <span data-i18n="mac.link">Mac 下载</span>
-              <span class="mac-beta">Beta</span>
-            </a>
-          </div>
+          <p class="hero-note" data-i18n="hero.note">Windows 10 / 11 x64 · Apple Silicon Mac · 浏览器免安装</p>
         </div>
 
         <!-- Windows and mobile previews -->
@@ -214,21 +211,21 @@
       </div>
     </section>
 
-    <!-- UU-Style Dark Interactive Feature Showcase -->
+    <!-- Feature panels -->
     <section class="section" id="capabilities" style="padding-top: 8px;">
       <div class="container">
         <div class="dark-showcase reveal reveal-scale">
           <div class="dark-head">
             <div class="eyebrow" data-i18n="cap.eyebrow">核心特性</div>
-            <h2 data-i18n="cap.h2">功能强大，干净无广</h2>
+            <h2 data-i18n="cap.h2">按你的使用场景选择连接方式</h2>
             <p data-i18n="cap.sub">查看弱网恢复、验证码、网页控制与客户端更新。</p>
           </div>
 
           <div class="dark-grid">
             <div class="cap-tabs" role="tablist" aria-orientation="vertical" aria-label="核心特性切换">
               <button class="cap-tab active" type="button" data-panel="cap-network">
-                <span class="cap-tab-title" data-i18n="cap.t1">弱网拥塞响应与中继恢复</span>
-                <span class="cap-tab-desc" data-i18n="cap.d1">自动码率开启时更早感知队列积压并平滑降码率；直连因 10054 重置时突出「中继连接」一键换线。</span>
+                <span class="cap-tab-title" data-i18n="cap.t1">网络波动时自动调整画质</span>
+                <span class="cap-tab-desc" data-i18n="cap.d1">开启自动码率后，网络拥堵时会降低码率。直连中断时，可以尝试中继连接。</span>
               </button>
               <button class="cap-tab" type="button" data-panel="cap-apps">
                 <span class="cap-tab-title" data-i18n="cap.t2">按需选择验证方式</span>
@@ -236,15 +233,15 @@
               </button>
               <button class="cap-tab" type="button" data-panel="cap-web">
                 <span class="cap-tab-title" data-i18n="cap.t3">浏览器远程控制</span>
-                <span class="cap-tab-desc" data-i18n="cap.d3">在 Chrome 或 Edge 中连接远程电脑，控制端无需安装软件。</span>
+                <span class="cap-tab-desc" data-i18n="cap.d3">手机、平板和电脑浏览器都能发起连接。触屏设备可切换触摸和触控板模式。</span>
               </button>
               <button class="cap-tab" type="button" data-panel="cap-windows">
                 <span class="cap-tab-title" data-i18n="cap.t4">顺手的 Windows 桌面细节</span>
                 <span class="cap-tab-desc" data-i18n="cap.d4">当前用户免提权登录自启、防止空闲休眠、简中/英/日三语安装引导，以及安全的自定义安装目录迁移。</span>
               </button>
               <button class="cap-tab" type="button" data-panel="cap-update">
-                <span class="cap-tab-title" data-i18n="cap.t5">轻量安装包与离线签名更新</span>
-                <span class="cap-tab-desc" data-i18n="cap.d5">内置原生离线 Sigstore 验签器，安装包大幅瘦身；更新前自动确认无活跃会话，安全不中断工作。</span>
+                <span class="cap-tab-title" data-i18n="cap.t5">Windows 安全更新</span>
+                <span class="cap-tab-desc" data-i18n="cap.d5">下载后核对更新签名和文件内容。有远程会话时，请先断开再安装。</span>
               </button>
             </div>
 
@@ -274,10 +271,10 @@
 
               <div class="cap-panel" id="cap-web">
                 <div class="mock-card">
-                  <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k1">运行环境</span><span class="mock-v" data-i18n="cap.w.v1">桌面端 Chrome / Edge（无需安装客户端）</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k1">运行环境</span><span class="mock-v" data-i18n="cap.w.v1">Safari、Chrome 或 Edge</span></div>
                   <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k2">授权方式</span><span class="mock-v mint" data-i18n="cap.w.v2">输入验证码，或请求对方在电脑上允许连接</span></div>
                   <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k3">登录状态</span><span class="mock-v" data-i18n="cap.w.v3">安装手机版后可保持登录，普通网页仅本次有效</span></div>
-                  <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k4">源码公开</span><span class="mock-v purple" data-i18n="cap.w.v4">基于 Ferry 协议核心，源码完整位于仓库 web/ 目录</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.w.k4">触屏操作</span><span class="mock-v purple" data-i18n="cap.w.v4">双指缩放与滚屏，长按右键</span></div>
                 </div>
                 <div class="mock-pill-row">
                   <a class="mock-pill highlight" href="web-demo/" style="color:#fff;" data-i18n="cap.w.p1">打开网页控制 →</a>
@@ -298,7 +295,7 @@
                 <div class="mock-card">
                   <div class="mock-row"><span class="mock-k" data-i18n="cap.u.k1">发布渠道校验</span><span class="mock-v mint" data-i18n="cap.u.v1">离线验证 Sigstore Fulcio 证书链 + Rekor 日志签名</span></div>
                   <div class="mock-row"><span class="mock-k" data-i18n="cap.u.k2">工作流身份绑定</span><span class="mock-v" data-i18n="cap.u.v2">仅接受官方仓库 main 分支 verify.yml 签发的版本</span></div>
-                  <div class="mock-row"><span class="mock-k" data-i18n="cap.u.k3">免限流检查</span><span class="mock-v" data-i18n="cap.u.v3">直连 Release 重定向，不消耗 GitHub API 匿名限额</span></div>
+                  <div class="mock-row"><span class="mock-k" data-i18n="cap.u.k3">手动检查</span><span class="mock-v" data-i18n="cap.u.v3">设置 → 关于 → 检查更新</span></div>
                   <div class="mock-row"><span class="mock-k" data-i18n="cap.u.k4">升级前安全检查</span><span class="mock-v purple" data-i18n="cap.u.v4">确认无活跃远程会话后再启动升级安装程序</span></div>
                 </div>
               </div>
@@ -324,12 +321,12 @@
           <div class="step-card">
             <div class="step-index">01</div>
             <h3 data-i18n="steps.s1.h3">在被控电脑上准备好设备码</h3>
-            <p data-i18n="steps.s1.p">在 Windows 10 或 11 x64 上打开 Yori 远程，开启「允许远程协助」，记下本机设备码。</p>
+            <p data-i18n="steps.s1.p">打开被控电脑上的客户端，允许远程协助，记下本机设备码。Mac 用户请先按安装说明授权。</p>
           </div>
           <div class="step-card">
             <div class="step-index">02</div>
             <h3 data-i18n="steps.s2.h3">从浏览器或客户端连接</h3>
-            <p data-i18n="steps.s2.p">在官网选择「网页控制」，或打开 Windows 客户端，输入完整设备码。使用公共线路时，请在发起连接的设备上登录。</p>
+            <p data-i18n="steps.s2.p">打开「网页控制」或桌面客户端，输入完整设备码。使用公共线路时，在发起连接的一端登录。</p>
           </div>
           <div class="step-card">
             <div class="step-index">03</div>
@@ -340,13 +337,29 @@
       </div>
     </section>
 
+    <section class="container film-pair" id="videos">
+      <div>
+        <h2 data-i18n="films.title">用手机接手电脑上的工作</h2>
+        <p data-i18n="films.sub">从发起连接到保存文件，两段 15 秒的场景演示。</p>
+        <a href="guide.html#connect" data-i18n="films.guide">看分步视频教程 →</a>
+      </div>
+      <figure>
+        <video controls playsinline preload="none" width="1280" height="720" poster="media/video/overview.jpg" src="media/video/overview.mp4" aria-labelledby="overview"></video>
+        <figcaption id="overview" data-i18n="films.overview">平板改海报 · 横屏</figcaption>
+      </figure>
+      <figure>
+        <video controls playsinline preload="none" width="720" height="1280" poster="media/video/pocket.jpg" src="media/video/pocket.mp4" aria-labelledby="pocket"></video>
+        <figcaption id="pocket" data-i18n="films.pocket">手机连电脑 · 竖屏</figcaption>
+      </figure>
+    </section>
+
     <!-- Security & Trust Strip -->
     <section class="section">
       <div class="container">
         <div class="section-head center reveal">
           <div class="eyebrow" data-i18n="trust.eyebrow">安全与透明</div>
-          <h2 class="section-title" data-i18n="trust.title">开源可审计，安全有保障</h2>
-          <p class="section-sub" data-i18n="trust.sub">连接权限由本机管理，安装包在更新前验证签名。</p>
+          <h2 class="section-title" data-i18n="trust.title">连接由你确认，代码公开可查</h2>
+          <p class="section-sub" data-i18n="trust.sub">在被控电脑管理权限。Windows 在线更新会校验发布签名。</p>
         </div>
 
         <div class="trust-grid stagger">
@@ -362,14 +375,14 @@
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="4" y="11" width="16" height="9" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg>
             </div>
             <h3 data-i18n="trust.c2.h3">仅允许本次连接</h3>
-            <p data-i18n="trust.c2.p">手动允许不会记住来访电脑。旧版配对授权升级后失效。</p>
+            <p data-i18n="trust.c2.p">手动允许只对当前会话有效。你可以随时断开连接。</p>
           </article>
           <article class="trust-card">
             <div class="trust-icon" aria-hidden="true">
               <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9"><rect x="3" y="4" width="18" height="14" rx="2"/><path d="M8 21h8M12 18v3"/></svg>
             </div>
-            <h3 data-i18n="trust.c3.h3">四模式安装验证</h3>
-            <p data-i18n="trust.c3.p">每个版本均经全新安装、覆盖升级、自选目录、迁址与三语 UI 自动化测试。</p>
+            <h3 data-i18n="trust.c3.h3">Windows 安装测试</h3>
+            <p data-i18n="trust.c3.p">自动检查全新安装、覆盖升级、自选目录和更换安装位置。</p>
           </article>
           <article class="trust-card">
             <div class="trust-icon" aria-hidden="true">
@@ -399,7 +412,7 @@
           <h4 data-i18n="footer.col1">产品</h4>
           <ul>
             <li><a href="https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe" data-i18n="hero.download">Windows 下载</a></li>
-            <li><a href="mac.html" data-i18n="mac.guide">Mac 测试版下载与安装</a></li>
+            <li><a href="mac.html" data-i18n="mac.guide">Mac 下载与安装</a></li>
             <li><a href="web-demo/" data-i18n="hero.webDemo">网页控制</a></li>
             <li><a href="releases.html" data-i18n="nav.releases">更新日志</a></li>
           </ul>
@@ -436,7 +449,7 @@
   <button class="back-top" id="backTop" type="button" aria-label="回到顶部">↑</button>
 
   <script src="web-demo/route.js?v=1.8.4-web3"></script>
-  <script src="i18n.js?v=1.8.8-mac4"></script>
+  <script src="i18n.js?v=1.8.9"></script>
   <script src="home.js?v=1.8.5-scenes1"></script>
 </body>
 </html>
