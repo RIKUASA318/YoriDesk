@@ -7,7 +7,17 @@
 | `ui`（默认） | 调整弹窗、按钮、布局 | 集成当前源码，检查 Flutter 锁文件，运行 Windows 上的 7 个 Flutter 测试文件 |
 | `warm-cache` | 依赖更新后或缓存过期后 | 在界面测试的同时编译原生代码，为后续构建准备依赖缓存 |
 
-需要验证安装、真实桌面交互或发布时，使用完整的 **Build YoriDesk** 工作流。在测试分支手动运行会验证安装和桌面界面。在主分支运行会进入正式安装包验证和发布流程。只修改本目录或这两个 Windows 工作流不会自动触发发布。
+需要验证安装、真实桌面交互或发布时，使用完整的 **Build YoriDesk** 工作流。在测试分支手动运行会验证安装和桌面界面。主分支构建通过安装验证后，工作流会生成 Windows 预发布包。只修改本目录或这两个 Windows 工作流不会自动触发发布。
+
+## Windows 与 Mac 同版发布
+
+每个桌面正式版同时更新 Windows 和 Mac，共用 `VERSION` 中的版本号和一条名为 `YoriDesk X.Y.Z` 的 GitHub Release。两个平台分别构建、测试，全部就绪后再将这一条发布设为正式版和 Latest。
+
+1. 核对 Windows 的 `yori-version.txt`、[Mac 构建](../macos/README.md)的应用版本和 `VERSION` 一致。保留 Windows 更新程序使用的 `preview-构建号` 标签、EXE、更新清单、签名、版本信息、许可证及校验文件。
+2. 校验 Mac 构建产物，使用正式文件名 `YoriDesk-X.Y.Z-macos-arm64.dmg`，按该文件名生成对应的 `.dmg.sha256` 文件。核对改名前后的 DMG 哈希一致，将两份文件附加到同一条预发布记录。
+3. 使用[统一发布模板](release.md.tmpl)。填写版本号 `version`、发布标签 `tag`、各端实际构建的提交或标签 `windows_ref` 和 `mac_ref`，以及各端的更新说明 `windows_notes` 和 `mac_notes`。按本次构建核实系统要求、签名、公证状态和已知限制。
+4. 下载表仅展示平台、系统与架构、下载。保留 Windows、Mac 和「源码与完整性校验」三个折叠栏。官网只提取前两个栏目的正文，按平台分开展示，版本只计一次。用 `python3 -B -m unittest discover -s docs/scripts` 检查同步逻辑。
+5. 发布后检查 Latest、列表排序、两端安装包与校验链接、Windows 在线升级及官网两个平台的更新日志。测试构建不进入官网正式版列表。
 
 ## 缓存维护
 

@@ -20,25 +20,7 @@
 
 ### Windows 和 Mac 合并发布
 
-同一版本使用一条名为 `YoriDesk X.Y.Z` 的 GitHub Release。保留 Windows 在线更新依赖的 `preview-构建号` 标签、安装程序与签名清单。核对 Mac 构建的版本和哈希后，附加 `YoriDesk-X.Y.Z-macos-arm64.dmg` 和同名的 `.dmg.sha256` 校验文件。下载表链接到该版本的附件。若两端使用不同的源码提交，分别附上源码链接。
-
-官网从发布说明中提取下面两个折叠区的正文，按平台展示。同一条发布只计数一次。发布前运行 `python3 -B -m unittest discover -s docs/scripts`，并用 `python3 -B docs/scripts/sync_releases.py --input releases.json` 检查 GitHub Releases API 格式的本地数据。
-
-```html
-<details>
-<summary>Windows</summary>
-
-Windows 更新说明
-
-</details>
-
-<details>
-<summary>Mac</summary>
-
-Mac 更新说明、签名情况与已知限制
-
-</details>
-```
+每个正式版与 Windows 同步更新。按[双端发布流程](../ci/README.md#windows-与-mac-同版发布)核对版本和校验值，将 DMG 与校验文件放入同一条 Release。使用[统一发布模板](../ci/release.md.tmpl)填写 Mac 更新说明、实际构建源码和签名状态。
 
 ### 延迟测试范围
 
