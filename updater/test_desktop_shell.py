@@ -41,41 +41,26 @@ def wait_window(class_name, **kwargs):
                              exceptions=(LookupError,))
 
 
-def check_menu_shape(popup, width, height):
-    # The region belongs to the native menu window. Check its shape directly
-    # so that the test works on both dark and light desktop backgrounds.
-    from ctypes import byref, windll, wintypes
+def check_menu_shape(popup, image):
+    # DWM accepting a corner preference did not mean the stock square popup
+    # frame disappeared. Check actual composition and the four visible arcs.
+    from ctypes import windll, wintypes
+    import win32con
 
-    user, gdi = windll.user32, windll.gdi32
+    user = windll.user32
     user.GetDpiForWindow.argtypes = [wintypes.HWND]
-    user.GetWindowRgn.argtypes = [wintypes.HWND, wintypes.HANDLE]
-    gdi.CreateRectRgn.restype = wintypes.HANDLE
-    gdi.GetRgnBox.argtypes = [wintypes.HANDLE, wintypes.LPRECT]
-    gdi.PtInRegion.argtypes = [wintypes.HANDLE, wintypes.INT, wintypes.INT]
-    gdi.DeleteObject.argtypes = [wintypes.HANDLE]
     scale = (user.GetDpiForWindow(popup) or 96) / 96
-    # The five-item Chinese menu measures 140 x 171 at 96 DPI, including the frame.
-    assert 132 <= width / scale <= 150 and 165 <= height / scale <= 177, (width, height, scale)
-
-    user.GetWindowRgnBox.argtypes = [wintypes.HWND, wintypes.LPRECT]
-    if not user.GetWindowRgnBox(popup, byref(wintypes.RECT())):
-        corner = wintypes.DWORD()
-        dwm = windll.dwmapi.DwmGetWindowAttribute
-        assert dwm(wintypes.HWND(popup), 33, byref(corner), 4) == 0 and corner.value == 2
-        return
-    region = gdi.CreateRectRgn(0, 0, 0, 0)
-    assert region
-    try:
-        assert user.GetWindowRgn(popup, region) == 3  # COMPLEXREGION
-        rect = wintypes.RECT()
-        gdi.GetRgnBox(region, byref(rect))
-        for x in (rect.left, rect.right - 1):
-            assert gdi.PtInRegion(region, x, height // 2)
-            for y in (rect.top, rect.bottom - 1):
-                assert not gdi.PtInRegion(region, x, y)
-                assert gdi.PtInRegion(region, width // 2, y)
-    finally:
-        gdi.DeleteObject(region)
+    width, height = image.size
+    assert 120 <= width / scale <= 143 and 150 <= height / scale <= 170, (width, height, scale)
+    assert win32gui.GetWindowLong(popup, win32con.GWL_EXSTYLE) & win32con.WS_EX_LAYERED
+    # One physical pixel inside the transparent frame the outline must
+    # turn inwards at all four corners, including on a white background.
+    for x0, dx in ((3, 1), (width - 4, -1)):
+        for y0, dy in ((3, 1), (height - 4, -1)):
+            edge = [image.getpixel((x0 + dx * i, y0)) for i in range(round(11 * scale))]
+            assert edge[-1] == (220, 220, 228), edge
+            assert any(pixel != edge[-1] for pixel in edge[:3]), edge
+            assert len(set(edge)) >= 3, edge
 
 
 main = wait_window("FLUTTER_RUNNER_WIN32_WINDOW")
@@ -138,19 +123,25 @@ try:
         time.sleep(.15)
         bounds = win32gui.GetWindowRect(popup)
         w, h = bounds[2] - bounds[0], bounds[3] - bounds[1]
-        image = ImageGrab.grab(bbox=bounds).convert("RGB")
-        violet = sum(n for n, (r, g, b) in image.getcolors(w * h)
-                     if b - r > 65 and b - g > 75)
-        # Check that both the icons and the command text actually rendered.
+        image = ImageGrab.grab(bbox=bounds, include_layered_windows=True).convert("RGB")
+        icons = image.crop((0, 0, w // 4, h))
+        ink = sum(n for n, rgb in icons.getcolors(w * h) if max(rgb) < 120)
         labels = image.crop((w // 4, 0, w - 4, h))
-        ink = sum(n for n, rgb in labels.getcolors(w * h) if max(rgb) < 100)
-        if (violet > 30 and ink > 200) or time.monotonic() >= deadline:
+        text = sum(n for n, rgb in labels.getcolors(w * h) if max(rgb) < 120)
+        if (ink > 65 and text > 200 and image.getpixel((w // 2, 3)) == (220, 220, 228)
+                or time.monotonic() >= deadline):
             break
-    print("Tray menu", w, h, "violet icon pixels", violet, "text pixels", ink)
-    assert violet > 30 and ink > 200
+    print("Tray menu", w, h, "icon pixels", ink, "text pixels", text)
     Path("ui-review").mkdir(exist_ok=True)
     image.save("ui-review/tray.png")
-    check_menu_shape(popup, w, h)
+    assert ink > 65 and text > 200
+    check_menu_shape(popup, image)
+    send_keys("{HOME}")
+    time.sleep(.3)
+    selected = ImageGrab.grab(bbox=bounds, include_layered_windows=True).convert("RGB")
+    selected.save("ui-review/tray-hover.png")
+    assert selected.getpixel((w - 15, 19)) == (239, 236, 255)
+    check_menu_shape(popup, selected)
 finally:
     send_keys("{ESC}")
 

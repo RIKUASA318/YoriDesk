@@ -55,6 +55,8 @@ jobs:
           if (!$app) { throw 'Previous installed binary not found' }
           $previousVersion = (& $app --version | Out-String).Trim()
           "PREVIOUS_VERSION=$previousVersion" >> $env:GITHUB_ENV
+          "PREVIOUS_BUILD=$((Get-Item $app).VersionInfo.FilePrivatePart)" >> $env:GITHUB_ENV
+          "PREVIOUS_EXE_HASH=$((Get-FileHash $app).Hash)" >> $env:GITHUB_ENV
           # Disposable grant with no real controller. Upgrading must remove it.
           $legacy = 'HKLM:\SOFTWARE\YoriDesk\PairedControllers'
           New-Item -Path $legacy -Force | Out-Null
@@ -127,8 +129,15 @@ jobs:
           if ($version -notmatch '^\d+\.\d+\.\d+$' -or $version -ne $fileVersion) {
             throw "Client version $version does not match Windows file version $fileVersion"
           }
-          if ($env:PREVIOUS_VERSION -and [version]$version -le [version]$env:PREVIOUS_VERSION) {
-            throw "Upgrade failed: $env:PREVIOUS_VERSION to $version"
+          if ($env:PREVIOUS_VERSION) {
+            # A maintenance rebuild keeps the display version. Check the fourth
+            # Windows version component and the actual installed executable.
+            $before = [version]"$env:PREVIOUS_VERSION.$env:PREVIOUS_BUILD"
+            $after = [version]"$version.$($info.FilePrivatePart)"
+            if ($after -le $before -or (Get-FileHash $app.FullName).Hash -eq $env:PREVIOUS_EXE_HASH) {
+              throw "Upgrade failed: $before to $after"
+            }
+            Write-Host "Verified installed build $before -> $after"
           }
           if ([version]$version -ge [version]'1.8.1') {
             if (Test-Path (Join-Path $app.DirectoryName 'YoriPairing.exe')) { throw 'Obsolete grant manager remains installed' }

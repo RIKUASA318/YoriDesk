@@ -94,7 +94,8 @@ for target in ("flutter/assets/icon.png", "flutter/assets/logo.png"):
 
 # Windows tray menu resources are compiled into the client, not loaded from disk.
 (root / "src/tray").mkdir(exist_ok=True)
-copyfile(branding / "tray/windows_menu.rs", root / "src/tray/windows_menu.rs")
+for module in ("windows_menu.rs", "menu_icons.rs", "menu_frame.rs"):
+    copyfile(branding / "tray" / module, root / "src/tray" / module)
 
 # 4. Copy standalone YoriDesk Rust & Dart modules and unit tests.
 MODULE_COPIES = (

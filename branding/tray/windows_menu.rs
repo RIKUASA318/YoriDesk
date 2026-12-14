@@ -17,12 +17,17 @@ use winapi::{
     },
 };
 
-const ROWS: [(&str, &str); 5] = [
-    ("Show main window", "\u{E80F}"),
-    ("Lock this computer", "\u{E72E}"),
-    ("Help and feedback", "\u{E90A}"),
-    ("Check for updates", "\u{E895}"),
-    ("Quit", "\u{E7E8}"),
+#[path = "menu_icons.rs"]
+mod menu_icons;
+#[path = "menu_frame.rs"]
+mod menu_frame;
+
+const ROWS: [&str; 5] = [
+    "Show main window",
+    "Lock this computer",
+    "Help and feedback",
+    "Check for updates",
+    "Quit",
 ];
 
 pub(super) fn style(hwnd: HWND, menu: &Menu) {
@@ -62,68 +67,27 @@ const DARK: usize = 1 << 7;
 const LAST: usize = 1 << 6;
 const INDEX: usize = 0x3f;
 const SEPARATOR: usize = 5;
-const ROW_HEIGHT: i32 = 30;
-const MIN_CONTENT_WIDTH: i32 = 120;
+const ROW_HEIGHT: i32 = 28;
+const MIN_CONTENT_WIDTH: i32 = 112;
 const EDGE_PAD: i32 = 4;
-const CORNER_DIAMETER: i32 = 18;
 const CAPTION_SIZE: i32 = 13;
 
 fn px(n: i32, dpi: i32) -> i32 {
     (n * dpi + 48) / 96
 }
 
-// Let the Windows 11 compositor antialias the edge against the real desktop.
-// A custom region disables compositor rounding, so only apply one on fallback.
-#[link(name = "dwmapi")]
-extern "system" {
-    fn DwmSetWindowAttribute(hwnd: HWND, attribute: u32, value: *const u32, size: u32) -> i32;
+fn surface_color(dark: bool) -> u32 {
+    if dark { RGB(33, 32, 47) } else { RGB(255, 255, 255) }
 }
 
-unsafe fn native_corners(window: HWND) -> bool {
-    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
-    const DWMWCP_ROUND: u32 = 2;
-    DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_ROUND, 4) == 0
-}
-
-// The native popup is a separate window. Clip its stock square frame, not
-// the tray owner or just the hover highlight. A failed call leaves it usable.
-unsafe fn round_popup(window: HWND, menu: HMENU) {
-    if window.is_null() || SendMessageW(window, MN_GETHMENU, 0, 0) as HMENU != menu {
-        return;
-    }
-    let mut first: MENUITEMINFOW = std::mem::zeroed();
-    first.cbSize = std::mem::size_of::<MENUITEMINFOW>() as u32;
-    first.fMask = MIIM_DATA | MIIM_FTYPE;
-    if GetMenuItemInfoW(menu, 0, 1, &mut first) == 0 || first.fType & MFT_OWNERDRAW == 0 {
-        return;
-    }
-    if native_corners(window) {
-        return;
-    }
-    let mut r: RECT = std::mem::zeroed();
-    if GetWindowRect(window, &mut r) == 0 {
-        return;
-    }
-    let (width, height) = (r.right - r.left, r.bottom - r.top);
-    let diameter = px(CORNER_DIAMETER, (first.dwItemData >> 8) as i32);
-    let inset = 3; // Standard non-client frame of the Win32 popup.
-    if width <= diameter + 2 * inset || height <= diameter + 2 * inset {
-        return;
-    }
-    // WM_ENTERIDLE can repeat many times while the pointer moves.
-    let mut bounds: RECT = std::mem::zeroed();
-    if GetWindowRgnBox(window, &mut bounds) == COMPLEXREGION
-        && bounds.left == inset && bounds.right == width - inset
-        && bounds.top == inset && bounds.bottom == height - inset
-    {
-        return;
-    }
-    let region = CreateRoundRectRgn(inset, inset, width - inset + 1, height - inset + 1,
-        diameter, diameter);
-    // Windows takes ownership only on success.
-    if !region.is_null() && SetWindowRgn(window, region, 1) == 0 {
-        DeleteObject(region as _);
-    }
+fn bitmap_info(width: i32, height: i32) -> BITMAPINFO {
+    let mut info: BITMAPINFO = unsafe { std::mem::zeroed() };
+    info.bmiHeader.biSize = std::mem::size_of::<BITMAPINFOHEADER>() as _;
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height; // Top down.
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info
 }
 
 unsafe fn prepare_popup(menu: HMENU) {
@@ -154,9 +118,12 @@ unsafe extern "system" fn menu_proc(
     hwnd: HWND, msg: UINT, w: WPARAM, l: LPARAM, id: usize, popup: usize,
 ) -> LRESULT {
     match msg {
-        WM_INITMENUPOPUP if w == popup => prepare_popup(popup as HMENU),
+        WM_INITMENUPOPUP if w == popup => {
+            menu_frame::reset();
+            prepare_popup(popup as HMENU);
+        }
         WM_ENTERIDLE if w == MSGF_MENU as usize && l != 0 => {
-            round_popup(l as HWND, popup as HMENU);
+            menu_frame::refresh(l as HWND, popup as HMENU);
         }
         WM_MEASUREITEM if l != 0 => {
             let item = &mut *(l as *mut MEASUREITEMSTRUCT);
@@ -176,19 +143,10 @@ unsafe extern "system" fn menu_proc(
         WM_DRAWITEM if l != 0 => {
             let item = &*(l as *const DRAWITEMSTRUCT);
             if item.CtlType == ODT_MENU && item.hwndItem as usize == popup {
-                let index = item.itemData & INDEX;
-                if index == 0 && item.itemAction & ODA_DRAWENTIRE != 0 {
-                    // Some themes use an offscreen DC. WM_ENTERIDLE covers those.
-                    round_popup(WindowFromDC(item.hDC), popup as HMENU);
-                }
-                if index == SEPARATOR {
-                    paint_row(item, "", "");
-                    return 1;
-                }
-                if let Some(&(label, glyph)) = ROWS.get(index) {
-                    paint_row(item, label, glyph);
-                    return 1;
-                }
+                // Keep a native paint path for the opening animation and for
+                // systems that reject per-pixel transparency.
+                paint_row(item);
+                return 1;
             }
         }
         WM_NCDESTROY => {
@@ -202,7 +160,7 @@ unsafe extern "system" fn menu_proc(
 unsafe fn draw_label(dc: HDC, mut rect: RECT, text: &str, face: &str, size: i32, color: u32, align: UINT) -> i32 {
     let mut font: LOGFONTW = std::mem::zeroed();
     font.lfHeight = -size;
-    font.lfQuality = ANTIALIASED_QUALITY as u8;
+    font.lfQuality = CLEARTYPE_QUALITY as u8;
     font.lfCharSet = DEFAULT_CHARSET as u8;
     for (dest, ch) in font.lfFaceName.iter_mut().zip(face.encode_utf16()) {
         *dest = ch;
@@ -234,7 +192,7 @@ fn caption_face(caption: &str) -> &'static str {
 // the longest localized caption expand the whole menu when necessary.
 unsafe fn row_width(index: usize, dpi: i32) -> i32 {
     let base = px(MIN_CONTENT_WIDTH, dpi);
-    let Some(&(label, _)) = ROWS.get(index) else { return base };
+    let Some(&label) = ROWS.get(index) else { return base };
     let dc = GetDC(null_mut());
     if dc.is_null() { return base; }
     let caption = translate(label.into());
@@ -246,7 +204,7 @@ unsafe fn row_width(index: usize, dpi: i32) -> i32 {
 
 // GDI rounds to whole pixels. Blend just the one-pixel arc of each corner
 // with its known background. Never sample pixels from other windows.
-unsafe fn smooth_corners(dc: HDC, rect: RECT, radius: i32, bg: u32, fg: u32, top: bool, bottom: bool) {
+unsafe fn smooth_corners(dc: HDC, rect: RECT, radius: i32, bg: u32, fg: u32) {
     for dy in 0..radius {
         let y = (radius - dy) as f32 - 0.5;
         let edge = radius as f32 - ((radius * radius) as f32 - y * y).sqrt();
@@ -260,81 +218,72 @@ unsafe fn smooth_corners(dc: HDC, rect: RECT, radius: i32, bg: u32, fg: u32, top
             };
             let color = RGB(blend(0), blend(8), blend(16));
             for x in [rect.left + dx, rect.right - 1 - dx] {
-                if top { SetPixelV(dc, x, rect.top + dy, color); }
-                if bottom { SetPixelV(dc, x, rect.bottom - 1 - dy, color); }
+                SetPixelV(dc, x, rect.top + dy, color);
+                SetPixelV(dc, x, rect.bottom - 1 - dy, color);
             }
         }
     }
 }
 
-unsafe fn paint_row(item: &DRAWITEMSTRUCT, label: &str, glyph: &str) {
+unsafe fn paint_row(item: &DRAWITEMSTRUCT) {
+    let index = item.itemData & INDEX;
     let dpi = (item.itemData >> 8) as i32;
     let px = |n: i32| px(n, dpi);
     let dc = item.hDC;
     let saved = SaveDC(dc);
-    let selected = item.itemState & (ODS_SELECTED | ODS_HOTLIGHT) != 0;
     let mut r = item.rcItem;
     let dark = item.itemData & DARK != 0;
     let brush = GetStockObject(DC_BRUSH as _) as winapi::shared::windef::HBRUSH;
-    let surface = if dark { RGB(33, 32, 49) } else { RGB(255, 255, 255) };
-    // Paint just this row's portion of the one-pixel rounded outline.
-    // The outer edges need contrast even against a white desktop.
-    let first = item.itemData & INDEX == 0;
-    let last = item.itemData & LAST != 0;
-    let outline = if dark { RGB(67, 65, 88) } else { RGB(222, 222, 236) };
-    SetDCBrushColor(dc, outline);
-    FillRect(dc, &r, brush);
-    IntersectClipRect(dc, r.left, r.top, r.right, r.bottom);
-    SelectObject(dc, brush as _);
-    SelectObject(dc, GetStockObject(NULL_PEN as _) as _);
+    let surface = surface_color(dark);
     SetDCBrushColor(dc, surface);
-    let curve = px(CORNER_DIAMETER) - 2;
-    let top = if first { r.top + 1 } else { r.top - curve };
-    // GDI's NULL_PEN leaves out one more pixel on the right and bottom.
-    let bottom = if last { r.bottom } else { r.bottom + curve };
-    RoundRect(dc, r.left + 1, top, r.right, bottom, curve, curve);
-    if first || last {
-        let inner = RECT { left: r.left + 1, top, right: r.right - 1, bottom: bottom - 1 };
-        smooth_corners(dc, inner, curve / 2, outline, surface, first, last);
-    }
-    if label.is_empty() {
+    FillRect(dc, &r, brush);
+    if index == SEPARATOR {
         let y = (r.top + r.bottom) / 2;
-        let line = RECT { left: r.left + px(14), right: r.right - px(14), top: y, bottom: y + px(1) };
-        SetDCBrushColor(dc, if dark { RGB(63, 62, 83) } else { RGB(229, 229, 242) });
+        let line = RECT { left: r.left + px(10), right: r.right - px(10), top: y, bottom: y + 1 };
+        SetDCBrushColor(dc, if dark { RGB(69, 68, 84) } else { RGB(226, 226, 234) });
         FillRect(dc, &line, brush);
-        RestoreDC(dc, saved);
-        return;
-    }
-    if first { r.top += px(EDGE_PAD); }
-    if last { r.bottom -= px(EDGE_PAD); }
-    let quit = label == "Quit";
-    let primary = if dark { RGB(184, 166, 255) } else { RGB(89, 60, 207) };
-    let danger = if dark { RGB(255, 150, 161) } else { RGB(191, 48, 68) };
-    let ink = if dark { RGB(244, 243, 255) } else { RGB(28, 27, 46) };
-    if selected {
-        let fill = match (dark, quit) {
-            (true, true) => RGB(78, 41, 58),
-            (true, false) => RGB(59, 50, 98),
-            (false, true) => RGB(255, 239, 241),
-            (false, false) => RGB(239, 236, 255),
+    } else if let Some(&label) = ROWS.get(index) {
+        if index == 0 { r.top += px(EDGE_PAD); }
+        if item.itemData & LAST != 0 { r.bottom -= px(EDGE_PAD); }
+        let selected = item.itemState & (ODS_SELECTED | ODS_HOTLIGHT) != 0;
+        let quit = label == "Quit";
+        let ink = match (dark, quit, selected) {
+            (true, true, _) => RGB(255, 158, 166),
+            (false, true, _) => RGB(184, 45, 63),
+            (true, _, true) => RGB(212, 199, 255),
+            (false, _, true) => RGB(78, 50, 188),
+            (true, _, _) => RGB(244, 243, 250),
+            (false, _, _) => RGB(30, 29, 47),
         };
-        SetDCBrushColor(dc, fill);
-        let hover = RECT { left: r.left + px(4), top: r.top + px(2),
-            right: r.right - px(4), bottom: r.bottom - px(2) };
-        RoundRect(dc, hover.left, hover.top, hover.right + 1, hover.bottom + 1, px(12), px(12));
-        smooth_corners(dc, hover, px(6), surface, fill, true, true);
+        let fill = if selected {
+            let color = match (dark, quit) {
+                (true, true) => RGB(78, 41, 58),
+                (true, false) => RGB(59, 50, 98),
+                (false, true) => RGB(255, 239, 241),
+                (false, false) => RGB(239, 236, 255),
+            };
+            SelectObject(dc, brush as _);
+            SelectObject(dc, GetStockObject(NULL_PEN as _) as _);
+            SetDCBrushColor(dc, color);
+            let hover = RECT { left: r.left + px(4), top: r.top + px(1),
+                right: r.right - px(4), bottom: r.bottom - px(1) };
+            RoundRect(dc, hover.left, hover.top, hover.right + 1, hover.bottom + 1, px(10), px(10));
+            smooth_corners(dc, hover, px(5), surface, color);
+            color
+        } else { surface };
+        let size = px(17);
+        if let Some(icon) = menu_icons::icon(index, size as u32, ink, fill) {
+            let x = r.left + px(10);
+            let y = (r.top + r.bottom - size) / 2;
+            StretchDIBits(dc, x, y, size, size, 0, 0, size, size,
+                icon.data().as_ptr() as _, &bitmap_info(size, size), DIB_RGB_COLORS, SRCCOPY);
+        }
+        SetBkMode(dc, TRANSPARENT as i32);
+        r.left += px(33);
+        r.right -= px(10);
+        let caption = translate(label.into());
+        draw_label(dc, r, &caption, caption_face(&caption), px(CAPTION_SIZE), ink, DT_LEFT);
     }
-    SetBkMode(dc, TRANSPARENT as i32);
-    let mut icon = r;
-    icon.right = r.left + px(36);
-    draw_label(dc, icon, glyph, "Segoe MDL2 Assets", px(15),
-        if quit { danger } else { primary }, DT_CENTER);
-    let mut text = r;
-    text.left += px(34);
-    text.right -= px(9);
-    let caption = translate(label.into());
-    draw_label(dc, text, &caption, caption_face(&caption), px(CAPTION_SIZE),
-        if quit { danger } else if selected { primary } else { ink }, DT_LEFT);
     RestoreDC(dc, saved);
 }
 
@@ -348,9 +297,8 @@ pub(super) fn populate(
     menu: &Menu,
     hide_exit: bool,
 ) -> ResultType<(MenuItem, Option<MenuItem>, Actions)> {
-    // A native bitmap makes Windows use the bitmap dimensions instead
-    // of measuring the owner-drawn content. Draw both glyph and text here.
-    let item = |index: usize| MenuItem::new(translate(ROWS[index].0.into()), true, None);
+    // Keep native item labels for screen readers and high contrast.
+    let item = |index: usize| MenuItem::new(translate(ROWS[index].into()), true, None);
     let open = item(0);
     let actions = Actions {
         lock: item(1),
