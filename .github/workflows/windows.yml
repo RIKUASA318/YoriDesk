@@ -19,7 +19,6 @@ permissions:
 env:
   LLVM_VERSION: 15.0.6
   FLUTTER_VERSION: 3.24.5
-  FLUTTER_WINDOWS_SHA256: b8a7485acd3c6fb23a76b7ac09f89e8d93d62fbff7147c6f5f8c5686d949eeac
   VCPKG_COMMIT_ID: 9e593bb18ea69cc5095e012465dcd675a822ed0d
   VCPKG_CMAKE_VERSION: 4.3.0
   UPSTREAM_REV: c8fcee54fa301850cbe22190e0c2dc38ba4f67bf # RustDesk 1.5.5
@@ -203,11 +202,6 @@ jobs:
       uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
       with:
         version: ${{ env.LLVM_VERSION }}
-    - name: Cache Windows Flutter SDK archive
-      uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
-      with:
-        path: ${{ runner.temp }}/flutter-windows-${{ env.FLUTTER_VERSION }}.zip
-        key: flutter-sdk-windows-${{ env.FLUTTER_VERSION }}-${{ env.FLUTTER_WINDOWS_SHA256 }}
     - name: Install pinned Windows Flutter SDK
       shell: pwsh
       run: |
@@ -215,16 +209,15 @@ jobs:
         $archive = Join-Path $env:RUNNER_TEMP "flutter-windows-$version.zip"
         $parent = Join-Path $env:RUNNER_TEMP 'reach-sdk'
         $sdk = Join-Path $parent 'flutter'
-        if (!(Test-Path $archive)) {
-          curl.exe --fail --retry 3 --location --output $archive "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$version-stable.zip"
-          if ($LASTEXITCODE -ne 0) { throw 'Flutter SDK download failed' }
-        }
-        if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne $env:FLUTTER_WINDOWS_SHA256) { throw 'Flutter SDK checksum mismatch' }
+        curl.exe --fail --retry 3 --location --output $archive "https://storage.googleapis.com/flutter_infra_release/releases/stable/windows/flutter_windows_$version-stable.zip"
+        if ($LASTEXITCODE -ne 0) { throw 'Flutter SDK download failed' }
+        if ((Get-FileHash $archive -Algorithm SHA256).Hash -ne 'b8a7485acd3c6fb23a76b7ac09f89e8d93d62fbff7147c6f5f8c5686d949eeac') { throw 'Flutter SDK checksum mismatch' }
         New-Item $parent -ItemType Directory -Force | Out-Null
         tar.exe -xf $archive -C $parent
         if ($LASTEXITCODE -ne 0 -or !(Test-Path "$sdk/bin/flutter.bat")) { throw 'Flutter SDK extraction failed' }
         "$sdk/bin" >> $env:GITHUB_PATH
         "FLUTTER_ROOT=$sdk" >> $env:GITHUB_ENV
+        Remove-Item $archive
     - name: Cache verified custom Flutter engine
       id: engine-cache
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
@@ -235,8 +228,9 @@ jobs:
       env:
         REACH_ENGINE_MIRROR_URL: ${{ vars.REACH_ENGINE_MIRROR_URL }}
       run: |
-        flutter doctor -v
+        # Only prepare the pinned Windows artifacts. Doctor also probes Android and browsers.
         flutter precache --windows
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
         $expectedHash = 'ec8cabf36ee4ff24c8d98de25b00e70781eb03876265aee84d0fe554a110036e'
         $engineZip = Join-Path $env:RUNNER_TEMP 'reach-engine/windows-x64-release.zip'
         if (!(Test-Path $engineZip)) {
