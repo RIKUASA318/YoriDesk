@@ -376,7 +376,12 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
     for (const item of sheet.querySelectorAll('[data-look]')) {
       item.setAttribute('aria-pressed', String(item.dataset.look === choice));
     }
-    const top = getComputedStyle(document.documentElement).getPropertyValue('--app-top').trim();
+    const inRemote = document.body.classList.contains('phone-session') && !!document.querySelector('.compact-tools');
+    const iosBar = document.querySelector('meta[name=apple-mobile-web-app-status-bar-style]');
+    if (iosBar && !document.documentElement.dataset.tablet) {
+      iosBar.content = inRemote || dark ? 'black-translucent' : 'default';
+    }
+    const top = inRemote ? '#000000' : getComputedStyle(document.documentElement).getPropertyValue('--app-top').trim();
     if (top) document.querySelector('meta[name=theme-color]').content = top;
   };
   new MutationObserver(setTheme).observe(document.body, { attributes: true, attributeFilter: ['class'] });

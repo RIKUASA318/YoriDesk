@@ -5,6 +5,7 @@ import { mountSessionActions } from './session-actions.mjs';
 import { attachKeyboard } from './phone-keyboard.mjs';
 import { phoneBar, movableBar } from './session-bars.mjs';
 import { mountTouch } from './mobile-touch.mjs';
+import { mountPhoneTools } from './pwa/phone-tools.mjs';
 
 export function isPhone() {
   return matchMedia('(pointer: coarse) and (max-width: 600px), (pointer: coarse) and (max-height: 600px) and (max-width: 1100px)').matches;
@@ -128,6 +129,7 @@ export function mountPhoneSession(run, {
     actions.innerHTML = button('keyboard') + button('tools') + button('hide');
   }
   const movable = attachGrip && (!run.handset || document.documentElement.dataset.tablet === 'true');
+  const compact = run.handset && !movable && !matchMedia('(min-width: 600px) and (min-height: 561px)').matches;
   if (movable) actions.insertAdjacentHTML('afterbegin', button('dock'));
   end.before(actions);
   const dockBar = movable ? movableBar(stage, bar, get('phone-dock'), signal) : null;
@@ -298,17 +300,19 @@ export function mountPhoneSession(run, {
     get('quality-btn').setAttribute('aria-controls', 'stream-quality');
     restore.push(() => get('quality-btn').setAttribute('aria-controls', 'quality-menu'));
   }
-  let parent = 'tools';
+  let parent = 'tools', currentPanel, tools;
   function panel(view, back = 'tools') {
-    parent = back;
+    parent = tools && view === 'clip' && currentPanel === 'kit' ? 'kit' : back;
+    currentPanel = view;
     dialog.classList.toggle('show-quality', !!quality && view === 'quality');
     if (quality) quality.show(view === 'quality');
     const titles = { network: text.network, security: text.security, power: text.power, tools: text.tools, zoom: text.zoom, quality: t('tbQuality'), keys: t('tbKeys'), clip: t('tbClip') };
-    if (extra) extra.show(view);
+    tools?.show(view);
+    if (extra) extra.show(view === 'more' ? 'network' : view);
     home.hidden = view !== 'tools';
     zoom.hidden = view !== 'zoom';
     get('phone-back').hidden = view === 'tools';
-    get('phone-title').textContent = titles[view];
+    get('phone-title').textContent = tools?.labels[view] || titles[view];
     closePopovers();
     if (quality && view === 'quality') get('quality-btn').setAttribute('aria-expanded', 'true');
     setDrawer(view === 'clip' ? 'clip' : null);
@@ -323,6 +327,7 @@ export function mountPhoneSession(run, {
     if (standalone) size();
   }
   function dismiss(refocus = true) {
+    currentPanel = null;
     closePopovers();
     setDrawer(null);
     if (extra) extra.show(null);
@@ -404,8 +409,9 @@ export function mountPhoneSession(run, {
     touch.setZoom(scale);
     dismiss();
   });
+  const endSlot = compact ? menu : home;
   if (run.handset) {
-    move(end, home);
+    move(end, endSlot);
     end.style.setProperty('--phone-icon', `url("data:image/svg+xml,${encodeURIComponent(icon('end'))}")`);
   }
   const extra = run.handset && mountSessionActions({
@@ -413,6 +419,12 @@ export function mountPhoneSession(run, {
     run, text, menu, content, restore, on, panel, dismiss, openFiles, send, alias, toast: notify, showKeyboard, touch,
   });
   decorateButtons();
+  if (compact) {
+    tools = mountPhoneTools({
+      run, lang, text, peer, icon, dialog, content, menu, details, move, on, panel, dismiss,
+      permissions: extra.permissions,
+    });
+  }
   return {
     ...touch, panel, permissions: extra?.permissions, privacyResult: extra?.privacyResult, clipAllowed: extra?.clipAllowed,
     resize() {
@@ -421,6 +433,7 @@ export function mountPhoneSession(run, {
     },
     networkOffline(value) {
       if (value) {
+        tools?.exitMini();
         touch.cancel();
         showKeyboard(false);
         if (dialog.open) dismiss();
@@ -429,7 +442,7 @@ export function mountPhoneSession(run, {
       if (extra) {
         actions.hidden = value;
         if (value) bar.querySelector('.session-right').append(end);
-        else { home.append(end); schedule(); }
+        else { endSlot.append(end); schedule(); }
         extra.permissions();
       }
       screen.inert = value;
@@ -450,7 +463,8 @@ export function mountPhoneSession(run, {
       path.data = t(run.route);
       route.textContent = rtt ? path.data + ' · ' : '';
       latency.data = rtt ? `${rtt} ms` : path.data;
-      if (details) details.textContent = peer + ' · ' + status.textContent;
+      if (tools) tools.status(rtt, status.textContent, video);
+      else if (details) details.textContent = peer + ' · ' + status.textContent;
       if (extra) {
         extra.updateInfo([status.textContent, video].filter(Boolean).join(' · '), metrics);
         if (rtt >= 350 && !highLatency) notify(text.slow);
@@ -458,6 +472,7 @@ export function mountPhoneSession(run, {
       }
     },
     dispose() {
+      tools?.exitMini(true);
       if (stage.contains(document.activeElement)) document.activeElement.blur();
       if (dialog.open) dismiss(false);
       if (confirm.open) confirm.close();

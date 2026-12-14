@@ -36,6 +36,22 @@ test('desktop Web Control has no installer and only mobile ships a PWA', t => {
     assert.equal(new URL(path, url).href, url);
   }
   assert.match(page, /viewport-fit=cover/);
+  assert.match(page, /name="apple-mobile-web-app-status-bar-style" content="default"/);
+  const boot = Array.from(page.matchAll(/<script data-boot>([\s\S]*?)<\/script>/g), m => m[1])
+    .find(script => script.includes('yoridesk-mobile-theme'));
+  for (const [look, tablet, expected] of [
+    ['dark', false, 'black-translucent'], ['light', false, 'default'], ['dark', true, 'default'],
+  ]) {
+    const iosBar = { content: 'default' };
+    runInNewContext(boot, {
+      document: {
+        documentElement: { dataset: tablet ? { tablet: 'true' } : {} },
+        querySelector: selector => selector.includes('status-bar-style') ? iosBar : {},
+      },
+      localStorage: { getItem: () => look },
+    });
+    assert.equal(iosBar.content, expected);
+  }
   assert.match(page, /data-home href="\.\/home\.mjs\?/);
   assert.match(page, /href="\.\/handset\.css\?/);
   assert.match(page, /data-theme href="\.\/home\.css\?/);

@@ -16,6 +16,7 @@ name: Build YoriDesk
       - 'macos/**'
       - 'web/pwa/**'
       - 'web/pwa.test.mjs'
+      - 'web/mobile-session.mjs'
       - 'docs/**'
       - 'README.md'
   workflow_dispatch: {}
