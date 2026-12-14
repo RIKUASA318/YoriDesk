@@ -18,7 +18,7 @@ body[data-page="mac"] {
   box-shadow: var(--shadow-card);
 }
 .mac-intro h1 { font-size: clamp(1.75rem, 5vw, 2.625rem); letter-spacing: -.035em; }
-.mac-intro .mac-beta { display: inline-block; margin: 8px 0; font-size: .875rem; }
+.mac-intro .mac-version { display: inline-block; margin: 8px 0; font-size: .875rem; }
 .mac-intro p, .mac-package, .mac-use p { font-size: .9375rem; }
 .mac-package {
   margin: 26px 0 36px;

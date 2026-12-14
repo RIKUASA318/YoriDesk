@@ -316,7 +316,7 @@ a:hover { text-decoration: underline; }
   grid-template-columns: repeat(2, minmax(0, 1fr));
 }
 .cta-row:has([data-i18n="hero.mobile"], [data-i18n="hero.tablet"]) .btn-mac { display: none; }
-.mac-beta {
+.mac-version {
   color: var(--purple);
   background: #ebe7ff;
   font-size: .75rem;

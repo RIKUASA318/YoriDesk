@@ -89,16 +89,87 @@ class ReleaseTest(unittest.TestCase):
         self.assertNotIn("<i>", body)
         self.assertIn('href="https://example.org"', body)
 
+    def test_promoted_tags_and_retired_bookmarks(self):
+        windows = dict(name="YoriDesk for Windows 1.8.9", tag_name="preview-105",
+                       published_at="2026-12-14T07:38:45Z")
+        mac = dict(name="YoriDesk for Mac 1.8.9", tag_name="macos-v1.8.9-beta.5",
+                   prerelease=False, published_at="2026-12-14T06:49:07Z")
+        for older in ([], [dict(self.items[-1], tag_name="preview-103")]):
+            page = sync.render_releases_html([windows, mac, *older])
+            self.assertIn('data-release-count="2"', page)
+            self.assertEqual(page.count('id="preview-103"'), 1)
+            self.assertNotIn('href="#preview-103"', page)
+            self.assertIn('<h2>YoriDesk for Mac 1.8.9</h2>', page)
+            self.assertIn('<h2>YoriDesk for Windows 1.8.9</h2>', page)
+
+    def combined(self):
+        filename = "YoriDesk-1.8.9-macos-arm64.dmg"
+        return dict(tag_name="preview-105", name="YoriDesk 1.8.9", assets=[
+            {"name": "YoriDesk-Setup.exe"}, {"name": filename, "digest": "sha256:" + "3" * 64},
+            {"name": filename + ".sha256"}],
+            body="""Download table
+<details>
+<summary>Windows</summary>
+
+- Windows fixes
+
+</details>
+<details>
+<summary>Mac</summary>
+
+- Mac fixes
+
+</details>
+Source links""")
+
+    def test_combined_release_has_two_tabs_and_counts_once(self):
+        item = self.combined()
+        page = sync.render_releases_html([item])
+        old = dict(tag_name="macos-v1.8.9-beta.5", body="Retired notes")
+        self.assertEqual(page, sync.render_releases_html([old, item]))
+        self.assertIn('data-release-count="1"', page)
+        self.assertEqual(page.count('class="tag tag-latest"'), 2)
+        self.assertNotIn("Download table", page)
+        self.assertNotIn("Source links", page)
+        win, mac = page.split('<section id="macos"')
+        self.assertIn('id="preview-105"', win)
+        self.assertIn('id="macos-v1.8.9"', mac)
+        self.assertIn('id="macos-v1.8.9-beta.5"', mac)
+        self.assertIn("Windows fixes", win)
+        self.assertNotIn("Mac fixes", win)
+        self.assertIn("Mac fixes", mac)
+        self.assertNotIn("Windows fixes", mac)
+
+    def test_combined_checks_notes_and_uses_real_download_tag(self):
+        item = self.combined()
+        for body in ["", item["body"].replace(">Mac<", ">Windows<"), item["body"].replace("- Mac fixes", "")]:
+            with self.assertRaises(ValueError):
+                sync.render_releases_html([dict(item, body=body)])
+        old = (sync.DOCS_DIR / "mac.html").read_text()
+        with tempfile.TemporaryDirectory() as tmp, patch.object(sync, "DOCS_DIR", Path(tmp)):
+            page = Path(tmp) / "mac.html"
+            page.write_text(old)
+            with self.assertRaises(ValueError):
+                sync.sync_mac_package([dict(item, assets=item["assets"][:-1])])
+            self.assertEqual(page.read_text(), old)
+            sync.sync_mac_package([item])
+            updated = page.read_text()
+            self.assertEqual(updated.count("/download/preview-105/YoriDesk-1.8.9-macos-arm64.dmg"), 2)
+            self.assertIn("/tag/preview-105", updated)
+            self.assertIn("3" * 64, updated)
+            sync.sync_mac_package([item])
+            self.assertEqual(page.read_text(), updated)
+
     def test_dmg_and_checksum_update_together(self):
         old = (sync.DOCS_DIR / "mac.html").read_text()
-        filename = "YoriDesk-2.1.0-beta.3-macos-arm64.dmg"
+        filename = "YoriDesk-2.0.0-macos-arm64.dmg"
         with tempfile.TemporaryDirectory() as tmp, patch.object(sync, 'DOCS_DIR', Path(tmp)):
             page = Path(tmp) / "mac.html"
             page.write_text(old)
             with self.assertRaises(ValueError):
                 sync.sync_mac_package(self.items)
             self.assertEqual(page.read_text(), old)
-            self.items[0]["assets"] = [
+            self.items[1]["assets"] = [
                 {"name": filename, "digest": "sha256:" + "4" * 64},
                 {"name": filename + ".sha256"},
             ]
@@ -106,4 +177,16 @@ class ReleaseTest(unittest.TestCase):
             updated = page.read_text()
             self.assertEqual(updated.count(filename), 3)
             self.assertIn("4" * 64, updated)
-            self.assertIn("2.1.0 Beta 3", updated)
+            self.assertIn("<span data-mac-version>2.0.0</span>", updated)
+            self.assertNotIn("2.1.0", updated)
+            self.assertNotIn("-beta.", updated)
+            self.items[0].update(prerelease=False, published_at="2026-12-15", assets=[
+                {"name": "YoriDesk-2.1.0-beta.3-macos-arm64.dmg", "digest": "sha256:" + "7" * 64},
+                {"name": "YoriDesk-2.1.0-beta.3-macos-arm64.dmg.sha256"},
+            ])
+            sync.sync_mac_package(self.items)
+            promoted = page.read_text()
+            self.assertIn("<span data-mac-version>2.1.0</span>", promoted)
+            self.assertEqual(promoted.count("YoriDesk-2.1.0-beta.3-macos-arm64.dmg"), 3)
+            self.assertIn("7" * 64, promoted)
+            self.assertNotIn("2.1.0 Beta", promoted)

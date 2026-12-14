@@ -132,7 +132,7 @@ def platform(release: dict) -> str:
 
 
 def newest_first(releases: list[dict]) -> list[dict]:
-    # GitHub can list a pinned older release first even after /latest changes.
+    # GitHub's tag order can put preview-99 ahead of preview-105 on the same day.
     return sorted(
         (r for r in releases if not r.get("draft")),
         key=lambda r: r.get("published_at") or r.get("created_at") or "",
@@ -141,7 +141,7 @@ def newest_first(releases: list[dict]) -> list[dict]:
 
 
 def stable_releases(releases: list[dict]) -> list[dict]:
-    # Promoted Windows builds keep their preview-N tags, even after release.
+    # Promoted builds keep their original tags and asset URLs on both platforms.
     return newest_first([r for r in releases if not r.get("prerelease")])
 
 
@@ -153,14 +153,59 @@ def group_rebuilds(releases: list[dict]) -> tuple[list[dict], dict[str, list[str
     for release in stable_releases(releases):
         name = release.get("name") or ""
         tag = release.get("tag_name") or ""
-        if (re.fullmatch(r"preview-\d+", tag)
-                and re.fullmatch(r"YoriDesk \d+\.\d+\.\d+", name)):
-            if name in newest:
-                aliases.setdefault(newest[name], []).append(tag)
+        windows = re.fullmatch(r"YoriDesk (?:for Windows )?(\d+\.\d+\.\d+)", name)
+        if windows and re.fullmatch(r"preview-\d+", tag):
+            version = windows.group(1)
+            if version in newest:
+                aliases.setdefault(newest[version], []).append(tag)
                 continue
-            newest[name] = tag
+            newest[version] = tag
         visible.append(release)
+    # Keep old website bookmarks after the superseded GitHub release was removed.
+    if newest.get("1.8.9") == "preview-105" and "preview-103" not in aliases.get("preview-105", []):
+        aliases.setdefault("preview-105", []).append("preview-103")
     return visible, aliases
+
+
+# Older Mac bookmarks used the source tag, before both installers shared a release.
+MAC_BOOKMARKS = {"1.8.8": "macos-v1.8.8-beta.4", "1.8.9": "macos-v1.8.9-beta.5"}
+
+
+def release_channels(releases: list[dict]) -> tuple[dict[str, list[dict]], dict[str, list[str]], int]:
+    """Split combined GitHub releases for the two website tabs, counting each once."""
+    visible, aliases = group_rebuilds(releases)
+    groups = {"windows": [], "macos": []}
+    shared = set()
+    for rel in visible:
+        tag = rel["tag_name"]
+        if platform(rel) == "macos":
+            groups["macos"].append(rel)
+            continue
+        if not any(a["name"].endswith(".dmg") for a in rel.get("assets", [])):
+            groups["windows"].append(rel)
+            continue
+
+        # Only the two changelog sections belong on the website, not the download table.
+        title = re.fullmatch(r"YoriDesk (\d+\.\d+\.\d+)", rel.get("name") or "")
+        sections = re.findall(r"<details>\s*<summary>(Windows|Mac)</summary>\s*(.*?)\s*</details>",
+                              rel.get("body") or "", re.S)
+        notes = dict(sections)
+        if not title or len(sections) != 2 or not notes.get("Windows") or not notes.get("Mac"):
+            raise ValueError(f"Expected a version and separate Windows and Mac notes for {tag}")
+        version = title.group(1)
+        mac_id = f"macos-v{version}"
+        shared.add(mac_id)
+        if version in MAC_BOOKMARKS:
+            aliases[mac_id] = [MAC_BOOKMARKS[version]]
+        groups["windows"].append(dict(rel, name=f"YoriDesk for Windows {version}", body=notes["Windows"]))
+        groups["macos"].append(dict(rel, name=f"YoriDesk for Mac {version}", body=notes["Mac"],
+                                    tag_name=mac_id, download_tag=tag))
+
+    # During migration the original Mac release can still be live.
+    groups["macos"] = [r for r in groups["macos"] if "download_tag" in r
+                       or r["tag_name"].split("-beta.")[0] not in shared]
+    count = len(groups["windows"]) + len(groups["macos"]) - len(shared)
+    return groups, aliases, count
 
 
 def render_platform(visible: list[dict], aliases: dict[str, list[str]]) -> tuple[str, str]:
@@ -169,10 +214,12 @@ def render_platform(visible: list[dict], aliases: dict[str, list[str]]) -> tuple
     for idx, rel in enumerate(visible):
         tag = rel.get("tag_name", "")
         title = normalize_brand(rel.get("name") or tag, is_title=True)
+        # Keep the platform in the heading when the sidebar scrolls out of view.
+        short_title = re.sub(r"^YoriDesk for (Windows|Mac) (?=\d+\.)", "YoriDesk ", title)
         published = (rel.get("published_at") or rel.get("created_at") or "")[:10]
 
         if idx < 8:
-            recent_toc.append(f'        <li><a href="#{html.escape(tag)}">{html.escape(title)}</a></li>')
+            recent_toc.append(f'        <li><a href="#{html.escape(tag)}">{html.escape(short_title)}</a></li>')
 
         badge_html = ""
         if idx == 0:
@@ -197,10 +244,10 @@ def render_platform(visible: list[dict], aliases: dict[str, list[str]]) -> tuple
 
 
 def render_releases_html(releases: list[dict]) -> str:
-    visible, aliases = group_rebuilds(releases)
+    groups, aliases, count = release_channels(releases)
     switch, navigation, sections = [], [], []
     for key, label in (("windows", "Windows"), ("macos", "Mac")):
-        group = [r for r in visible if platform(r) == key]
+        group = groups[key]
         if group:
             toc, cards = render_platform(group, aliases)
         elif key == "macos" and any(platform(r) == key and not r.get("draft") for r in releases):
@@ -245,7 +292,7 @@ def render_releases_html(releases: list[dict]) -> str:
     <div class="container">
       <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="nav.releases">更新日志</span></div>
       <h1 data-i18n="rel.h1">更新日志</h1>
-      <p data-release-count="{len(visible)}">共收录 {len(visible)} 个正式版，自动同步自 GitHub Releases。</p>
+      <p data-release-count="{count}">共收录 {count} 个正式版，自动同步自 GitHub Releases。</p>
     </div>
   </section>
 
@@ -279,7 +326,7 @@ def render_releases_html(releases: list[dict]) -> str:
       </div>
     </div>
   </footer>
-  <script src="releases.js"></script>\n  <script src="i18n.js?v=1.8.9-stable"></script>
+  <script src="releases.js"></script>\n  <script src="i18n.js?v=1.8.9-mac"></script>
 </body>
 </html>
 """
@@ -309,25 +356,29 @@ def update_index_badge(releases: list[dict]) -> None:
 
 
 def sync_mac_package(releases: list[dict]) -> None:
-    """Update the beta download, its checksum and release link as one unit."""
+    """Update only from stable Mac releases, including promoted historical builds."""
     page = DOCS_DIR / "mac.html"
-    for rel in newest_first(releases):
-        tag = rel.get("tag_name", "")
-        match = re.fullmatch(r"macos-v(\d+\.\d+\.\d+)-beta\.(\d+)", tag)
+    groups, _, _ = release_channels(releases)
+    for rel in groups["macos"]:
+        tag = rel.get("download_tag", rel["tag_name"])
+        match = re.fullmatch(r"macos-v(\d+\.\d+\.\d+)(?:-beta\.\d+)?", rel["tag_name"])
         if not match:
             continue
-        version, build = match.groups()
-        filename = f"YoriDesk-{version}-beta.{build}-macos-arm64.dmg"
+        if not re.fullmatch(r"preview-\d+|macos-v\d+\.\d+\.\d+(?:-beta\.\d+)?|v?\d+\.\d+\.\d+", tag):
+            raise ValueError(f"Unsupported download tag {tag}")
+        version = match.group(1)
         assets = {a["name"]: a for a in rel.get("assets", [])}
+        filename = f"YoriDesk-{version}-macos-arm64.dmg"
+        if filename not in assets and "download_tag" not in rel:
+            filename = f"YoriDesk-{tag.removeprefix('macos-v')}-macos-arm64.dmg"
         digest = assets.get(filename, {}).get("digest") or ""
         if filename + ".sha256" not in assets or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             raise ValueError(f"Missing Mac image, checksum or SHA-256 for {tag}")
         content = page.read_text(encoding="utf-8")
         substitutions = (
-            (r"macos-v\d+\.\d+\.\d+-beta\.\d+", tag, 3),
-            (r"YoriDesk-\d+\.\d+\.\d+-beta\.\d+-macos-arm64\.dmg", filename, 3),
-            (r'<span class="mac-beta">[^<>]+</span>',
-             f'<span class="mac-beta">{version} Beta {build}</span>', 1),
+            (r'(/releases/(?:tag|download)/)[^/"]+', rf"\g<1>{tag}", 3),
+            (r"YoriDesk-\d+\.\d+\.\d+(?:-beta\.\d+)?-macos-arm64\.dmg", filename, 3),
+            (r'<span data-mac-version>[^<>]+</span>', f'<span data-mac-version>{version}</span>', 1),
             (r"<code>[0-9a-f]{64}</code>", f"<code>{digest[7:]}</code>", 1),
         )
         for pattern, value, expected in substitutions:
