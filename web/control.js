@@ -6,7 +6,7 @@ import {
   InputController,
   VideoStream,
   WorkerVideoSink,
-  create, MessageSchema, PermissionInfo_Permission as Permission,
+  create, MessageSchema, CodecAbilitySchema, Chroma, PermissionInfo_Permission as Permission,
   OptionMessage_BoolOption as Bool, BackNotification_PrivacyModeState as PrivacyState,
   connectSession,
   hashPasswordSalted,
@@ -1077,7 +1077,7 @@ form.onsubmit = async event => {
     run.canvas = canvas;
 
     run.rate = new FrameRate(qualitySetting.fps);
-    const worker = new WorkerVideoSink(new Worker(new URL('./video-worker.js?v=2', import.meta.url), { type: 'module' }), canvas, {
+    const worker = new WorkerVideoSink(new Worker(new URL('./video-worker.js?v=3', import.meta.url), { type: 'module' }), canvas, {
       decoders,
       onStats(stats) {
         if (current !== run || !run.session) return;
@@ -1261,7 +1261,34 @@ form.onsubmit = async event => {
     if (phone) {
       run.windows = /windows/i.test(session.peerInfo.platform);
       run.mac = /mac|darwin/i.test(session.peerInfo.platform);
+      const usable = () => current === run && !session.isClosed && !run.offline;
       run.phone = mountPhoneSession(run, { lang, t, setDrawer, closePopovers,
+        applyQuality({ fps, quality }) {
+          if (!usable()) return false;
+          try {
+            if (fps !== undefined) {
+              const previous = run.rate.cap;
+              run.rate.setCap(fps);
+              try { session.send(qualityMessage({ fps: run.rate.fps })); }
+              catch { run.rate.setCap(previous); return false; }
+              qualitySetting.fps = fps;
+            } else session.send(qualityMessage({ quality }));
+            return true;
+          } catch { return false; }
+        },
+        setColor(enable) {
+          if (!usable()) return false;
+          try {
+            const message = decodingMessage(enable ? { ...able, prefer: 'vp9' } : able);
+            if (enable) {
+              const decoding = message.union.value.union.value.supportedDecoding;
+              decoding.i444 = create(CodecAbilitySchema, { vp9: true });
+              decoding.preferChroma = Chroma.I444;
+            }
+            session.send(message);
+            return true;
+          } catch { return false; }
+        },
         openFiles: () => transfer(peerId, run), toast: showToast,
         alias: handset ? favorites.labels().get(peerId) : '',
         send(kind, payload) {

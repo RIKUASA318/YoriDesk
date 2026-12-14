@@ -19,7 +19,7 @@ index 884cca8..a2eef60 100644
      option: opts.option,
      fileTransfer: opts.fileTransfer,
 diff --git a/core/src/video/pipeline.ts b/core/src/video/pipeline.ts
-index 8ff2a83..16fe600 100644
+index 8ff2a83..10e132a 100644
 --- a/core/src/video/pipeline.ts
 +++ b/core/src/video/pipeline.ts
 @@ -15,8 +15,8 @@
@@ -41,7 +41,7 @@ index 8ff2a83..16fe600 100644
    /** Default 250. */
    ackTimeoutMs?: number;
    /** From probeDecoders(). Without it: the default codec strings, no hardware hint. */
-@@ -63,9 +64,11 @@ export class VideoPipeline implements VideoSink {
+@@ -63,13 +64,16 @@ export class VideoPipeline implements VideoSink {
    /** Codecs whose hardware decoder failed. */
    private readonly noHardware = new Set<VideoCodec>();
    /** One entry per chunk handed to the decoder, in decode order. */
@@ -54,7 +54,13 @@ index 8ff2a83..16fe600 100644
    private closed = false;
    private readonly ctx: Draw2D;
    private readonly statsTimer: ReturnType<typeof setInterval> | undefined;
-@@ -116,6 +119,16 @@ export class VideoPipeline implements VideoSink {
+-  private readonly totals = { ...EMPTY_STATS };
++  private readonly totals = { ...EMPTY_STATS, vp9I444: false };
++  private profile1 = false;
+   private intervalFrames = 0;
+   private intervalDecodeMs = 0;
+   private intervalDecoded = 0;
+@@ -116,6 +120,16 @@ export class VideoPipeline implements VideoSink {
          timer: setTimeout(() => {
            if (msg.settled) return;
            this.totals.ackTimeouts++;
@@ -71,7 +77,27 @@ index 8ff2a83..16fe600 100644
            msg.resolve();
          }, this.ackTimeoutMs),
        };
-@@ -173,7 +186,7 @@ export class VideoPipeline implements VideoSink {
+@@ -145,14 +159,17 @@ export class VideoPipeline implements VideoSink {
+     c: VideoChunk,
+     msg: PendingMessage,
+   ): "queued" | "dropped" | "need-key" {
+-    if (c.codec !== this.codec || !this.decoder) {
++    // VP9 profile changes do not change the protocol codec. Inspect the
++    // frame marker and two profile bits only on independent frames.
++    const profile1 = c.codec === "vp9" && c.key && ((c.data[0] ?? 0) & 0xf0) === 0xa0;
++    if (c.codec !== this.codec || !this.decoder || (c.key && profile1 !== this.profile1)) {
+       if (!c.key) {
+         this.totals.droppedAwaitingKey++;
+         // A delta of the previous codec right after a switch is expected (one in flight);
+         // with no decoder at all we genuinely need a keyframe.
+         return this.decoder ? "dropped" : "need-key";
+       }
+-      this.configure(c.codec);
++      this.configure(c.codec, profile1);
+     } else if (this.needKey && !c.key) {
+       this.totals.droppedAwaitingKey++;
+       return "need-key";
+@@ -173,11 +190,11 @@ export class VideoPipeline implements VideoSink {
      }
      this.needKey = false;
      msg.remaining++;
@@ -80,7 +106,29 @@ index 8ff2a83..16fe600 100644
      return "queued";
    }
 
-@@ -208,6 +221,7 @@ export class VideoPipeline implements VideoSink {
+-  private configure(codec: VideoCodec): void {
++  private configure(codec: VideoCodec, profile1: boolean): void {
+     this.resetDecoder();
+     const decoder = new VideoDecoder({
+       output: (f) => this.onOutput(decoder, f),
+@@ -186,13 +203,14 @@ export class VideoPipeline implements VideoSink {
+       },
+     });
+     const choice = this.opts.decoders?.[codec];
+-    const hardware = !!choice?.hardware && !this.noHardware.has(codec);
++    const hardware = !profile1 && !!choice?.hardware && !this.noHardware.has(codec);
+     decoder.configure({
+-      codec: choice?.codec ?? CODEC_STRINGS[codec],
++      codec: profile1 ? "vp09.01.51.08.03.01.01.01.00" : choice?.codec ?? CODEC_STRINGS[codec],
+       optimizeForLatency: true,
+       ...(hardware ? { hardwareAcceleration: "prefer-hardware" } : {}),
+     });
+     this.decoder = decoder;
++    this.profile1 = profile1;
+     this.codec = codec;
+     this.hardware = hardware;
+     this.needKey = true;
+@@ -208,6 +226,7 @@ export class VideoPipeline implements VideoSink {
    private resetDecoder(): void {
      const d = this.decoder;
      this.decoder = undefined;
@@ -88,7 +136,7 @@ index 8ff2a83..16fe600 100644
      this.codec = undefined;
      this.needKey = true;
      if (d && d.state !== "closed") d.close();
-@@ -223,14 +237,24 @@ export class VideoPipeline implements VideoSink {
+@@ -223,14 +242,24 @@ export class VideoPipeline implements VideoSink {
      for (const p of pending) p.msg.reject(err);
    }
 
@@ -115,7 +163,7 @@ index 8ff2a83..16fe600 100644
        this.intervalDecoded++;
        if (--p.msg.remaining <= 0) p.msg.resolve();
      }
-@@ -240,7 +264,15 @@ export class VideoPipeline implements VideoSink {
+@@ -240,7 +269,15 @@ export class VideoPipeline implements VideoSink {
        this.totals.droppedStale++;
      }
      this.latest = frame;
@@ -131,7 +179,7 @@ index 8ff2a83..16fe600 100644
        this.drawScheduled = true;
        const raf = (
          globalThis as { requestAnimationFrame?: (cb: () => void) => number }
-@@ -264,6 +296,9 @@ export class VideoPipeline implements VideoSink {
+@@ -264,11 +301,15 @@ export class VideoPipeline implements VideoSink {
      if (canvas.width !== w || canvas.height !== h) {
        canvas.width = w;
        canvas.height = h;
@@ -141,7 +189,13 @@ index 8ff2a83..16fe600 100644
        this.totals.width = w;
        this.totals.height = h;
        this.opts.onResize?.(w, h);
-@@ -296,7 +331,7 @@ export class VideoPipeline implements VideoSink {
+     }
+     this.ctx.drawImage(f, 0, 0);
++    this.totals.vp9I444 = this.codec === "vp9" && this.profile1 && f.format === "I444";
+     f.close();
+     this.totals.rendered++;
+     this.intervalFrames++;
+@@ -296,7 +337,7 @@ export class VideoPipeline implements VideoSink {
        decodeMs: this.intervalDecoded
          ? this.intervalDecodeMs / this.intervalDecoded
          : 0,

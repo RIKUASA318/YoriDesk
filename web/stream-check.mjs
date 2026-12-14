@@ -1,5 +1,6 @@
 // Bundled by build.sh against the patched sources. No external connections.
 import './handset-check.mjs';
+import { vp9ColorCodec, streamTarget } from './stream-quality.mjs';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { makeStubWorld, peerInfoResponse } from './.build/ferry/core/test/stub-peer';
@@ -78,6 +79,12 @@ try {
   const requests = world.received.filter(m => m.union.case === 'misc' &&
     m.union.value.union.case === 'option').map(m => m.union.value.union.value.customFps);
   assert.deepEqual(requests, caps);
+  const { custom } = streamTarget(8, { width: 3840, height: 2160, codec: 'vp9' });
+  session.send(qualityMessage({ quality: { custom } }));
+  await setImmediate();
+  const choice = world.received.at(-1).union.value.union.value;
+  assert.equal(choice.customImageQuality, 80 << 8);
+  assert.equal(choice.customFps, 0, 'changing bitrate must not override frame pacing');
   // Use the real protobuf and encrypted session, with a backed-up sender.
   const input = new InputFlow(session, [{ bufferedAmount: 65536 }], () => 0);
   const move = (x, mask = 0) => input.send(create(MessageSchema, {
@@ -195,3 +202,27 @@ await recovery;
 assert.equal(slow.stats.decoded, 3);
 slow.close();
 console.log('Delayed outputs cannot settle newer requests. A silent decoder recovers on the next key.');
+
+// Same-codec chroma switches reconfigure at a VP9 keyframe. A profile
+// request alone cannot mark a decoded 4:2:0 frame as true color.
+const configured = [];
+globalThis.VideoDecoder = class {
+  constructor({ output }) { this.output = output; }
+  configure(config) { configured.push(config.codec); }
+  decode({ timestamp }) {
+    queueMicrotask(() => this.output({
+      displayWidth: 640, displayHeight: 360, timestamp,
+      format: timestamp === 2 ? 'I444' : 'I420', close() {},
+    }));
+  }
+  close() {}
+};
+const color = new VideoPipeline({ canvas: { getContext: () => ({ drawImage() {} }) } });
+for (const [timestampUs, header] of [0x82, 0xa2, 0xa2, 0x82].entries()) {
+  clock += 200;
+  await color.submit([{ codec: 'vp9', key: true, data: Uint8Array.of(header), timestampUs }]);
+  assert.equal(color.stats.vp9I444, timestampUs === 2);
+}
+assert.deepEqual(configured, ['vp09.00.41.08', vp9ColorCodec, 'vp09.00.41.08']);
+color.close();
+console.log('VP9 profile switches and rendered chroma confirmation passed.');
