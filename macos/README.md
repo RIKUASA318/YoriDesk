@@ -20,7 +20,7 @@
 
 ### Windows 和 Mac 合并发布
 
-每个正式版与 Windows 同步更新。按[双端发布流程](../ci/README.md#windows-与-mac-同版发布)核对版本和校验值，将 DMG 与校验文件放入同一条 Release。使用[统一发布模板](../ci/release.md.tmpl)填写 Mac 更新说明、实际构建源码和签名状态。
+每个正式版与 Windows 同步更新。按[双端发布流程](../ci/README.md#windows-与-mac-同版发布)核对版本和校验值，将 DMG 与校验文件放入同一条 Release。在[开源说明](../docs/source.html)中登记 Mac 构建使用的提交，用[统一发布模板](../ci/release.md.tmpl)填写 Mac 更新说明和签名状态。
 
 ### 延迟测试范围
 

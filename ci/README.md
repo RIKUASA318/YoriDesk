@@ -15,9 +15,10 @@
 
 1. 核对 Windows 的 `yori-version.txt`、[Mac 构建](../macos/README.md)的应用版本和 `VERSION` 一致。保留 Windows 更新程序使用的 `preview-构建号` 标签、EXE、更新清单、签名、版本信息、许可证及校验文件。
 2. 校验 Mac 构建产物，使用正式文件名 `YoriDesk-X.Y.Z-macos-arm64.dmg`，按该文件名生成对应的 `.dmg.sha256` 文件。核对改名前后的 DMG 哈希一致，将两份文件附加到同一条预发布记录。
-3. 使用[统一发布模板](release.md.tmpl)。填写版本号 `version`、发布标签 `tag`、各端实际构建的提交或标签 `windows_ref` 和 `mac_ref`，以及各端的更新说明 `windows_notes` 和 `mac_notes`。按本次构建核实系统要求、签名、公证状态和已知限制。
-4. 下载表仅展示平台、系统与架构、下载。保留 Windows、Mac 和「源码与完整性校验」三个折叠栏。官网只提取前两个栏目的正文，按平台分开展示，版本只计一次。用 `python3 -B -m unittest discover -s docs/scripts` 检查同步逻辑。
-5. 发布后检查 Latest、列表排序、两端安装包与校验链接、Windows 在线升级及官网两个平台的更新日志。测试构建不进入官网正式版列表。
+3. 在[官网开源说明](../docs/source.html)的源码表格首行添加本次版本，行 ID 使用 `vX.Y.Z`。Windows 和 Mac 分别链接到构建使用的完整提交 SHA。核对两端源码和上游版本，保留历史记录。确认页面上线后再发布。
+4. 使用[统一发布模板](release.md.tmpl)填写版本号 `version`、发布标签 `tag` 和两端的说明 `windows_notes`、`mac_notes`。核实系统要求、签名、公证状态和已知限制。下载表仅展示平台、系统与架构、下载。「开源说明」直接定位到当前版本，校验文件保留在 Assets。
+5. 更新日志只保留 Windows 和 Mac 两个折叠栏。官网按平台分别展示，同一版本只计一次。用 `python3 -B -m unittest discover -s docs/scripts` 检查同步逻辑。
+6. 发布后检查 Latest、列表排序、两端安装包与校验链接、Windows 在线升级及官网两个平台的更新日志。测试构建不进入官网正式版列表。
 
 ## 缓存维护
 

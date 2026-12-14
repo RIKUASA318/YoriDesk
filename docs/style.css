@@ -1371,3 +1371,35 @@ code {
   .hero-sub:lang(en) .pipe, .hero-sub:lang(ja) .pipe { display: none; }
   .hero-sub:lang(en) span, .hero-sub:lang(ja) span { flex-basis: 100%; }
 }
+
+/* Source links for each desktop build */
+[data-page="source"] .doc-top .container,
+.source-content { max-width: 880px; }
+.source-content { padding-block: clamp(24px, 4vw, 42px) 56px; }
+.source-heading, .source-links {
+  display: flex;
+  align-items: baseline;
+  flex-wrap: wrap;
+  gap: 8px 22px;
+}
+.source-heading { justify-content: space-between; margin-bottom: 16px; }
+.source-heading h2 { margin: 0; }
+.source-heading a, .source-links { font-size: .92rem; font-weight: 600; }
+.source-links { margin-top: 18px; }
+.source-content table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: .96rem;
+  text-align: center;
+}
+.source-content thead { background: var(--bg-soft); color: var(--ink-soft); }
+.source-content th { padding: 10px 8px; font-weight: 650; }
+.source-content tbody tr { border-top: 1px solid var(--border); scroll-margin-top: min(42rem, 72vh); }
+.source-content tbody tr:target { background: #f3f0ff; box-shadow: inset 3px 0 var(--purple); }
+.source-content td a { display: block; padding: 13px 0; font-weight: 600; }
+@media (max-width: 540px) {
+  .source-content .doc-card { padding: 18px 14px; }
+  .source-content table { font-size: .86rem; }
+  .source-content th { padding-inline: 2px; }
+  .source-heading h2 { font-size: 1.1rem; }
+}

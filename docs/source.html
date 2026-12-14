@@ -1,0 +1,91 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>开源说明 · YoriDesk</title>
+  <meta name="description" content="YoriDesk 基于 RustDesk 开发，采用 GNU AGPL v3 许可。按版本和平台选择对应的客户端源码。">
+  <link rel="canonical" href="https://rikuasa318.github.io/YoriDesk/source.html">
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="style.css?v=1.8.9-source">
+</head>
+<body data-page="source">
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/icon.png" alt="Yori 远程">
+        <span data-i18n="brand.name">Yori 远程</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="guide.html" data-i18n="nav.guide">连接指南</a>
+        <a href="faq.html" data-i18n="nav.faq">常见问题</a>
+        <a href="releases.html" data-i18n="nav.releases">更新日志</a>
+      </nav>
+    </div>
+  </header>
+
+  <section class="doc-top">
+    <div class="container">
+      <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="source.title">开源说明</span></div>
+      <h1 data-i18n="source.title">开源说明</h1>
+      <p data-i18n="source.intro">YoriDesk 基于 RustDesk 开发，采用 GNU AGPL v3 许可。按版本和平台选择对应的客户端源码。</p>
+    </div>
+  </section>
+
+  <main class="container doc-content source-content">
+    <section class="doc-card">
+      <div class="source-heading">
+        <h2 id="clients" data-i18n="source.releases">客户端源码</h2>
+        <a href="https://github.com/RIKUASA318/YoriDesk/releases" data-i18n="source.older">更早版本</a>
+      </div>
+      <table aria-labelledby="clients">
+        <thead>
+          <tr>
+            <th scope="col" data-i18n="source.version">版本</th>
+            <th scope="col">Windows</th>
+            <th scope="col">Mac</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr id="v1.8.9">
+            <th scope="row">1.8.9</th>
+            <td><a href="https://github.com/RIKUASA318/YoriDesk/tree/9cf9b10a443e7e1334c47df224c33823ca14b5bc" title="Windows 1.8.9 · 9cf9b10"><span data-i18n="source.view">查看源码</span> <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a></td>
+            <td><a href="https://github.com/RIKUASA318/YoriDesk/tree/6f0c13f956b47802db7c8351f0c57f062ac78a56" title="Mac 1.8.9 · 6f0c13f"><span data-i18n="source.view">查看源码</span> <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a></td>
+          </tr>
+          <tr id="v1.8.8">
+            <th scope="row">1.8.8</th>
+            <td><a href="https://github.com/RIKUASA318/YoriDesk/tree/23262f4c2b2b50257a516fe3b4e60c953b72b7ed" title="Windows 1.8.8 · 23262f4"><span data-i18n="source.view">查看源码</span> <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a></td>
+            <td><a href="https://github.com/RIKUASA318/YoriDesk/tree/4a19d4d4dd7e06a014bfdc09f22269fa3d01c864" title="Mac 1.8.8 · 4a19d4d"><span data-i18n="source.view">查看源码</span> <svg width="12" height="12" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" aria-hidden="true"><path d="M3 13 13 3M4 3h9v9"/></svg></a></td>
+          </tr>
+        </tbody>
+      </table>
+    </section>
+
+    <section class="doc-card">
+      <h2 data-i18n="source.build">构建与许可</h2>
+      <p data-i18n="source.explain">源码链接指向构建时使用的 YoriDesk 提交，其中包含定制模块、补丁和构建脚本。构建脚本会下载指定版本的 RustDesk 并应用补丁。</p>
+      <div class="source-links">
+        <a href="https://github.com/RIKUASA318/YoriDesk/tree/main/ci" data-i18n="source.windows">Windows 构建说明</a>
+        <a href="https://github.com/RIKUASA318/YoriDesk/tree/main/macos" data-i18n="source.mac">Mac 构建说明</a>
+        <a href="https://github.com/rustdesk/rustdesk/tree/c8fcee54fa301850cbe22190e0c2dc38ba4f67bf">RustDesk 1.5.5</a>
+        <a href="https://github.com/RIKUASA318/YoriDesk/blob/main/LICENCE" data-i18n="footer.license">GNU AGPL v3 许可</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="padding-top: 0;">
+        <span><span data-i18n="brand.name">Yori 远程</span> · <a href="index.html" data-i18n="common.home">返回首页</a> · <a href="releases.html" data-i18n="nav.releases">更新日志</a> · <a href="faq.html" data-i18n="nav.faq">常见问题</a> · <a href="https://github.com/RIKUASA318/YoriDesk" target="_blank" rel="noopener" data-i18n="common.githubRepo">GitHub 仓库</a></span>
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <button type="button" class="lang-btn" data-set-lang="zh-cn">简体中文</button>
+          <button type="button" class="lang-btn" data-set-lang="ja">日本語</button>
+          <button type="button" class="lang-btn" data-set-lang="en">English</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+  <script src="i18n.js?v=1.8.9-source"></script>
+</body>
+</html>
