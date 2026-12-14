@@ -1,0 +1,152 @@
+--- a/core/src/session/connect.ts
++++ b/core/src/session/connect.ts
+@@ -44,6 +44,8 @@
+   serverKey: string;
+   peerId: string;
+   password: string;
++  /** Only for a file channel opened from an authenticated desktop. */
++  fileKey?: (peerId: string, peerSignPk: Uint8Array, salt: string) => Uint8Array;
+   /** Selects wss:// vs ws://. Pass it explicitly when the page origin is not the final scheme (e.g. http://localhost test pages). */
+   pageIsHttps: boolean;
+   /**
+@@ -72,6 +74,8 @@
+ }
+
+ export interface ConnectedSession {
++  /** Public signing key authenticated by both the ID server and peer handshake. */
++  peerSignPk: Uint8Array;
+   session: Session;
+   /** What hbbs told us (relay address, peer version) and the login result, for diagnostics. */
+   assignment: RelayAssignment;
+@@ -106,7 +110,7 @@
+   }
+
+   // Fail before opening a relay socket if hbbs's signed IdPk does not verify.
+-  verifyServerSignedIdPk(assignment.pk, opts.serverKey, opts.peerId);
++  const { peerSignPk } = verifyServerSignedIdPk(assignment.pk, opts.serverKey, opts.peerId);
+
+   // connection.ts:146-151: relay_server -> getrUriFromRs(.., true, 2), else the default.
+   const rUrl = assignment.relayServer
+@@ -129,6 +133,7 @@
+   const loginResult = await login(secure, {
+     peerId: opts.peerId,
+     password: opts.password,
++    fileKey: opts.fileTransfer ? opts.fileKey?.bind(undefined, opts.peerId, peerSignPk) : undefined,
+     myId: opts.myId,
+     myName: opts.myName,
+     myPlatform: opts.myPlatform,
+@@ -152,5 +157,5 @@
+     idleTimeoutMs: opts.idleTimeoutMs,
+     onEvent: opts.onEvent,
+   });
+-  return { session, assignment, login: loginResult, idUrl, relayUrl: rUrl };
++  return { session, peerSignPk, assignment, login: loginResult, idUrl, relayUrl: rUrl };
+ }
+--- a/core/src/session/login.ts
++++ b/core/src/session/login.ts
+@@ -26,13 +26,15 @@
+ import { SecureError } from "../crypto/errors.js";
+ import { decodeMessage, encodeCloseReason, encodeMessage } from "./codec.js";
+ import { SessionError, loginErrorFromPeer } from "./errors.js";
+-import { hashPassword } from "./hash.js";
++import { hashPassword, hashPasswordSalted } from "./hash.js";
+
+ export interface LoginParams {
+   /** The peer ID being logged into. */
+   peerId: string;
+   /** Plain-text password; only ever hashed, never put on the wire. */
+   password: string;
++  /** Supplies the salted verifier for a fresh file-transfer challenge only. */
++  fileKey?: (salt: string) => Uint8Array;
+   /** The Hash message the peer sent. */
+   hash: { salt: string; challenge: string };
+   /** Our ID shown on the peer. Default "web" (reference). */
+@@ -82,13 +84,22 @@
+ export function buildLoginRequest(p: LoginParams): Message {
+   if (p.peerId === "")
+     throw new SessionError("INVALID_ARGUMENT", "peerId is empty");
++  let password: Uint8Array;
++  if (p.fileTransfer && p.fileKey) {
++    const key = p.fileKey(p.hash.salt);
++    if (key.length !== 32) throw new SessionError("INVALID_ARGUMENT");
++    // Same proof as hashPassword, using the new channel's challenge.
++    password = hashPasswordSalted(key, p.hash.challenge);
++  } else {
++    password = p.password ? hashPassword(p.password, p.hash.salt, p.hash.challenge) : new Uint8Array();
++  }
+   return create(MessageSchema, {
+     union: {
+       case: "loginRequest",
+       value: create(LoginRequestSchema, {
+         username: p.peerId,
+         // Empty proof requests interactive approval on the remote desktop.
+-        password: p.password ? hashPassword(p.password, p.hash.salt, p.hash.challenge) : new Uint8Array(),
++        password,
+         myId: p.myId ?? "web",
+         myName: p.myName ?? "web",
+         myPlatform: p.myPlatform ?? "Web",
+@@ -149,6 +160,8 @@
+ const MAX_PENDING = 256;
+
+ export interface LoginResult {
++  /** Public salt only. Never export a credential on the login result. */
++  passwordSalt?: string;
+   /** The successful LoginResponse (peer_info set). */
+   response: LoginResponse;
+   peerInfo: PeerInfo;
+@@ -190,6 +203,7 @@
+   const timeoutMs = opts.timeoutMs ?? DEFAULT_LOGIN_TIMEOUT_MS;
+   let deadline = Date.now() + timeoutMs;
+   let waiting = false;
++  let passwordSalt: string | undefined;
+   const pending: Message[] = [];
+   let keepalivesAnswered = 0;
+   try {
+@@ -208,6 +222,7 @@
+       const u = msg.union;
+       switch (u.case) {
+         case "hash":
++          if (opts.password && !opts.fileTransfer) passwordSalt = u.value.salt;
+           // connection.ts:239-244
+           secure.send(
+             encodeMessage(
+@@ -248,6 +263,7 @@
+           }
+           if (r.union.case === "peerInfo")
+             return {
++              passwordSalt: waiting ? undefined : passwordSalt,
+               response: r,
+               peerInfo: r.union.value,
+               pending,
+--- a/core/test/stub-peer.ts
++++ b/core/test/stub-peer.ts
+@@ -89,6 +89,9 @@
+ }
+
+ export interface StubPeerOptions {
++  /** Tests may share one peer identity across independent encrypted channels. */
++  signingSeed?: Uint8Array;
++  challenge?: string;
+   peerId?: string;
+   displays?: number;
+   /** Called with each decrypted LoginRequest; `reply` sends an encrypted Message to the client. */
+@@ -129,7 +132,9 @@
+ export function makeStubWorld(o: StubPeerOptions = {}): StubWorld {
+   const peerId = o.peerId ?? "123456789";
+   const hbbs = nacl.sign.keyPair();
+-  const peerSign = nacl.sign.keyPair();
++  const peerSign = o.signingSeed
++    ? nacl.sign.keyPair.fromSeed(o.signingSeed)
++    : nacl.sign.keyPair();
+   const peerBox = nacl.box.keyPair();
+   const serverKey = b64(hbbs.publicKey);
+   const signedIdPk = (id: string, pk: Uint8Array, key: Uint8Array) =>
+@@ -228,7 +233,7 @@
+         create(MessageSchema, {
+           union: {
+             case: "hash",
+-            value: create(HashSchema, { salt: "SALT", challenge: "CHAL" }),
++            value: create(HashSchema, { salt: "SALT", challenge: o.challenge ?? "CHAL" }),
+           },
+         }),
+       );

@@ -26,7 +26,7 @@ mkdirSync(dir, { recursive: true });
 const mobile = nested
   .replace('data-public-demo>', 'data-public-demo data-app="mobile" class="app-loading">')
   .replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"')
-  .replace('control.js?v=', 'control.js?v=mobile9-')
+  .replace('control.js?v=', 'control.js?v=mobile11-')
   // Declare the phone resources before the shared controller.
   .replace('<script type="module"', `<link rel="manifest" href="./app.webmanifest">
   <link rel="apple-touch-icon" href="./touch.png">
@@ -43,8 +43,9 @@ const mobile = nested
     } catch {}
   </script>
   <link rel="stylesheet" data-theme href="./home.css?v=8">
+  <link rel="stylesheet" data-handset href="./handset.css?v=1">
   <link rel="stylesheet" media="(min-width: 600px) and (min-height: 561px)" href="./tablet.css?v=1">
-  <link rel="modulepreload" data-home href="./home.mjs?v=8">
+  <link rel="modulepreload" data-home href="./home.mjs?v=9">
   <script type="module"`);
 writeFileSync(dir + '/index.html', mobile);
 writeFileSync(dir + '/app.webmanifest', JSON.stringify({
@@ -58,6 +59,6 @@ writeFileSync(dir + '/app.webmanifest', JSON.stringify({
     { src: './maskable.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
   ],
 }, null, 2));
-for (const file of ['home.mjs', 'mobile-ui.mjs', 'home.css', 'tablet.css', 'devices.svg', 'worker.js', 'touch.png', 'maskable.png', 'app-192.png']) {
+for (const file of ['home.mjs', 'mobile-ui.mjs', 'home.css', 'handset.css', 'tablet.css', 'devices.svg', 'worker.js', 'touch.png', 'maskable.png', 'app-192.png']) {
   copyFileSync('pwa/' + file, dir + '/' + file);
 }

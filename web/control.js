@@ -6,7 +6,9 @@ import {
   InputController,
   VideoStream,
   WorkerVideoSink,
+  create, MessageSchema, PermissionInfo_Permission as Permission,
   connectSession,
+  hashPasswordSalted,
   connectWs,
   decodingMessage,
   probeDecoders,
@@ -22,6 +24,9 @@ import { InputFlow } from './input-flow.mjs';
 import { desktopBar, fitDesktopMenu } from './session-bars.mjs';
 import { connectionError } from './connection-errors.mjs';
 import { retireDesktopWorker, setupMobileInstall } from './install.mjs';
+import { actionsText } from './handset-actions.mjs';
+import { fileAccess } from './handset-access.mjs';
+import { openTransfer } from './handset-files.mjs';
 import { isPhone, mountPhoneSession } from './mobile-session.mjs';
 import { I18N } from './controller-i18n.mjs';
 import { buildPublicConnection, buildCustomConnection, loadGateway, serverPreferences } from './connection-config.mjs';
@@ -38,6 +43,11 @@ document.documentElement.dataset.controller = 'ready';
 const LANG_KEY = 'yoridesk-lang';
 const SITE_LANG_KEY = 'yoridesk_lang'; // Shared with the website in the hosted build.
 const app = document.documentElement.dataset.app;
+let handset = false;
+const peerPermissions = new Map([
+  [Permission.Keyboard, 'keyboardDenied'], [Permission.Restart, 'restartDenied'],
+  [Permission.Clipboard, 'clipboardDenied'], [Permission.File, 'fileDenied'],
+]);
 // Keep the original desktop preferences. Separate the phone's device list and gateway.
 const storagePrefix = app === 'mobile' ? 'yoridesk-mobile-' : 'yoridesk-web-';
 const RECENT_KEY = storagePrefix + 'recent';
@@ -457,6 +467,19 @@ async function resolveConnection() {
   return loadGateway();
 }
 
+function transfer(peerId, run) {
+  if (!handset || (run && (current !== run || run.fileDenied || run.viewOnly || run.keyboardDenied || run.offline))) return;
+  if (isPublicDemo && onPublicRoute() && (!account || expiredLogin())) {
+    showToast(t('signInFirst'));
+    return;
+  }
+  const close = openTransfer({
+    peerId, lang, t, formatDeviceId, resolveConnection, formatErrorMessage,
+    access: run?.fileAccess, myId: run?.myId,
+  });
+  if (run) run.closeFiles = close;
+}
+
 function formatErrorMessage(error) {
   if (['invalidKey', 'invalidGateway'].includes(error?.message)) return t(error.message);
   return t(connectionError(error));
@@ -613,6 +636,7 @@ function dockEndButton(inSession) {
 function finish(run, message, tone = 'idle') {
   if (current !== run) return;
   clearTimeout(run.pathTimer);
+  run.fileAccess?.dispose();
   run.phone?.dispose();
   run.disposeBar?.();
   current = undefined;
@@ -689,7 +713,7 @@ window.addEventListener('online', () => {
   if (!run?.session || !run.offline) return;
   run.offline = false;
   run.phone?.networkOffline(false);
-  run.input?.setEnabled(true);
+  if (!run.handset) run.input?.setEnabled(true);
   refreshPath(run);
   if (!run.needsRefresh) showToast(t('statusResuming'));
 });
@@ -909,6 +933,7 @@ get('clip-copy-local')?.addEventListener('click', async () => {
 });
 
 get('clip-paste-send')?.addEventListener('click', () => {
+  if (current?.clipboardDenied || current?.viewOnly || current?.keyboardDenied) return;
   if (current?.offline) return showToast(t('statusOffline'));
   const input = get('clip-send-text');
   const text = input?.value || '';
@@ -970,7 +995,7 @@ form.onsubmit = async event => {
     return;
   }
   const peerId = deviceInput.value.replace(/\s+/g, '');
-  const password = passwordInput.value.trim();
+  let password = passwordInput.value.trim();
   if (!/^\d{6,16}$/.test(peerId)) {
     setStatus(t('errInvalidId'), 'error');
     return;
@@ -981,7 +1006,7 @@ form.onsubmit = async event => {
   }
 
   const run = {
-    publicRoute: onPublicRoute(),
+    handset, publicRoute: onPublicRoute(),
     peerId,
     sockets: new Set(),
     muted: false,
@@ -1100,6 +1125,14 @@ form.onsubmit = async event => {
       run.audio?.onEvent(evt);
       if (evt.type !== 'message') return;
       const msg = evt.message;
+      if (handset && msg.union.case === 'misc' && msg.union.value.union.case === 'permissionInfo') {
+        const { permission, enabled } = msg.union.value.union.value;
+        const key = peerPermissions.get(permission);
+        if (key) {
+          run[key] = !enabled;
+          run.phone?.permissions();
+        }
+      }
       if (msg.union.case === 'testDelay' && !msg.union.value.fromClient) {
         run.live.network.add(msg.union.value.lastDelay, msg.union.value.targetBitrate);
         updateStatsText(run);
@@ -1112,13 +1145,14 @@ form.onsubmit = async event => {
       }
     };
 
+    run.myId = config.myId ?? crypto.randomUUID();
     const result = await connectSession({
       idServer: config.idServer,
       serverKey: config.serverKey,
       peerId,
       password,
       timeouts: password ? undefined : { loginMs: 180000 },
-      myId: config.myId ?? crypto.randomUUID(),
+      myId: run.myId,
       token: config.token,
       myName: 'YoriDesk Web',
       myPlatform: 'Web',
@@ -1155,6 +1189,13 @@ form.onsubmit = async event => {
     }
 
     run.session = session;
+    // Only a successful code login can authorize another challenge. A manual
+    // approval cannot be silently converted to a password-based grant.
+    const salt = result.login.passwordSalt;
+    if (handset && password && salt !== undefined && !result.login.waitedForApproval) {
+      run.fileAccess = fileAccess(run, result.peerSignPk, salt, hashPasswordSalted(password, salt));
+    }
+    password = '';
     if (run.publicRoute && account?.saveId) loginStore.touch(account);
     run.video.attach(session);
     run.audio?.attach(session);
@@ -1191,7 +1232,16 @@ form.onsubmit = async event => {
     updateFitButton();
     updateAudioButton();
     if (phone) {
+      run.windows = /windows/i.test(session.peerInfo.platform);
+      run.mac = /mac|darwin/i.test(session.peerInfo.platform);
       run.phone = mountPhoneSession(run, { lang, t, setDrawer, closePopovers,
+        openFiles: () => transfer(peerId, run), toast: showToast,
+        restart() {
+          if (current !== run || run.offline || run.keyboardDenied || run.viewOnly || run.restartDenied) return;
+          session.send(create(MessageSchema, { union: { case: 'misc', value: {
+            union: { case: 'restartRemoteDevice', value: true },
+          } } }));
+        },
         startPad: phoneHome?.trackpad(), attachGrip: phoneHome?.attachGrip,
         disconnect: () => finish(run, t('statusEnded'), 'idle') });
     } else run.disposeBar = desktopBar(get('session-stage'));
@@ -1202,7 +1252,8 @@ form.onsubmit = async event => {
 
     session.closed.then(({ kind }) => {
       const [key, tone] = closeStatus(kind);
-      finish(run, t(key), tone);
+      if (run.restartSent) finish(run, (actionsText[lang] || actionsText.en).reconnect);
+      else finish(run, t(key), tone);
     });
   } catch (error) {
     audioPlayer?.close?.();
@@ -1231,14 +1282,17 @@ if (app === 'mobile') {
       }
     } else loginStore.clear();
   }
+  const phoneStyles = document.querySelector('link[data-handset]');
   const entry = document.querySelector('link[data-home]');
   const theme = document.querySelector('link[data-theme]');
   // WebKit can run this module while the phone stylesheet is still loading.
   // A missing stylesheet can also produce a sheet with zero rules.
   const themeReady = () => theme?.sheet?.cssRules?.length > 0;
-  if (theme && !themeReady() && document.readyState !== 'complete') {
+  if (theme && (!themeReady() || !phoneStyles?.sheet) && document.readyState !== 'complete') {
     await new Promise(resolve => window.addEventListener('load', resolve, { once: true }));
   }
+  // If phone-only CSS fails to load, retain the original functional mobile controls.
+  handset = document.documentElement.dataset.tablet !== 'true' && !!phoneStyles?.sheet?.cssRules?.length;
   if (entry && themeReady()) {
     const module = await import(entry.href).catch(() => null);
     if (module) {
@@ -1252,6 +1306,8 @@ if (app === 'mobile') {
           } catch { return false; }
         },
         renderServerPanel, maskCode,
+        filesLabel: handset ? (actionsText[lang] || actionsText.en).files : null,
+        openFiles: id => transfer(id),
       });
     }
   }

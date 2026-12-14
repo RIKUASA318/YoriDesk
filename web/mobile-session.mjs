@@ -1,3 +1,5 @@
+import { keyboardDeck } from './handset-keys.mjs';
+import { actionsText, mountHandsetActions } from './handset-actions.mjs';
 import { attachKeyboard } from './phone-keyboard.mjs';
 import { phoneBar, movableBar } from './session-bars.mjs';
 import { mountTouch } from './mobile-touch.mjs';
@@ -50,6 +52,12 @@ const labels = {
 };
 
 const paths = {
+  desktop: 'M4 4h16q2 0 2 2v10H2V6q0-2 2-2ZM8 20h8m-4-4v4',
+  tasks: 'M3 4h13v11H3zM8 18v2h13V9h-2',
+  files: 'M3 6h7l2 2h9v12H3ZM7 13h10m-3-3 3 3-3 3',
+  view: 'M2 12q10-16 20 0-10 16-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
+  power: 'M12 2v10M6 5a9 9 0 1 0 12 0',
+  end: 'M9 4H4v16h5M9 12h12m-5-5 5 5-5 5',
   dock: 'M8 3h8m-7 0v6l-4 5h14l-4-5V3m-3 11v7',
   keyboard: 'M4 5h16q2 0 2 2v10q0 2-2 2H4q-2 0-2-2V7q0-2 2-2z M6 9h.2M10 9h.2M14 9h.2M18 9h.2M6 12h.2M10 12h.2M14 12h.2M18 12h.2M8 15.5h8',
   tools: 'M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h6v6h-6z',
@@ -85,10 +93,13 @@ function zoomIllustration(fill) {
   </svg>`;
 }
 
-export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disconnect, startPad = false, attachGrip }) {
-  const text = labels[lang] || labels.en;
+export function mountPhoneSession(run, {
+  lang, t, setDrawer, closePopovers, disconnect, startPad = false, attachGrip, openFiles, restart, toast: notify,
+}) {
+  const text = { ...(labels[lang] || labels.en), ...(actionsText[lang] || actionsText.en) };
   const get = id => document.getElementById(id);
   const stage = get('session-stage');
+  stage.classList.toggle('handset', !!run.handset);
   const standalone = document.documentElement.classList.contains('app-standalone');
   const bar = stage.querySelector('.session-bar');
   const menu = bar.querySelector('.session-center');
@@ -149,7 +160,9 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   bar.querySelector('.session-left').append(status);
   const actions = document.createElement('div');
   actions.className = 'phone-actions';
-  actions.innerHTML = button('keyboard') + button('tools') + button('hide');
+  const quick = run.handset && (run.windows || run.mac)
+    ? (run.windows ? button('desktop') : '') + button('tasks') : '';
+  actions.innerHTML = button('keyboard') + quick + button('tools') + button('hide');
   if (attachGrip) actions.insertAdjacentHTML('afterbegin', button('dock'));
   end.before(actions);
   const dockBar = attachGrip ? movableBar(stage, bar, get('phone-dock'), signal) : null;
@@ -256,32 +269,41 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   get('fit-btn').textContent = text.zoom;
   move(get('quality-menu'), content);
   move(get('keys-menu'), content);
-  const shortcuts = document.createElement('div');
-  shortcuts.className = 'phone-shortcuts';
-  for (const key of ['A', 'C', 'V', 'Z']) {
-    const shortcut = document.createElement('button');
-    shortcut.className = 'tb-menu-item';
-    shortcut.dataset.keyAction = 'Key' + key;
-    shortcut.textContent = 'Ctrl + ' + key;
-    shortcuts.append(shortcut);
+  if (!run.handset) {
+    const shortcuts = document.createElement('div');
+    shortcuts.className = 'phone-shortcuts';
+    for (const key of ['A', 'C', 'V', 'Z']) {
+      const shortcut = document.createElement('button');
+      shortcut.className = 'tb-menu-item';
+      shortcut.dataset.keyAction = 'Key' + key;
+      shortcut.textContent = 'Ctrl + ' + key;
+      shortcuts.append(shortcut);
+    }
+    get('keys-menu').querySelector('.tb-popover-title').after(shortcuts);
+    restore.push(() => shortcuts.remove());
   }
-  get('keys-menu').querySelector('.tb-popover-title').after(shortcuts);
-  restore.push(() => shortcuts.remove());
   move(get('side-drawer'), content);
-  for (const el of menu.querySelectorAll('.tb-btn')) {
-    const name = el.id.split('-')[0];
-    el.style.setProperty('--phone-icon', `url("data:image/svg+xml,${encodeURIComponent(icon(name))}")`);
+  function decorateButtons() {
+    for (const el of menu.querySelectorAll('.tb-btn')) {
+      const name = el.id.split('-')[0];
+      el.style.setProperty('--phone-icon', `url("data:image/svg+xml,${encodeURIComponent(icon(name))}")`);
+    }
   }
   get('fs-btn').hidden = !document.fullscreenEnabled || !stage.requestFullscreen;
 
   const resetKeyboard = attachKeyboard(keyboard, run.input, text, signal);
+  const deck = run.handset ? keyboardDeck(keyboard, run, lang, signal, size) : null;
   function showKeyboard(open) {
     const wasOpen = !keyboard.hidden;
     keyboard.hidden = !open;
     stage.classList.toggle('typing', open);
     get('phone-keyboard').setAttribute('aria-expanded', String(open));
-    if (open) { dockBar?.(); field.focus({ preventScroll: true }); }
-    else {
+    if (open) {
+      dockBar?.();
+      if (deck) deck.open();
+      else field.focus({ preventScroll: true });
+    } else {
+      deck?.close();
       field.blur();
       resetKeyboard();
       if (wasOpen) focusScreen();
@@ -296,7 +318,8 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
   });
 
   function panel(view) {
-    const titles = { tools: text.tools, zoom: text.zoom, quality: t('tbQuality'), keys: t('tbKeys'), clip: t('tbClip') };
+    const titles = { power: text.power, tools: text.tools, zoom: text.zoom, quality: t('tbQuality'), keys: t('tbKeys'), clip: t('tbClip') };
+    if (extra) extra.options.hidden = view !== 'power';
     home.hidden = view !== 'tools';
     zoom.hidden = view !== 'zoom';
     get('phone-back').hidden = view === 'tools';
@@ -387,8 +410,16 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     touch.setZoom(scale);
     dismiss();
   });
+  if (run.handset) {
+    move(end, menu);
+    get('fs-btn').before(end);
+  }
+  const extra = run.handset && mountHandsetActions({
+    run, text, menu, content, restore, on, panel, dismiss, openFiles, restart, toast: notify, showKeyboard, touch,
+  });
+  decorateButtons();
   return {
-    ...touch, panel,
+    ...touch, panel, permissions: extra?.permissions,
     resize() {
       layoutDisplay();
       touch.resize();
@@ -400,6 +431,12 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
         if (dialog.open) dismiss();
         stage.classList.remove('bar-hidden');
       }
+      if (extra) {
+        actions.hidden = value;
+        if (value) bar.querySelector('.session-right').append(end);
+        else menu.insertBefore(end, get('fs-btn'));
+        extra.permissions();
+      }
       screen.inert = value;
       actions.inert = value;
       zoom.inert = value;
@@ -407,6 +444,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
       offline.hidden = !value;
     },
     confirmEnd() {
+      if (dialog.open) dismiss();
       showKeyboard(false);
       confirm.showModal();
     },
@@ -420,6 +458,7 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
     dispose() {
       if (dialog.open) dismiss();
       if (confirm.open) confirm.close();
+      run.closeFiles?.();
       lifetime.abort();
       screen.inert = false;
       offline.remove();
@@ -428,11 +467,12 @@ export function mountPhoneSession(run, { lang, t, setDrawer, closePopovers, disc
       for (const undo of restore.reverse()) undo();
       for (const el of menu.querySelectorAll('.tb-btn')) el.style.removeProperty('--phone-icon');
       get('fs-btn').hidden = false;
+      end.style.removeProperty('--phone-icon');
       end.removeAttribute('aria-label');
       controls.remove();
       actions.remove();
       status.remove();
-      stage.classList.remove('typing', 'bar-hidden', 'short-viewport', 'right-cutout');
+      stage.classList.remove('typing', 'bar-hidden', 'short-viewport', 'right-cutout', 'handset', 'watching');
       stage.style.removeProperty('--peer-ratio');
       document.body.classList.remove('phone-session');
       for (const key of ['width', 'height', 'top', 'left']) document.body.style.removeProperty('--phone-' + key);

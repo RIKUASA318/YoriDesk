@@ -1,4 +1,5 @@
 // Bundled by build.sh against the patched sources. No external connections.
+import './handset-check.mjs';
 import assert from 'node:assert/strict';
 import { setImmediate } from 'node:timers/promises';
 import { makeStubWorld, peerInfoResponse } from './.build/ferry/core/test/stub-peer';

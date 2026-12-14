@@ -15,6 +15,7 @@ const copy = {
     operation: '默认操控方式', touch: '触摸', pad: '触控板', language: '语言', help: '使用帮助', about: '关于 YoriDesk',
     general: '通用', privacy: '本机记录', controlHint: '下次连接时生效。连接中也可以随时从控制工具切换。',
     codeHelp: '在对方电脑打开 YoriDesk，在「开始协助」中查看设备码。请先核对设备，再输入验证码或让对方确认。',
+    keyboard: '手机键盘', keyboardHelp: '点键盘图标可切换输入法、快捷键和电脑键盘。在电脑键盘上左右滑动可切换字母键和功能键。先点 Ctrl 等组合键，再点字母。点锁形图标可连续使用组合键。',
     touchHelp: '轻点单击，长按右键，双指滑动滚屏。放大后双指移动画面，滑动右侧滚轮滚屏。',
     padHelp: '单指滑动移动鼠标，轻点单击，长按右键，长按再移动可拖拽。双指滑动滚屏。',
     zoom: '画面缩放', zoomHelp: '双指捏合可自由缩放。点「控制工具」里的「画面缩放」可选择固定倍率。「适应」显示完整桌面，「铺满」填满可用区域，部分画面可能超出屏幕。',
@@ -34,6 +35,7 @@ const copy = {
     operation: 'Default input', touch: 'Touch', pad: 'Trackpad', language: 'Language', help: 'Help', about: 'About YoriDesk',
     general: 'General', privacy: 'On this device', controlHint: 'Applies to new sessions. You can change this from the controls at any time.',
     codeHelp: 'Find the ID in the YoriDesk assistance screen on the computer. Verify the device, then enter its code or ask the other person to approve.',
+    keyboard: 'Phone keyboard', keyboardHelp: 'Tap the keyboard icon for typing, shortcuts or PC keys. Swipe between letters and function keys. Choose a modifier before a letter. Tap the lock to keep modifiers selected.',
     touchHelp: 'Tap to click, hold to right-click. Scroll with two fingers. When zoomed in, pan with two fingers and scroll with the wheel on the right.',
     padHelp: 'Slide one finger to move, tap to click, hold to right-click or hold and slide to drag. Scroll with two fingers.',
     zoom: 'Zoom', zoomHelp: 'Pinch to zoom, or open Zoom in Controls to choose a preset. Fit shows the entire desktop. Fill covers the available space and may crop the edges.',
@@ -53,6 +55,7 @@ const copy = {
     operation: '操作モード', touch: 'タッチ', pad: 'トラックパッド', language: '言語', help: '使い方', about: 'YoriDesk について',
     general: '一般', privacy: 'この端末', controlHint: '次の接続から適用されます。接続中もツールから変更できます。',
     codeHelp: '相手のパソコンで YoriDesk の接続画面を開き、デバイス ID を確認してください。認証コードを入力するか、相手に承認を依頼してください。',
+    keyboard: 'キーボード', keyboardHelp: 'キーボードアイコンで文字入力、ショートカット、PC キーを切り替えます。スワイプで英数字と機能キーを切り替え、修飾キーは文字の前に選択します。鍵で固定できます。',
     touchHelp: 'タップでクリック、長押しで右クリック。ピンチで拡大後は 2 本指で移動し、右のホイールでスクロール。',
     padHelp: '指を滑らせて移動、タップでクリック、長押しで右クリック、長押しして移動でドラッグ。2 本指でスクロール。',
     zoom: '画面のズーム', zoomHelp: 'ピンチ操作で拡大・縮小できます。「操作ツール」の「画面のズーム」で倍率を選べます。「全体表示」ではデスクトップ全体が表示され、「画面いっぱい」では端が隠れる場合があります。',
@@ -117,7 +120,7 @@ function attachGrip(grip, sheet, dismiss) {
   grip.onlostpointercapture = () => { sheet.style.translate = ''; };
 }
 
-export function mountHome({ t, lang, installed, formatDeviceId, pastedDeviceId, loadRecent, removeRecent, setStatus, renderServerPanel, maskCode }) {
+export function mountHome({ t, lang, filesLabel, openFiles, installed, formatDeviceId, pastedDeviceId, loadRecent, removeRecent, setStatus, renderServerPanel, maskCode }) {
   const tr = key => copy[lang][key] || mobileWord(lang, key) || t(key);
   const text = key => `<span data-copy="${key}"></span>`;
   const row = (id, key = id) => `<button type="button" class="app-row" data-open="${id}">
@@ -202,6 +205,7 @@ export function mountHome({ t, lang, installed, formatDeviceId, pastedDeviceId, 
         ${heading('num')}<p>${text('codeHelp')}</p>
         ${heading('touch')}<p>${text('touchHelp')}</p>
         ${heading('pad')}<p>${text('padHelp')}</p><p>${text('gestures')}</p>
+        ${filesLabel ? heading('keyboard') + '<p>' + text('keyboardHelp') + '</p>' : ''}
         ${heading('zoom')}<p>${text('zoomHelp')}</p>
       </section>
       <section data-panel="about"><div class="app-about"><img src="./touch.png" width="60" height="60" alt="">YoriDesk Mobile</div></section>
@@ -212,6 +216,7 @@ export function mountHome({ t, lang, installed, formatDeviceId, pastedDeviceId, 
           <label class="field">${text('alias')}<input type="text" id="app-name" maxlength="32"></label>
           <small>${text('local')}</small>
           <button class="btn btn-primary" type="submit">${text('save')}</button>
+          ${filesLabel ? '<button class="btn btn-soft" type="button" id="app-files"></button>' : ''}
           <button class="app-remove" type="button" id="app-forget-one">${text('forget')}</button>
           <button class="app-remove" type="button" id="app-remove">${text('remove')}</button>
         </form>
@@ -403,6 +408,12 @@ export function mountHome({ t, lang, installed, formatDeviceId, pastedDeviceId, 
     idInput.value = formatDeviceId(id);
     idInput.readOnly = !!id;
     nameInput.value = favorites.get(id) || '';
+    if (filesLabel) {
+      const files = byId('app-files');
+      files.hidden = !id;
+      files.textContent = filesLabel;
+      files.onclick = () => { dismiss(); openFiles(id); };
+    }
     byId('app-remove').hidden = !saved;
     byId('app-forget-one').hidden = !loadRecent().includes(id);
     byId('app-forget-one').onclick = () => forget(id);

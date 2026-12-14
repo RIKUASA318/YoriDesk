@@ -13,8 +13,9 @@ if [ ! -d .build/ferry/.git ]; then
 fi
 test "$(git -C .build/ferry rev-parse HEAD)" = "$ref"
 core=.build/ferry/core
-git -C .build/ferry restore core/src/session/{login,connect}.ts core/src/audio/player.ts core/src/video/{stream,pipeline,worker}.ts core/test/session.test.ts
+git -C .build/ferry restore core/src/session/{login,connect}.ts core/src/audio/player.ts core/src/video/{stream,pipeline,worker}.ts core/test/session.test.ts core/test/stub-peer.ts
 git -C .build/ferry apply ../../approval.patch ../../audio.patch ../../streaming.patch
+git -C .build/ferry apply ../../file-access.patch
 npm ci --prefix "$core" --ignore-scripts --no-audit --no-fund
 npm test --prefix "$core" -- session.test.ts video-stream.test.ts quality.test.ts
 esbuild="$core/node_modules/.bin/esbuild"

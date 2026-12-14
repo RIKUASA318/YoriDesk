@@ -26,7 +26,7 @@ test('desktop Web Control has no installer and only mobile ships a PWA', t => {
   assert.doesNotMatch(web, /Setup\.exe|client-download|install-entry/i);
   assert.match(web, /class="brand-link" href="\.\.\/\.\.\/index\.html"/);
   assert.match(web, /class="lang-switcher"/);
-  assert.doesNotMatch(web, /rel="manifest"|apple-touch-icon|mobile-web-app|home\.mjs|home\.css|tablet\.css|app-loading|viewport-fit=cover/);
+  assert.doesNotMatch(web, /rel="manifest"|apple-touch-icon|mobile-web-app|home\.mjs|home\.css|handset\.css|tablet\.css|app-loading|viewport-fit=cover/);
 
   const dir = join(dist, 'mobile');
   const page = readFileSync(join(dir, 'index.html'), 'utf8');
@@ -37,11 +37,12 @@ test('desktop Web Control has no installer and only mobile ships a PWA', t => {
   }
   assert.match(page, /viewport-fit=cover/);
   assert.match(page, /data-home href="\.\/home\.mjs\?/);
+  assert.match(page, /href="\.\/handset\.css\?/);
   assert.match(page, /data-theme href="\.\/home\.css\?/);
   assert.match(page, /media="\(min-width: 600px\) and \(min-height: 561px\)" href="\.\/tablet\.css\?/);
   assert.ok(page.indexOf('data-theme href=') < page.indexOf('src="../control.js?'),
     'declare the mobile theme before the controller');
-  for (const file of ['home.mjs', 'mobile-ui.mjs', 'home.css', 'tablet.css', 'devices.svg']) {
+  for (const file of ['home.mjs', 'mobile-ui.mjs', 'home.css', 'handset.css', 'tablet.css', 'devices.svg']) {
     assert.deepEqual(readFileSync(join(dir, file)), readFileSync(new URL('pwa/' + file, import.meta.url)));
   }
   assert.equal(manifest.display, 'standalone');

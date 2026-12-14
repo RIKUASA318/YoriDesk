@@ -14,7 +14,7 @@ test('fit and pan keep the desktop in view in both orientations', () => {
     { width: 640, height: 360, scale: 6, x: -1520, y: 900 });
 });
 
-function session(t, display = geometry) {
+function session(t, display = geometry, handset = false) {
   let resize;
   for (const key of ['window', 'document', 'ResizeObserver']) {
     t.after(() => { delete globalThis[key]; });
@@ -41,7 +41,7 @@ function session(t, display = geometry) {
     scroll: (x, y) => sent.push(['scroll', x, y]),
   };
   screen.style = {};
-  const phone = mountTouch({ canvas: screen, input, geometry: display }, screen, abort.signal, (scale, margin, fill) => {
+  const phone = mountTouch({ canvas: screen, input, geometry: display, handset }, screen, abort.signal, (scale, margin, fill) => {
     zoom = scale;
     filling = fill;
   });
@@ -271,4 +271,19 @@ test('fixed presets replace fill and retain their ratios when rotating a trackpa
     assert.ok(!filling());
   }
   assert.deepEqual(sent, []);
+});
+
+test('full-height phone keeps taskbar taps but discards home swipes before a remote drag', t => {
+  const { view, resize, emit, sent } = session(t, geometry, true);
+  window.innerHeight = 440;
+  Object.assign(view, { width: 810, height: 440 });
+  resize();
+  emit('start', [[401, 436]]);
+  emit('move', [[402, 428]]);
+  emit('move', [[403, 396]]);
+  emit('end', []);
+  assert.deepEqual(sent, []);
+  emit('start', [[401, 436]]);
+  emit('end', [], 100);
+  assert.deepEqual(sent, [['down', 0], ['up', 0]]);
 });

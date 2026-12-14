@@ -172,7 +172,11 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
     view = screen.getBoundingClientRect();
     if (e.touches.length === 1 && (pad || e.target === canvas)) {
       const at = point(e.touches[0]);
-      single = { at, last: at, finger: at, time: e.timeStamp, movedAt: e.timeStamp, prior };
+      // The image can reach the iPhone home indicator. Taps still reach
+      // the taskbar, but an upward system swipe must not start a drag.
+      const bottomEdge = run.handset && view.width > view.height &&
+        view.top + view.height >= window.innerHeight - 1 && at.clientY >= window.innerHeight - 16;
+      single = { at, last: at, finger: at, time: e.timeStamp, movedAt: e.timeStamp, prior, bottomEdge };
     } else if (e.touches.length === 2) {
       const origin = fingers(e.touches);
       pair = { origin, last: origin, initial: image, time: e.timeStamp };
@@ -212,6 +216,10 @@ export function mountTouch(run, screen, signal, onZoom, onCursor = () => {}) {
       pair.last = next;
     } else if (single && e.touches.length === 1) {
       const at = point(e.touches[0]);
+      if (single.bottomEdge && !single.drag && !single.moved) {
+        const rise = single.at.clientY - at.clientY;
+        if (rise > 3 && rise > Math.abs(single.at.clientX - at.clientX)) return cancel();
+      }
       if (pad) {
         if (!single.moved) {
           const threshold = e.timeStamp - single.time >= 350 ? 7 : 4;
