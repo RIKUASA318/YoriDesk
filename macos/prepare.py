@@ -44,7 +44,7 @@ def configure_runner(root):
 
 def prepare(root, build):
     subprocess.run([sys.executable, PROJECT / 'updater/integrate.py', root, str(build)], check=True)
-    for patch in (MAC / 'native.patch', MAC / 'desktop.patch',
+    for patch in (MAC / 'native.patch', MAC / 'desktop.patch', MAC / 'renderer.patch',
                   root / '.github/patches/flutter_3.44_pubspec.lock.diff'):
         subprocess.run(['git', 'apply', patch], cwd=root, check=True)
 

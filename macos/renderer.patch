@@ -1,0 +1,34 @@
+--- a/src/ui_interface.rs
++++ b/src/ui_interface.rs
+@@ -193,9 +193,12 @@
+     #[cfg(target_os = "ios")]
+     return false;
+
+-    #[cfg(target_os = "macos")]
+-    return cfg!(feature = "flutter")
+-        && LocalConfig::get_option(keys::OPTION_TEXTURE_RENDER) == "Y";
++    #[cfg(all(target_os = "macos", feature = "flutter"))]
++    return LocalConfig::get_option(keys::OPTION_TEXTURE_RENDER) != "N"
++        && crate::flutter::mac_texture_available();
++
++    #[cfg(all(target_os = "macos", not(feature = "flutter")))]
++    return false;
+
+     #[cfg(target_os = "linux")]
+     return cfg!(feature = "flutter")
+--- a/src/flutter.rs
++++ b/src/flutter.rs
+@@ -316,6 +316,13 @@
+     on_rgba_func: Option<Symbol<'static, FlutterRgbaRendererPluginOnRgba>>,
+     #[cfg(feature = "vram")]
+     on_texture_func: Option<Symbol<'static, FlutterGpuTextureRendererPluginCApiSetTexture>>,
++}
++
++// Older or incomplete plugin bundles must keep the software frame path.
++#[cfg(target_os = "macos")]
++pub(crate) fn mac_texture_available() -> bool {
++    static AVAILABLE: std::sync::OnceLock<bool> = std::sync::OnceLock::new();
++    *AVAILABLE.get_or_init(|| VideoRenderer::default().on_rgba_func.is_some())
+ }
+
+ impl Default for VideoRenderer {

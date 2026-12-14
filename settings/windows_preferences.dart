@@ -394,6 +394,21 @@ class _WindowsDisplayOptionsState extends State<_WindowsDisplayOptions> {
     const cursor = kOptionShowRemoteCursor;
     const hardware = kOptionEnableHwcodec;
     return Column(children: [
+      if (isMacOS)
+        _SettingRow(
+            ReachSettingIcon.gpu,
+            'Use texture rendering',
+            _settingSwitch(
+                'Use texture rendering',
+                bind.mainGetUseTextureRender(),
+                isOptionFixed(kOptionTextureRender)
+                    ? null
+                    : (on) async {
+                        await bind.mainSetLocalOption(
+                            key: kOptionTextureRender, value: on ? 'Y' : 'N');
+                        if (mounted) setState(() {});
+                      }),
+            detail: 'texture_render_tip'),
       if (bind.mainHasHwcodec() || bind.mainHasVram())
         _SettingRow(
             ReachSettingIcon.gpu,

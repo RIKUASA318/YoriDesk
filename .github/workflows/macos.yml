@@ -172,6 +172,19 @@ jobs:
             cp "$RUNNER_TEMP/yori-core/"* target/release/
           fi
           bash yori/macos/package.sh "${{ github.run_number }}"
+      - uses: actions/setup-python@a26af69be951a213d495a4c3e4e4022e16d87065
+        with:
+          python-version: '3.12'
+      - name: Verify local video, mouse input and visible feedback from the packaged app
+        timeout-minutes: 4
+        run: |
+          mkdir "$RUNNER_TEMP/mount"
+          hdiutil attach -readonly -nobrowse -mountpoint "$RUNNER_TEMP/mount" dist/*.dmg
+          ditto "$RUNNER_TEMP/mount/YoriDesk.app" "$RUNNER_TEMP/YoriDesk.app"
+          hdiutil detach "$RUNNER_TEMP/mount"
+          codesign --verify --deep --strict "$RUNNER_TEMP/YoriDesk.app"
+          python -m pip install -q --only-binary=:all: mss==10.1.0
+          python -u yori/ci/desktop/mac_feedback.py "$RUNNER_TEMP/YoriDesk.app/Contents/MacOS/YoriDesk"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
           name: YoriDesk-Mac-Apple-Silicon-Beta
