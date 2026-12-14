@@ -39,7 +39,9 @@ html.app-ready {
 .app-ready body:not(.in-session) {
   min-height: 100dvh;
   --fade: calc(env(safe-area-inset-top, 0px) + 12px);
-  background: linear-gradient(var(--top) var(--fade), transparent calc(var(--fade) + 126px)),
+  /* iOS samples a solid status bar color even when the dialog has a gradient. */
+  --status-fade: linear-gradient(var(--app-top) var(--fade), transparent calc(var(--fade) + 126px));
+  background: var(--status-fade),
     radial-gradient(ellipse 65% 240px at 100% 138px, var(--tint), transparent),
     linear-gradient(to bottom, var(--top), var(--bg) 370px);
 }
@@ -638,10 +640,12 @@ html[data-look=dark] .app-sheet #account-status.success { color: #68dcca; }
   margin: 0;
   padding: max(22px,env(safe-area-inset-top)) var(--edge) max(22px,var(--bottom));
   color: var(--ink);
-  background: radial-gradient(ellipse at top right, var(--tint), transparent 58%), linear-gradient(var(--top),var(--bg));
+  background: var(--status-fade),
+    radial-gradient(ellipse at top right, var(--tint), transparent 58%),
+    linear-gradient(var(--top), var(--bg)) var(--app-top);
 }
 .app-progress[open] { display: grid; place-items: safe center; }
-.app-progress::backdrop { background: var(--bg); }
+.app-progress::backdrop { background: var(--app-top); }
 .app-progress > div { max-width: 370px; }
 .app-progress h2 { font-size: 25px; margin: 40px 0 12px; }
 .app-progress strong { font-size: 22px; font-variant-numeric: tabular-nums; letter-spacing: .03em; }
