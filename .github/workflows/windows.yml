@@ -11,9 +11,9 @@ name: Build YoriDesk
   workflow_dispatch: {}
   workflow_call:
     inputs:
-      ui_only:
-        type: boolean
-        default: false
+      check_mode:
+        type: string
+        required: true
 permissions:
   contents: read
 env:
@@ -36,6 +36,8 @@ jobs:
         fetch-depth: 0
     - name: Check for committed credentials
       run: python3 security/scan.py history
+    - name: Test the Windows build script
+      run: python3 -B -m unittest ci.test_windows_build
     - name: Test code expiry, authentication defaults, frame pacing and network backoff
       run: |
         rustc --edition=2021 --test session/pacing.rs -o "$RUNNER_TEMP/reach-stream-tests"
@@ -176,7 +178,7 @@ jobs:
         python reach-source/updater/integrate.py . ${{ github.run_number }}
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - name: Compile and test the Windows updater
-      if: ${{ !inputs.ui_only }}
+      if: ${{ !inputs.check_mode }}
       run: |
         $fw = "$env:WINDIR\Microsoft.NET\Framework64\v4.0.30319"
         $reachVersion = (Get-Content reach-source/VERSION -Raw).Trim()
@@ -197,7 +199,7 @@ jobs:
         name: ${{ matrix.job.arch == 'aarch64' && 'bridge-artifact-flutter-3.44' || 'bridge-artifact' }}
         path: ./
     - name: Install LLVM and Clang
-      if: ${{ !inputs.ui_only }}
+      if: inputs.check_mode != 'ui'
       uses: KyleMayes/install-llvm-action@ebc0426251bc40c7cd31162802432c68818ab8f0
       with:
         version: ${{ env.LLVM_VERSION }}
@@ -257,30 +259,30 @@ jobs:
           git apply flutter_3.24.4_dropdown_menu_enableFilter.diff
         fi
     - name: Test Windows UI without building the installer
-      if: inputs.ui_only
+      if: inputs.check_mode == 'ui'
       run: python reach-source/ci/windows_build.py --ui-only
     - name: Install Rust toolchain
-      if: ${{ !inputs.ui_only }}
+      if: inputs.check_mode != 'ui'
       uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
       with:
         toolchain: ${{ env.RUST_VERSION }}
         targets: ${{ matrix.job.target }}
         components: rustfmt
     - name: Setup vcpkg with Github Actions binary cache
-      if: ${{ !inputs.ui_only }}
+      if: inputs.check_mode != 'ui'
       uses: lukka/run-vcpkg@b1a0dd252f06b9e25b3c022a9a03bd7a427fb6a2
       with:
         vcpkgDirectory: C:\vcpkg
         vcpkgGitCommitId: ${{ env.VCPKG_COMMIT_ID }}
         doNotCache: true
     - name: Cache compiled Windows dependencies
-      if: ${{ !inputs.ui_only }}
+      if: inputs.check_mode != 'ui'
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
         path: ${{ runner.temp }}/reach-vcpkg
         key: vcpkg-${{ matrix.job.os }}-${{ matrix.job.vcpkg-triplet }}-${{ env.VCPKG_COMMIT_ID }}-${{ hashFiles('vcpkg.json') }}
     - name: Install vcpkg dependencies
-      if: ${{ !inputs.ui_only }}
+      if: inputs.check_mode != 'ui'
       env:
         VCPKG_BINARY_SOURCES: clear;files,${{ runner.temp }}/reach-vcpkg,readwrite
         VCPKG_DEFAULT_HOST_TRIPLET: ${{ matrix.job.vcpkg-triplet }}
@@ -302,7 +304,7 @@ jobs:
         head -n 100 "${VCPKG_ROOT}/buildtrees/ffmpeg/build-${{ matrix.job.vcpkg-triplet }}-rel-out.log" || true
       shell: bash
     - name: Cache locked Cargo dependencies
-      if: ${{ !inputs.ui_only }}
+      if: inputs.check_mode != 'ui'
       id: cargo-cache
       uses: actions/cache@0057852bfaa89a56745cba8c7296529d2fc39830 # v4.3.0
       with:
@@ -312,16 +314,19 @@ jobs:
           ~/.cargo/registry/index
           ~/.cargo/git/db
           target/release
-    - name: Compile native code alongside Flutter tests and build Windows
-      if: ${{ !inputs.ui_only }}
+    - name: Compile native code alongside Flutter tests
+      if: inputs.check_mode != 'ui'
       run: |
-        python reach-source/ci/windows_build.py ${{ matrix.job.build-args }}
+        python reach-source/ci/windows_build.py ${{ inputs.check_mode == 'warm-cache' && '--warm-cache' || '' }} ${{ matrix.job.build-args }}
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         # Never save the client or virtual display binaries in the dependency cache.
         if ('${{ steps.cargo-cache.outputs.cache-hit }}' -ne 'true') {
           cargo clean --release --offline --package rustdesk --package dylib_virtual_display
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
         }
+    - name: Collect Windows files and verified drivers
+      if: ${{ !inputs.check_mode }}
+      run: |
         mv ./flutter/build/windows/${{ matrix.job.flutter-arch }}/runner/Release ./rustdesk
 
         # Download usbmmidd_v2.zip and extract it to ./rustdesk
@@ -362,10 +367,10 @@ jobs:
             Write-Host "Ingore the printer driver error."
         }
     - name: Scan application resources before packaging
-      if: ${{ !inputs.ui_only }}
+      if: ${{ !inputs.check_mode }}
       run: python reach-source/security/scan.py files rustdesk
     - name: Package YoriDesk
-      if: ${{ !inputs.ui_only }}
+      if: ${{ !inputs.check_mode }}
       run: |-
         Rename-Item rustdesk/rustdesk.exe YoriDesk.exe
         Copy-Item reach-source/LICENCE rustdesk/LICENCE.txt
@@ -428,13 +433,13 @@ jobs:
           ReachSetup.cs SetupEngine.cs InstallFolder.cs SetupVersion.cs
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
-      if: ${{ !inputs.ui_only }}
+      if: ${{ !inputs.check_mode }}
       with:
         name: YoriDesk-x64
         path: setup-output/YoriDesk-Setup.exe
         if-no-files-found: error
     - name: Check desktop layout and server sign-in on a clean Windows profile
-      if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && !inputs.ui_only
+      if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && !inputs.check_mode
       env:
         REACH_UI_LANGUAGE: zh-cn
         SOURCE_BUILD: ${{ github.run_number }}

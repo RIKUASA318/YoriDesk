@@ -37,12 +37,17 @@ def main(args):
     if args == ["--ui-only"]:
         check_ui()
         return
+    warm_cache = args[:1] == ["--warm-cache"]
+    if warm_cache:
+        args = args[1:]
     build = [sys.executable, "build.py", "--portable", "--flutter",
              "--skip-portable-pack", "--hwcodec", *args]
     with ThreadPoolExecutor(max_workers=1) as pool:
         tests = pool.submit(check_ui)
         build_native(build)
         tests.result()
+    if warm_cache:
+        return
     # Both DLLs were built above. Upstream still builds the Windows runner,
     # checks the virtual display crate and copies its DLL into the bundle.
     subprocess.run([*build, "--skip-cargo"], check=True)

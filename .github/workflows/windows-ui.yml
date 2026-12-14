@@ -1,10 +1,19 @@
-name: Check Windows UI
+name: Check Windows build
 on:
   workflow_dispatch:
+    inputs:
+      mode:
+        description: Test the UI only or also compile and cache native dependencies (no installer)
+        type: choice
+        required: true
+        default: ui
+        options:
+          - ui
+          - warm-cache
 permissions:
   contents: read
 jobs:
   check:
     uses: ./.github/workflows/windows.yml
     with:
-      ui_only: true
+      check_mode: ${{ inputs.mode }}
