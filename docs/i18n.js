@@ -290,7 +290,7 @@
       'rel.tocTitle': '近期版本',
       'rel.upgradeNote': '<strong>如何升级客户端</strong><br>Windows 在「设置 → 关于」检查更新。Mac 请从下载页手动更新。<br><a href="guide.html#update">查看升级说明 →</a>',
       'rel.latestTag': '最新正式版',
-      'rel.preTag': '测试版'
+      'rel.macEmpty': '暂无 Mac 正式版更新记录'
     },
 
     'ja': {
@@ -566,7 +566,7 @@
       'rel.tocTitle': '最近のバージョン',
       'rel.upgradeNote': '<strong>更新方法</strong><br>Windows は設定から、Mac は手動で更新します。<br><a href="guide.html#update">更新の手順 →</a>',
       'rel.latestTag': '最新安定版',
-      'rel.preTag': 'プレリリース'
+      'rel.macEmpty': 'Mac 版の安定版はまだ公開されていません'
     },
 
     'en': {
@@ -842,7 +842,7 @@
       'rel.tocTitle': 'Recent Releases',
       'rel.upgradeNote': '<strong>Updates</strong><br>On Windows, check Settings → About. Update Mac manually.<br><a href="guide.html#update">Update guide →</a>',
       'rel.latestTag': 'Latest',
-      'rel.preTag': 'Pre-release'
+      'rel.macEmpty': 'No stable releases for Mac yet'
     }
   };
 
@@ -887,9 +887,9 @@
   }
 
   function formatReleasesSummary(count, lang) {
-    if (lang === 'ja') return count + ' 件の公開リリースを記録（GitHub Releases から自動同期）。';
-    if (lang === 'en') return count + ' public releases synced automatically from GitHub Releases.';
-    return '共记录 ' + count + ' 个公开版本，由 GitHub Releases 自动同步生成。';
+    if (lang === 'ja') return '安定版 ' + count + ' 件を GitHub Releases から自動同期しています。';
+    if (lang === 'en') return count + ' stable release' + (count === '1' ? '' : 's') + ' synced automatically from GitHub Releases.';
+    return '共收录 ' + count + ' 个正式版，自动同步自 GitHub Releases。';
   }
 
   function applyLang(lang, persist) {

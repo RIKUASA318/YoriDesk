@@ -18,13 +18,39 @@ class ReleaseTest(unittest.TestCase):
     def test_platforms_have_distinct_latest_releases(self):
         page = sync.render_releases_html(self.items)
         self.assertNotIn("preview-102", page)
+        self.assertNotIn("preview-101", page)
+        self.assertNotIn("macos-v2.1.0-beta.3", page)
+        self.assertIn('data-release-count="2"', page)
         self.assertEqual(page.count('class="tag tag-latest"'), 2)
-        self.assertEqual(page.count('class="tag tag-pre"'), 2)
+        self.assertNotIn("tag-pre", page)
+        self.assertNotIn("rel.macEmpty", page)
         windows, mac = page.split('<section id="macos"')
         self.assertNotIn('id="macos-v2.0.0"', windows)
         self.assertNotIn("preview-100", mac)
-        self.assertIn('href="#macos-v2.1.0-beta.3"', windows)
+        self.assertIn('href="#macos-v2.0.0"', windows)
         self.assertNotIn('data-channel="windows"', sync.render_releases_html(self.items[:1]))
+
+    def test_mac_betas_keep_download_access_without_changelog_entries(self):
+        page = sync.render_releases_html([self.items[0], self.items[-1]])
+        self.assertIn('data-channel="macos"', page)
+        self.assertIn('data-i18n="rel.macEmpty"', page)
+        self.assertIn('href="mac.html"', page)
+        self.assertNotIn("macos-v2.1.0-beta.3", page)
+        self.assertIn('data-release-count="1"', page)
+        self.assertEqual(page.count('class="release-card"'), 1)
+        self.assertEqual(page.count('class="tag tag-latest"'), 1)
+
+    def test_preview_builds_cannot_displace_recent_stable_versions(self):
+        previews = [dict(tag_name=f"preview-{i}", prerelease=True,
+                         published_at="2026-12-15") for i in range(110, 120)]
+        stable = [dict(tag_name=f"preview-{i}", name=f"YoriDesk 1.8.{i}",
+                       published_at="2026-12-14") for i in range(9)]
+        page = sync.render_releases_html(previews + stable)
+        self.assertIn('data-release-count="9"', page)
+        self.assertEqual(page.count('href="#preview-'), 8)
+        self.assertIn('href="#preview-7"', page)
+        self.assertNotIn('href="#preview-8"', page)
+        self.assertNotIn("preview-110", page)
 
     def test_rebuild_keeps_old_bookmarks_but_only_the_newest_stable_notes(self):
         old = self.items[-1]
@@ -34,12 +60,14 @@ class ReleaseTest(unittest.TestCase):
         beta = dict(replacement, tag_name="preview-107", prerelease=True, body="Beta notes")
         mac = dict(replacement, tag_name="macos-v1.8.9", body="Mac notes")
         page = sync.render_releases_html([dict(old, body="Stale notes"), draft, replacement, beta, mac])
-        self.assertIn('data-release-count="3"', page)
+        self.assertIn('data-release-count="2"', page)
         self.assertEqual(page.count('href="#preview-105"'), 1)
         self.assertNotIn('href="#preview-100"', page)
         self.assertIn('id="preview-105"><span id="preview-100"></span>', page)
         self.assertNotIn('Stale notes', page)
-        for text in ("New notes", "Mac notes", "Beta notes"):
+        self.assertNotIn("Beta notes", page)
+        self.assertNotIn("preview-107", page)
+        for text in ("New notes", "Mac notes"):
             self.assertEqual(page.count(text), 1)
 
     def test_windows_pill_cannot_be_overwritten_by_mac(self):

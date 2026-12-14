@@ -140,8 +140,9 @@ def newest_first(releases: list[dict]) -> list[dict]:
     )
 
 
-def latest_stable(releases: list[dict]) -> dict | None:
-    return next((r for r in releases if not r.get("draft") and not r.get("prerelease")), None)
+def stable_releases(releases: list[dict]) -> list[dict]:
+    # Promoted Windows builds keep their preview-N tags, even after release.
+    return newest_first([r for r in releases if not r.get("prerelease")])
 
 
 def group_rebuilds(releases: list[dict]) -> tuple[list[dict], dict[str, list[str]]]:
@@ -149,10 +150,10 @@ def group_rebuilds(releases: list[dict]) -> tuple[list[dict], dict[str, list[str
     visible: list[dict] = []
     newest: dict[str, str] = {}
     aliases: dict[str, list[str]] = {}
-    for release in newest_first(releases):
+    for release in stable_releases(releases):
         name = release.get("name") or ""
         tag = release.get("tag_name") or ""
-        if (not release.get("prerelease") and re.fullmatch(r"preview-\d+", tag)
+        if (re.fullmatch(r"preview-\d+", tag)
                 and re.fullmatch(r"YoriDesk \d+\.\d+\.\d+", name)):
             if name in newest:
                 aliases.setdefault(newest[name], []).append(tag)
@@ -163,25 +164,19 @@ def group_rebuilds(releases: list[dict]) -> tuple[list[dict], dict[str, list[str
 
 
 def render_platform(visible: list[dict], aliases: dict[str, list[str]]) -> tuple[str, str]:
-    latest_tag = (latest_stable(visible) or {}).get("tag_name")
     cards: list[str] = []
     recent_toc: list[str] = []
     for idx, rel in enumerate(visible):
         tag = rel.get("tag_name", "")
         title = normalize_brand(rel.get("name") or tag, is_title=True)
         published = (rel.get("published_at") or rel.get("created_at") or "")[:10]
-        is_latest = tag == latest_tag
-        is_pre = bool(rel.get("prerelease"))
 
         if idx < 8:
             recent_toc.append(f'        <li><a href="#{html.escape(tag)}">{html.escape(title)}</a></li>')
 
-        badges: list[str] = []
-        if is_latest:
-            badges.append('<span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>')
-        elif is_pre:
-            badges.append('<span class="tag tag-pre" data-i18n="rel.preTag">测试版</span>')
-        badge_html = ("\n            " + " ".join(badges)) if badges else ""
+        badge_html = ""
+        if idx == 0:
+            badge_html = '\n            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>'
 
         bookmarks = "".join(f'<span id="{html.escape(old)}"></span>' for old in aliases.get(tag, ()))
         cards.append(
@@ -206,9 +201,17 @@ def render_releases_html(releases: list[dict]) -> str:
     switch, navigation, sections = [], [], []
     for key, label in (("windows", "Windows"), ("macos", "Mac")):
         group = [r for r in visible if platform(r) == key]
-        if not group:
+        if group:
+            toc, cards = render_platform(group, aliases)
+        elif key == "macos" and any(platform(r) == key and not r.get("draft") for r in releases):
+            # Keep the Mac tab and download link until the first stable release.
+            toc = ""
+            cards = """      <div class="doc-card">
+        <h2 data-i18n="rel.macEmpty">暂无 Mac 正式版更新记录</h2>
+        <a href="mac.html"><span data-i18n="mac.guide">Mac 下载与安装</span> →</a>
+      </div>"""
+        else:
             continue
-        toc, cards = render_platform(group, aliases)
         switch.append(f'<a href="#{key}" data-channel="{key}">{label}</a>')
         navigation.append(f'<ul data-list="{key}" aria-label="{label}">\n{toc}\n</ul>')
         sections.append(f'<section id="{key}" class="release-group" aria-label="{label}">\n{cards}\n</section>')
@@ -242,7 +245,7 @@ def render_releases_html(releases: list[dict]) -> str:
     <div class="container">
       <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="nav.releases">更新日志</span></div>
       <h1 data-i18n="rel.h1">更新日志</h1>
-      <p data-release-count="{len(visible)}">共记录 {len(visible)} 个公开版本，由 GitHub Releases 自动同步生成。</p>
+      <p data-release-count="{len(visible)}">共收录 {len(visible)} 个正式版，自动同步自 GitHub Releases。</p>
     </div>
   </section>
 
@@ -276,14 +279,14 @@ def render_releases_html(releases: list[dict]) -> str:
       </div>
     </div>
   </footer>
-  <script src="releases.js"></script>\n  <script src="i18n.js?v=1.8.9"></script>
+  <script src="releases.js"></script>\n  <script src="i18n.js?v=1.8.9-stable"></script>
 </body>
 </html>
 """
 
 
 def update_index_badge(releases: list[dict]) -> None:
-    latest = latest_stable([r for r in newest_first(releases) if platform(r) == "windows"])
+    latest = next((r for r in stable_releases(releases) if platform(r) == "windows"), None)
     if not latest:
         return
     label = extract_version_label(latest)
