@@ -18,6 +18,7 @@ import {
   videoLoginOption,
 } from 'ferry-core';
 import { currentLogin, beginLogin, queryLogin, endLogin, needsPublicLogin, loginRejected } from './account.mjs';
+import { mobileFavorites } from './mobile-favorites.mjs';
 import { installedMobile, mobileLoginStore } from './mobile-login.mjs';
 import { FrameRate, LiveVideoSink, closeStatus, decoderProbe } from './latency.mjs';
 import { InputFlow } from './input-flow.mjs';
@@ -124,6 +125,11 @@ let account;
 let pendingLogin;
 let accountMessage = 'accountReady';
 const onPublicRoute = () => isPublicDemo && serverPrefs.mode === 'public';
+const favorites = mobileFavorites(() => {
+  if (!loginStore) return;
+  if (!onPublicRoute()) return serverPrefs;
+  if (account?.saveId && loginStore.valid(account)) return { login: account.saveId };
+});
 
 function renderAccount() {
   if (!isPublicDemo) return;
@@ -442,6 +448,7 @@ function setCodeVisibility(visible) {
 function maskCode() { setCodeVisibility(false); }
 
 function clearCode() {
+  phoneHome?.clearSavedCode();
   passwordInput.value = '';
   maskCode();
 }
@@ -996,6 +1003,7 @@ form.onsubmit = async event => {
   }
   const peerId = deviceInput.value.replace(/\s+/g, '');
   let password = passwordInput.value.trim();
+  const savedRef = !password && phoneHome?.savedCode();
   if (!/^\d{6,16}$/.test(peerId)) {
     setStatus(t('errInvalidId'), 'error');
     return;
@@ -1040,9 +1048,19 @@ form.onsubmit = async event => {
   try {
     // Self-hosted configuration and local codec checks are independent.
     // Only open sockets after both are ready and the attempt is still active.
-    const [config, decoders] = await Promise.all([resolveConnection(), prepareDecoders()]);
+    // Resolve the masked selection only on explicit submission, never on tap.
+    // An unavailable code must not turn into an empty approval request.
+    const [config, decoders] = await Promise.all([
+      resolveConnection(), prepareDecoders(),
+      savedRef && favorites.unlock(peerId, savedRef).then(value => { password = value; }, () => { password = ''; }),
+    ]);
     if (current !== run) {
       audioPlayer?.close?.();
+      return;
+    }
+    if (savedRef && (!password || favorites.reference(peerId) !== savedRef)) {
+      audioPlayer?.close?.();
+      finish(run, t('errSavedCode'), 'error');
       return;
     }
     const able = { h264: Boolean(decoders.h264), h265: Boolean(decoders.h265) };
@@ -1263,9 +1281,13 @@ form.onsubmit = async event => {
       finish(run, phoneHome ? t('signInFirst') : t('errPublicAuth'), 'error');
       if (phoneHome) phoneHome.open('account');
       else get('providers').querySelector('button').focus();
+    } else if (savedRef && error.code === 'WRONG_PASSWORD') {
+      finish(run, t('errSavedWrong'), 'error');
     } else {
       finish(run, t('statusFailedPrefix') + formatErrorMessage(error), 'error');
     }
+  } finally {
+    password = '';
   }
 };
 
@@ -1297,7 +1319,7 @@ if (app === 'mobile') {
     const module = await import(entry.href).catch(() => null);
     if (module) {
       phoneHome = module.mountHome({
-        t, lang, formatDeviceId, pastedDeviceId, loadRecent, setStatus, installed: phoneApp,
+        t, lang, formatDeviceId, pastedDeviceId, loadRecent, setStatus, installed: phoneApp, libraryStore: favorites,
         removeRecent(id) {
           try {
             if (!id) localStorage.removeItem(RECENT_KEY);

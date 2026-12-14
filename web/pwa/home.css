@@ -356,6 +356,20 @@ html.app-ready {
 .app-sheet small { color: var(--ink-muted); font-size: 14px; }
 .app-sheet input { font-size: 16px; }
 .app-sheet [readonly] { background: var(--surface-soft); border-color: transparent; }
+#app-editor { gap: 14px; }
+#app-editor .field { font-size: 15px; font-weight: 600; }
+#app-editor input { font-size: 16px; font-weight: 400; min-width: 0; }
+#app-editor small { font-weight: 400; font-size: 13px; line-height: 1.5; }
+#app-code-field .input-wrap { gap: 10px; }
+#app-code-clear, #connect-form .app-skip-code {
+  min-width: 44px;
+  min-height: 44px;
+  font-size: 14px;
+  font-weight: 500;
+  color: var(--primary);
+}
+#app-code-clear { color: var(--danger); }
+#connect-form #password:has(~ .app-skip-code:not([hidden]))::placeholder { color: var(--ink); letter-spacing: 2px; }
 #app-remove { font-size: 16px; min-height: 44px; color: var(--danger); }
 .app-sheet #app-clear { background: var(--danger); box-shadow: none; }
 .app-sheet #account, .app-sheet #server-panel { margin: 0; padding: 0; border: 0; background: none; }

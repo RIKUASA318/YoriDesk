@@ -6,7 +6,10 @@ const copy = {
     expired: '公共线路登录已过期，请重新登录。',
     home: '连接', title: '远程控制', devices: '设备', prefs: '设置', saved: '收藏设备',
     favorite: '收藏设备', edit: '编辑设备', remove: '取消收藏', alias: '设备名称', aliasHint: '例如，家里的电脑',
-    save: '保存', add: '添加设备', local: '可粘贴分享文字。只在本机保存设备码和名称。', noSaved: '还没有收藏设备',
+    save: '保存', add: '添加设备', local: '可粘贴分享文字，只提取设备码。', noSaved: '还没有收藏设备',
+    customCode: '自定义验证码（选填）', enterCode: '输入电脑端设置的验证码', replaceCode: '已保存，输入新码可替换',
+    codeNote: '仅在本机加密保存。临时验证码会失效。', codeLogin: '在本机保持公共线路登录后，可保存自定义验证码。',
+    clearCode: '移除', undoCode: '撤销', willClear: '保存后移除验证码', useCode: '验证码 · 已填入', skipCode: '本次不用',
     recent: '最近连接', more: '全部',
     clear: '清空连接记录？', clearNote: '收藏的设备会保留。', close: '关闭',
     paste: '粘贴', pasteError: '请长按设备码输入框，选择「粘贴」。', optional: '验证码', placeholder: '留空由对方确认',
@@ -26,7 +29,10 @@ const copy = {
     expired: 'Your public server session expired. Sign in again.',
     home: 'Connect', title: 'Remote control', devices: 'Devices', prefs: 'Settings', saved: 'Favorites',
     favorite: 'Add to favorites', edit: 'Edit device', remove: 'Remove from favorites', alias: 'Device name', aliasHint: 'e.g. Home PC',
-    save: 'Save', add: 'Add device', local: 'You can paste an invitation. Only the ID and name are saved on this device.', noSaved: 'No favorites yet',
+    save: 'Save', add: 'Add device', local: 'Paste an invitation to extract only the device ID.', noSaved: 'No favorites yet',
+    customCode: 'Custom code (optional)', enterCode: 'Code set on the computer', replaceCode: 'Saved · type to replace',
+    codeNote: 'Encrypted on this device only. Use a custom code because temporary codes expire.', codeLogin: 'Stay signed in on this device to save a custom code for the public server.',
+    clearCode: 'Remove', undoCode: 'Undo', willClear: 'Removed when you save', useCode: 'Code · filled in', skipCode: 'Skip once',
     recent: 'Recent connections', more: 'All',
     clear: 'Clear recent connections?', clearNote: 'Your favorites will be kept.', close: 'Close',
     paste: 'Paste', pasteError: 'Touch and hold the device ID field and choose Paste.', optional: 'Code', placeholder: 'Leave blank for approval',
@@ -46,7 +52,10 @@ const copy = {
     expired: '認証の有効期限が切れました。もう一度ログインしてください。',
     home: '接続', title: 'リモート操作', devices: 'デバイス', prefs: '設定', saved: 'お気に入り',
     favorite: 'お気に入りに追加', edit: 'デバイスを編集', remove: 'お気に入りから削除', alias: 'デバイス名', aliasHint: '例：自宅のパソコン',
-    save: '保存', add: 'デバイスを追加', local: '招待文を貼り付けられます。ID と名前だけをこの端末に保存します。', noSaved: 'お気に入りはありません',
+    save: '保存', add: 'デバイスを追加', local: '招待文を貼り付けると ID だけを読み取ります。', noSaved: 'お気に入りはありません',
+    customCode: '固定認証コード（任意）', enterCode: 'パソコンで設定したコード', replaceCode: '保存済み・入力して変更',
+    codeNote: 'この端末にのみ暗号化して保存します。一時コードには有効期限があります。', codeLogin: '公開サーバーのログインを維持すると、固定認証コードを保存できます。',
+    clearCode: '削除', undoCode: '戻す', willClear: '保存時にコードを削除', useCode: '認証コード · 入力済み', skipCode: '今回は使わない',
     recent: '最近の接続', more: 'すべて',
     clear: '接続履歴を消去しますか？', clearNote: 'お気に入りは残ります。', close: '閉じる',
     paste: 'ペースト', pasteError: 'デバイス ID 欄を長押ししてペーストしてください。', optional: '認証コード', placeholder: '空欄で承認を依頼',
@@ -87,22 +96,11 @@ const paths = {
 };
 const icon = name => `<svg width="22" height="22" aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round"><path d="${paths[name]}"/></svg>`;
 const byId = id => document.getElementById(id);
-const favoritesKey = 'yoridesk-mobile-favorites';
 const modeKey = 'yoridesk-mobile-control';
 const idPattern = /^\d{6,16}$/;
 function read(key) {
   try { return localStorage.getItem(key); } catch { return null; }
 }
-function readFavorites() {
-  const records = new Map();
-  try {
-    for (const [id, label] of JSON.parse(read(favoritesKey) || '[]')) {
-      if (typeof id === 'string' && idPattern.test(id) && typeof label === 'string') records.set(id, label.slice(0, 32));
-    }
-  } catch { /* Discard malformed entries. */ }
-  return records;
-}
-
 // Gesture input is confined to the local title bar. The remote canvas never receives it.
 function attachGrip(grip, sheet, dismiss) {
   let startY;
@@ -120,7 +118,7 @@ function attachGrip(grip, sheet, dismiss) {
   grip.onlostpointercapture = () => { sheet.style.translate = ''; };
 }
 
-export function mountHome({ t, lang, filesLabel, openFiles, installed, formatDeviceId, pastedDeviceId, loadRecent, removeRecent, setStatus, renderServerPanel, maskCode }) {
+export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, installed, formatDeviceId, pastedDeviceId, loadRecent, removeRecent, setStatus, renderServerPanel, maskCode }) {
   const tr = key => copy[lang][key] || mobileWord(lang, key) || t(key);
   const text = key => `<span data-copy="${key}"></span>`;
   const row = (id, key = id) => `<button type="button" class="app-row" data-open="${id}">
@@ -214,7 +212,16 @@ export function mountHome({ t, lang, filesLabel, openFiles, installed, formatDev
         <form id="app-editor" autocomplete="off">
           <label class="field">${text('num')}<input type="text" required id="app-id" inputmode="numeric" placeholder="000 000 000" maxlength="21"></label>
           <label class="field">${text('alias')}<input type="text" id="app-name" maxlength="32"></label>
-          <small>${text('local')}</small>
+          <div class="field" id="app-code-field" hidden>
+            <label for="app-code">${text('customCode')}</label>
+            <div class="input-wrap">
+              <input id="app-code" type="password" autocomplete="off" spellcheck="false" autocapitalize="none" autocorrect="off" aria-describedby="app-code-hint">
+              <button type="button" id="app-code-clear" hidden></button>
+            </div>
+            <small id="app-code-hint">${text('codeNote')}</small>
+          </div>
+          <small id="app-code-login" hidden>${text('codeLogin')}</small>
+          <small id="app-invitation">${text('local')}</small>
           <button class="btn btn-primary" type="submit">${text('save')}</button>
           ${filesLabel ? '<button class="btn btn-soft" type="button" id="app-files"></button>' : ''}
           <button class="app-remove" type="button" id="app-forget-one">${text('forget')}</button>
@@ -277,7 +284,72 @@ export function mountHome({ t, lang, filesLabel, openFiles, installed, formatDev
   const nameInput = byId('app-name');
   const editorError = byId('app-error');
   const trackpad = () => read(modeKey) === 'pad';
-  let favorites = readFavorites();
+  let favorites = libraryStore.labels();
+  const codeInput = byId('app-code');
+  const removeCode = byId('app-code-clear');
+  const editor = byId('app-editor');
+  const reveal = byId('toggle-password');
+  const skipCode = document.createElement('button');
+  skipCode.type = 'button';
+  skipCode.className = 'app-skip-code';
+  skipCode.hidden = true;
+  reveal.after(skipCode);
+  let selection, pendingSave;
+  let clearing = false;
+  // The masked placeholder is a selection, never a copy of the stored secret.
+  function selectCode(ref) {
+    selection = ref;
+    label.dataset.copy = ref ? 'useCode' : 'optional';
+    label.textContent = tr(label.dataset.copy);
+    password.placeholder = ref ? '••••••••' : tr('placeholder');
+    skipCode.textContent = tr('skipCode');
+    skipCode.hidden = !ref;
+    reveal.hidden = !!ref;
+  }
+  function clearSavedCode() { if (selection) selectCode(); }
+  skipCode.onclick = clearSavedCode;
+  password.addEventListener('input', clearSavedCode);
+  function fillCode() {
+    const id = field.value.replace(/\s/g, '');
+    selectCode(!password.value && favorites.has(id) ? libraryStore.reference(id) : undefined);
+  }
+  field.addEventListener('input', fillCode);
+  function updateEditorCode() {
+    const available = installed && libraryStore.available;
+    const ref = available && libraryStore.reference(idInput.value.replace(/\s/g, ''));
+    byId('app-code-field').hidden = !available;
+    byId('app-code-login').hidden = !installed || available || pages.querySelector('[data-open=account]').hidden;
+    byId('app-invitation').hidden = installed || idInput.readOnly;
+    codeInput.disabled = !available;
+    if (!available) codeInput.value = '';
+    codeInput.placeholder = tr(clearing ? 'willClear' : ref ? 'replaceCode' : 'enterCode');
+    removeCode.hidden = !ref || !!codeInput.value;
+    removeCode.textContent = tr(clearing ? 'undoCode' : 'clearCode');
+  }
+  removeCode.onclick = () => {
+    clearing = !clearing;
+    updateEditorCode();
+  };
+  codeInput.oninput = () => {
+    clearing = false;
+    updateEditorCode();
+  };
+  function resetEditor() {
+    pendingSave?.abort();
+    pendingSave = undefined;
+    editor.inert = false;
+    clearing = false;
+    codeInput.value = '';
+  }
+  sheet.addEventListener('close', () => { if (!sheet.open) resetEditor(); });
+  window.addEventListener('pagehide', resetEditor);
+  window.addEventListener('storage', event => {
+    if (event.key !== null && event.key !== libraryStore.storageKey) return;
+    favorites = libraryStore.labels();
+    clearSavedCode();
+    if (sheet.open && sheet.dataset.view === 'favorite') dismiss();
+    devices();
+  });
   let active = 'home';
   let connected = false;
   let busy = false;
@@ -329,10 +401,11 @@ export function mountHome({ t, lang, filesLabel, openFiles, installed, formatDev
     }
     window.scrollTo(0, 0);
   }
-  function dismiss() { sheet.close(); }
+  function dismiss() { resetEditor(); sheet.close(); }
   function open(name, title = name) {
     if (busy) return;
     resetSwipe();
+    if (name !== 'favorite') resetEditor();
     if (name === 'route') renderServerPanel();
     maskCode();
     for (const pane of sheet.querySelectorAll('[data-panel]')) pane.hidden = pane.dataset.panel !== name;
@@ -404,10 +477,12 @@ export function mountHome({ t, lang, filesLabel, openFiles, installed, formatDev
     field.blur();
   }
   function edit(id = '') {
+    resetEditor();
     const saved = favorites.has(id);
     idInput.value = formatDeviceId(id);
     idInput.readOnly = !!id;
     nameInput.value = favorites.get(id) || '';
+    updateEditorCode();
     if (filesLabel) {
       const files = byId('app-files');
       files.hidden = !id;
@@ -419,22 +494,39 @@ export function mountHome({ t, lang, filesLabel, openFiles, installed, formatDev
     byId('app-forget-one').onclick = () => forget(id);
     open('favorite', saved ? 'edit' : 'favorite');
   }
-  function store(id, remove = false) {
+  async function store(id, remove = false) {
+    if (pendingSave) return;
     if (!idPattern.test(id)) return error(t('errInvalidId'));
-    const next = new Map(favorites);
-    if (remove) next.delete(id);
-    else next.set(id, nameInput.value.trim());
-    try { localStorage.setItem(favoritesKey, JSON.stringify([...next])); }
-    catch { return error(tr('storeError')); }
-    favorites = next;
+    const attempt = new AbortController();
+    pendingSave = attempt;
+    editor.inert = true;
+    const code = codeInput.disabled || remove ? '' : codeInput.value.trim();
+    try {
+      await libraryStore.save(id, remove ? null : nameInput.value.trim(), {
+        code, clear: clearing, signal: attempt.signal,
+      });
+    } catch {
+      if (pendingSave !== attempt) return;
+      pendingSave = undefined;
+      editor.inert = false;
+      return error(tr('storeError'));
+    }
+    favorites = libraryStore.labels();
+    if (field.value.replace(/\s/g, '') === id && (remove || code || clearing)) {
+      password.value = '';
+      fillCode();
+    }
     query.value = '';
     devices();
-    dismiss();
+    if (pendingSave === attempt) dismiss();
   }
   for (const id of ['app-add', 'app-quick-add', 'app-first-add']) byId(id).onclick = () => edit();
   idInput.oninput = () => {
     editorError.hidden = true;
     idInput.value = formatDeviceId(idInput.value);
+    clearing = false;
+    codeInput.value = '';
+    updateEditorCode();
   };
   // Parse before the single-line field strips newlines or truncates a shared
   // invitation. A verification code must never become part of a saved ID.
@@ -443,7 +535,7 @@ export function mountHome({ t, lang, filesLabel, openFiles, installed, formatDev
     if (idInput.readOnly) return;
     const id = pastedDeviceId(event.clipboardData?.getData('text/plain') || '');
     idInput.value = id;
-    editorError.hidden = true;
+    idInput.oninput();
     if (!idPattern.test(id.replace(/\s/g, ''))) error(t('errInvalidId'));
   };
   byId('app-editor').onsubmit = event => {
@@ -547,7 +639,7 @@ export function mountHome({ t, lang, filesLabel, openFiles, installed, formatDev
     byId('app-language-value').textContent = languageButtons.querySelector(`[data-set-lang="${lang}"]`).textContent;
     query.placeholder = tr('search');
     setTheme();
-    password.placeholder = tr('placeholder');
+    selectCode(selection);
     nameInput.placeholder = tr('aliasHint');
     updateMode();
     devices();
@@ -564,6 +656,7 @@ export function mountHome({ t, lang, filesLabel, openFiles, installed, formatDev
     if (signedIn && !connected && sheet.open && sheet.dataset.view === 'account') dismiss();
     byId('app-signed').hidden = !signedIn || custom;
     connected = signedIn;
+    if (sheet.open && sheet.dataset.view === 'favorite') updateEditorCode();
   }
   function status(idle) {
     busy = !byId('end').hidden;
@@ -612,5 +705,5 @@ export function mountHome({ t, lang, filesLabel, openFiles, installed, formatDev
     if (!field.value) field.focus({ preventScroll: true });
     else byId('start').focus({ preventScroll: true });
   }
-  return { devices, account, language, status, trackpad, open, dismiss, attachGrip, afterLogin };
+  return { clearSavedCode, savedCode: () => selection, devices, account, language, status, trackpad, open, dismiss, attachGrip, afterLogin };
 }

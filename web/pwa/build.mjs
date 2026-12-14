@@ -26,7 +26,7 @@ mkdirSync(dir, { recursive: true });
 const mobile = nested
   .replace('data-public-demo>', 'data-public-demo data-app="mobile" class="app-loading">')
   .replace('initial-scale=1"', 'initial-scale=1, viewport-fit=cover"')
-  .replace('control.js?v=', 'control.js?v=mobile11-')
+  .replace('control.js?v=', 'control.js?v=mobile12-')
   // Declare the phone resources before the shared controller.
   .replace('<script type="module"', `<link rel="manifest" href="./app.webmanifest">
   <link rel="apple-touch-icon" href="./touch.png">
@@ -42,10 +42,10 @@ const mobile = nested
       if (dark) document.querySelector('meta[name=theme-color]').content = '#161527';
     } catch {}
   </script>
-  <link rel="stylesheet" data-theme href="./home.css?v=8">
+  <link rel="stylesheet" data-theme href="./home.css?v=9">
   <link rel="stylesheet" data-handset href="./handset.css?v=1">
   <link rel="stylesheet" media="(min-width: 600px) and (min-height: 561px)" href="./tablet.css?v=1">
-  <link rel="modulepreload" data-home href="./home.mjs?v=9">
+  <link rel="modulepreload" data-home href="./home.mjs?v=10">
   <script type="module"`);
 writeFileSync(dir + '/index.html', mobile);
 writeFileSync(dir + '/app.webmanifest', JSON.stringify({
