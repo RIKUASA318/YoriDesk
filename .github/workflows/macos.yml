@@ -3,6 +3,11 @@ on:
   push:
     branches: [beta/macos-arm64]
   workflow_dispatch:
+    inputs:
+      stage_existing:
+        description: Attach the two existing Mac releases to matching Windows releases
+        type: boolean
+        default: false
 permissions:
   contents: read
 env:
@@ -13,7 +18,39 @@ env:
   MAC_RUST_VERSION: '1.81'
   HOMEBREW_NO_AUTO_UPDATE: '1'
 jobs:
+  stage-existing:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && inputs.stage_existing
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    steps:
+      - name: Copy verified 1.8.8 and 1.8.9 disk images without replacing existing assets
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          set -euo pipefail
+          stage_mac() {
+            local version=$1 build=$2 tag=$3 digest=$4
+            local source="macos-v$version-beta.$build" file="YoriDesk-$version-macos-arm64.dmg"
+            gh release download "$source" --pattern "YoriDesk-$version-beta.$build-macos-arm64.dmg" --output "$file"
+            echo "$digest  $file" > "$file.sha256"
+            sha256sum --check "$file.sha256"
+            gh release download "$tag" --pattern yori-version.txt --output "$tag.version"
+            test "$(tr -d '\r\n' < "$tag.version")" = "$version"
+            for obj in "$file" "$file.sha256"; do
+              if gh release download "$tag" --pattern "$obj" --output "check-$obj"; then
+                cmp "$obj" "check-$obj"
+              else
+                gh release upload "$tag" "$obj"
+              fi
+            done
+          }
+          stage_mac 1.8.8 4 preview-99 dc4a21c0292876abf342e70f3d8f002218ba6eff8c395b71e663378233fcd6d5
+          stage_mac 1.8.9 5 preview-105 fb24a92042ce33a6ea71549895e9966464e864aefc26b047977ff1e59168eb37
   bridge:
+    if: ${{ !inputs.stage_existing }}
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
