@@ -161,9 +161,11 @@ def group_rebuilds(releases: list[dict]) -> tuple[list[dict], dict[str, list[str
                 continue
             newest[version] = tag
         visible.append(release)
-    # Keep old website bookmarks after the superseded GitHub release was removed.
-    if newest.get("1.8.9") == "preview-105" and "preview-103" not in aliases.get("preview-105", []):
-        aliases.setdefault("preview-105", []).append("preview-103")
+    # Keep bookmarks for the retagged 1.8.8 and the superseded 1.8.9 build.
+    for version, previous in (("1.8.8", "preview-99"), ("1.8.9", "preview-103")):
+        current = newest.get(version)
+        if current and current != previous and previous not in aliases.get(current, []):
+            aliases.setdefault(current, []).append(previous)
     return visible, aliases
 
 

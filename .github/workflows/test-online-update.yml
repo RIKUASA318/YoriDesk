@@ -76,10 +76,12 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: |
           if ($env:SOURCE_BUILD -notmatch '^[1-9][0-9]*$') { throw 'Invalid source build' }
-          $names = gh release view "preview-$env:SOURCE_BUILD" --json assets --jq '.assets[].name'
+          # Only 1.8.8 uses a padded release tag for sorting beside 1.8.9.
+          $tag = if ($env:SOURCE_BUILD -eq '99') { 'preview-099' } else { "preview-$env:SOURCE_BUILD" }
+          $names = gh release view $tag --json assets --jq '.assets[].name'
           $asset = @('YoriDesk-Setup.exe','ReachDesk.exe','ReachRemote-Setup.exe') | Where-Object { $_ -in $names } | Select-Object -First 1
           if (!$asset) { throw 'Source installer missing' }
-          gh release download "preview-$env:SOURCE_BUILD" --pattern $asset --output YoriDesk-Setup.exe
+          gh release download $tag --pattern $asset --output YoriDesk-Setup.exe
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           $p = Start-Process .\YoriDesk-Setup.exe -ArgumentList '/quiet /norestart' -Wait -PassThru
           if ($p.ExitCode -notin 0,3010) { exit $p.ExitCode }

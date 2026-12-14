@@ -83,6 +83,15 @@ class ReleaseTest(unittest.TestCase):
             self.assertIn("v1.8.9", page.read_text())
             self.assertNotIn("2.0.0", page.read_text())
 
+    def test_retagged_188_keeps_old_bookmark_and_follows_189(self):
+        older = dict(name="YoriDesk 1.8.8", tag_name="preview-099", published_at="2026-12-14T03:00:02Z")
+        newer = dict(name="YoriDesk 1.8.9", tag_name="preview-105", published_at="2026-12-14T07:38:45Z")
+        page = sync.render_releases_html([older, newer])
+        self.assertLess(page.index('href="#preview-105"'), page.index('href="#preview-099"'))
+        self.assertIn('id="preview-099"><span id="preview-99"></span>', page)
+        self.assertEqual(page.count('id="preview-99"'), 1)
+        self.assertNotIn('href="#preview-99"', page)
+
     def test_notes_are_text_and_https_links_only(self):
         body = sync.render_body('<i>name</i> [go](javascript:alert) [ok](https://example.org)')
         self.assertNotIn("javascript:", body)
