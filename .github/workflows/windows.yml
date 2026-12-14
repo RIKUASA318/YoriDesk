@@ -220,9 +220,9 @@ jobs:
     - name: Get Flutter packages (lockfile enforced)
       working-directory: flutter
       run: flutter pub get --enforce-lockfile
-    - name: Test device code editing and paste
+    - name: Test device code editing, verification and desktop controls
       working-directory: flutter
-      run: flutter test --no-pub test/id_formatter_test.dart
+      run: flutter test --no-pub test/id_formatter_test.dart test/desktop_controls_test.dart test/custom_code_dialog_test.dart test/shortcut_recording_dialog_test.dart
     - name: Install Rust toolchain
       uses: dtolnay/rust-toolchain@e97e2d8cc328f1b50210efc529dca0028893a2d9
       with:

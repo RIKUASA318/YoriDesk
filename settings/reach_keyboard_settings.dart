@@ -36,22 +36,12 @@ extension _ReachKeyboardSettings on KeyboardShortcutsPageBodyState {
         .map((b) => b['action'])
         .whereType<String>()
         .where((id) => id.startsWith(_reservedPrefix));
-    Widget group(List<Widget> rows) => Card(
-        elevation: 0,
-        margin: const EdgeInsets.only(bottom: 6),
-        color: theme.brightness == Brightness.light
-            ? Colors.white
-            : theme.cardColor,
-        shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(5),
-            side: BorderSide(color: theme.dividerColor)),
-        child:
-            Column(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+    Widget group(List<Widget> rows) => YoriSettingsCard([
           for (var i = 0; i < rows.length; i++) ...[
             if (i > 0) const Divider(height: 1),
             rows[i]
           ],
-        ]));
+        ]);
     Widget heading(ReachSettingIcon icon, String title, Widget trailing) =>
         Padding(
             padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 12),
@@ -147,11 +137,16 @@ extension _ReachKeyboardSettings on KeyboardShortcutsPageBodyState {
         for (final entry in entries.where((e) =>
             ShortcutDisplay.formatFor(e.id, requireEnabled: false) != null))
           bindingRow(entry),
-        ExpansionTile(title: Text(translate('More actions')), children: [
-          for (final entry in entries.where((e) =>
-              ShortcutDisplay.formatFor(e.id, requireEnabled: false) == null))
-            bindingRow(entry),
-        ])
+        ExpansionTile(
+            tilePadding: const EdgeInsetsDirectional.only(start: 54, end: 18),
+            title: Text(translate('More actions'),
+                style: theme.textTheme.bodyMedium),
+            children: [
+              for (final entry in entries.where((e) =>
+                  ShortcutDisplay.formatFor(e.id, requireEnabled: false) ==
+                  null))
+                bindingRow(entry),
+            ])
       ]),
       ...?widget.settingsFooter,
     ]);

@@ -82,7 +82,7 @@ index 15a4279..1d93710 100644
    @override
    State<_General> createState() => _GeneralState();
 @@ -663,9 +653,6 @@ class _GeneralState extends State<_General> with _InputSettings<_General> {
-         trackpadSpeed(context),
+         _windowsTrackpadSpeed(),
        ]);
      }
 -    if (widget.advancedOnly) {

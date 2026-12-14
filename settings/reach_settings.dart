@@ -5,29 +5,6 @@ const _awakeKey = 'allow-reach-idle-wakelock';
 const _incomingKey = 'enable-reach-incoming';
 const _manualKey = 'enable-yori-manual';
 
-class _SettingsCard extends StatelessWidget {
-  final List<Widget> children;
-  const _SettingsCard(this.children);
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final dark = theme.brightness == Brightness.dark;
-    return Card(
-      semanticContainer: false,
-      color: dark ? theme.cardColor : Colors.white,
-      elevation: 0,
-      margin: const EdgeInsets.only(bottom: 10),
-      shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(12),
-          side: BorderSide(
-              color: dark ? const Color(0xff403e51) : const Color(0xffe3e4ec))),
-      child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
-    );
-  }
-}
-
 Widget _settingDetail(BuildContext context, String detail) {
   final theme = Theme.of(context);
   return Text(translate(detail),
@@ -69,7 +46,7 @@ class _SettingRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final label = _settingLabel(context, icon, title, detail);
-    return _SettingsCard([
+    return YoriSettingsCard([
       ConstrainedBox(
           constraints: const BoxConstraints(minHeight: 68),
           child: Padding(
@@ -569,3 +546,70 @@ class _ProxyRowState extends State<_ProxyRow> {
                         child: Text(translate(feedback))));
   }
 }
+
+Widget _aboutCard(String title, List<Widget> rows) => YoriSettingsCard([
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 16, 18, 6),
+        child: Builder(
+            builder: (context) => Text(translate(title),
+                style: Theme.of(context)
+                    .textTheme
+                    .titleMedium
+                    ?.copyWith(fontWeight: FontWeight.w600))),
+      ),
+      ...rows,
+      const SizedBox(height: 6),
+    ]);
+
+class _WindowsKeyboardMode extends StatefulWidget {
+  const _WindowsKeyboardMode();
+  @override
+  State<_WindowsKeyboardMode> createState() => _WindowsKeyboardModeState();
+}
+
+class _WindowsKeyboardModeState extends State<_WindowsKeyboardMode> {
+  @override
+  Widget build(BuildContext context) {
+    const options = {
+      kKeyMapMode: 'Map mode',
+      kKeyTranslateMode: 'Translate mode',
+      kKeyLegacyMode: 'Legacy mode',
+    };
+    final current = bind.mainGetUserDefaultOption(key: kOptionKeyboardMode);
+    return _SettingRow(
+        ReachSettingIcon.keyboard,
+        'Keyboard mode',
+        _settingChoice(
+            'Keyboard mode',
+            options.containsKey(current) ? current : kKeyMapMode,
+            options,
+            isOptionFixed(kOptionKeyboardMode)
+                ? null
+                : (mode) async {
+                    await bind.mainSetUserDefaultOption(
+                        key: kOptionKeyboardMode, value: mode);
+                    if (mounted) setState(() {});
+                  }));
+  }
+}
+
+Widget _windowsTrackpadSpeed() => YoriSettingsCard([
+      Padding(
+        padding: const EdgeInsets.fromLTRB(18, 14, 18, 6),
+        child: Builder(
+            builder: (context) => _settingLabel(context,
+                ReachSettingIcon.permissions, 'Default trackpad speed', null)),
+      ),
+      Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(0, 0, 18, 10),
+        child: YoriTrackpadSpeed(
+          initial: int.tryParse(
+                  bind.mainGetUserDefaultOption(key: kKeyTrackpadSpeed)) ??
+              kDefaultTrackpadSpeed,
+          save: isOptionFixed(kKeyTrackpadSpeed)
+              ? null
+              : (v) => bind.mainSetUserDefaultOption(
+                  key: kKeyTrackpadSpeed, value: v.toString()),
+        ),
+      ),
+    ]);

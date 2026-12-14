@@ -76,9 +76,26 @@ class _WindowsSafetyState extends _ProtectedPreferences<_Safety> {
   void open(_SecurityPanel value) => setState(() => panel = value);
 
   Widget pinRow() {
-    final pin = bind.mainGetUnlockPin();
+    final hasPin = bind.mainGetUnlockPin().isNotEmpty;
     final fixed = isOptionFixed(kOptionDisableUnlockPin);
-    void configure() => changeUnlockPinDialog(pin, lock);
+    void configure() {
+      showDialog<void>(
+        context: context,
+        barrierDismissible: false,
+        builder: (_) => YoriCustomCodeDialog.pin(
+          translate: translate,
+          maxLength: bind.mainMaxEncryptLen(),
+          hasCode: hasPin,
+          onSave: (value) async {
+            if (!mounted || isOptionFixed(kOptionDisableUnlockPin) || isUnlockPinDisabled()) return false;
+            final error = bind.mainSetUnlockPin(pin: value);
+            if (error.isNotEmpty) return false;
+            lock();
+            return true;
+          },
+        ),
+      );
+    }
     return _SettingRow(
         ReachSettingIcon.lock,
         'Settings PIN',
@@ -86,13 +103,13 @@ class _WindowsSafetyState extends _ProtectedPreferences<_Safety> {
             crossAxisAlignment: WrapCrossAlignment.center,
             spacing: 6,
             children: [
-              if (pin.isNotEmpty)
+              if (hasPin)
                 TextButton(
                     onPressed: fixed ? null : () => edit(configure),
                     child: Text(translate('Change settings PIN'))),
               _settingSwitch(
                   'Settings PIN',
-                  pin.isNotEmpty,
+                  hasPin,
                   fixed
                       ? null
                       : (enable) => edit(() {
@@ -156,7 +173,7 @@ class _WindowsSafetyState extends _ProtectedPreferences<_Safety> {
               : null),
       verificationRow(),
       if (bind.mainIsInstalled() && !isUnlockPinDisabled()) pinRow(),
-      _SettingsCard([
+      YoriSettingsCard([
         YoriSettingsLink(
           actionLabel: translate('Manage restrictions'),
           onTap: () => open(_SecurityPanel.restrictions),

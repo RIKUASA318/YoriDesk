@@ -1,4 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:flutter_hbb/consts.dart'
+    show
+        kMinTrackpadSpeed,
+        kMaxTrackpadSpeed,
+        kMinQuality,
+        kMaxQuality,
+        kMaxMoreQuality,
+        kDefaultQuality,
+        kMinFps,
+        kMaxFps,
+        kDefaultFps;
 
 /// A full-row navigation target with a single, consistently aligned chevron.
 class YoriSettingsLink extends StatelessWidget {
@@ -292,5 +304,310 @@ class YoriCodeValue extends StatelessWidget {
               ),
       ),
     );
+  }
+}
+
+class YoriSettingsCard extends StatelessWidget {
+  final List<Widget> children;
+  const YoriSettingsCard(this.children, {super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final dark = theme.brightness == Brightness.dark;
+    return Card(
+      semanticContainer: false,
+      color: dark ? theme.cardColor : Colors.white,
+      elevation: 0,
+      margin: const EdgeInsets.only(bottom: 10),
+      shape: RoundedRectangleBorder(
+          borderRadius: BorderRadius.circular(12),
+          side: BorderSide(
+              color: dark ? const Color(0xff403e51) : const Color(0xffe3e4ec))),
+      child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch, children: children),
+    );
+  }
+}
+
+/// The extended range affects bitrate only. Keep live drags local and write
+/// a preference once, when the user finishes dragging or presses an arrow.
+class YoriQualityControls extends StatefulWidget {
+  const YoriQualityControls({
+    super.key,
+    required this.bitrateLabel,
+    required this.fpsLabel,
+    required this.quality,
+    required this.fps,
+    required this.setQuality,
+    required this.setFps,
+  });
+
+  final String bitrateLabel, fpsLabel;
+  final double quality, fps;
+  final ValueChanged<double>? setQuality, setFps;
+
+  @override
+  State<YoriQualityControls> createState() => _YoriQualityControlsState();
+}
+
+class _YoriQualityControlsState extends State<YoriQualityControls> {
+  double get initialQuality =>
+      widget.quality >= kMinQuality && widget.quality <= kMaxMoreQuality
+          ? widget.quality
+          : kDefaultQuality;
+  double get initialFps =>
+      widget.fps >= kMinFps && widget.fps <= kMaxFps ? widget.fps : kDefaultFps;
+  late double quality = initialQuality;
+  late double fps = initialFps;
+  late bool extended = quality > kMaxQuality;
+
+  @override
+  void didUpdateWidget(YoriQualityControls oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.quality != oldWidget.quality) {
+      quality = initialQuality;
+      extended =
+          quality > kMaxQuality || (extended && widget.setQuality != null);
+    }
+    if (widget.fps != oldWidget.fps) fps = initialFps;
+  }
+
+  void toggleExtended(bool? enabled) {
+    if (enabled == null || widget.setQuality == null) return;
+    final reduce = !enabled && quality > kMaxQuality;
+    setState(() {
+      extended = enabled;
+      if (reduce) quality = kMaxQuality;
+    });
+    if (reduce) widget.setQuality!(quality);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final maxQuality = extended ? kMaxMoreQuality : kMaxQuality;
+    return Padding(
+      padding: const EdgeInsetsDirectional.fromSTEB(18, 6, 18, 8),
+      child: LayoutBuilder(builder: (context, box) {
+        final narrow = box.maxWidth < 380 ||
+            MediaQuery.textScalerOf(context).scale(14) > 20;
+
+        Widget line(
+            String label,
+            double value,
+            double min,
+            double max,
+            int step,
+            String suffix,
+            ValueChanged<double> preview,
+            ValueChanged<double>? save) {
+          String format(double v) => '${v.round()}$suffix';
+          final text = Text(label, style: theme.textTheme.bodyMedium);
+          final display = Text(format(value),
+              textAlign: TextAlign.end,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                  color: save == null
+                      ? theme.disabledColor
+                      : theme.colorScheme.primary,
+                  fontWeight: FontWeight.w600,
+                  fontFeatures: const [FontFeature.tabularFigures()]));
+          final slider = Semantics(
+              label: label,
+              child: Slider(
+                value: value,
+                min: min,
+                max: max,
+                divisions: ((max - min) / step).round(),
+                semanticFormatterCallback: format,
+                onChanged: save == null ? null : preview,
+                onChangeEnd: save,
+              ));
+          if (narrow) {
+            return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  Row(children: [
+                    Expanded(child: text),
+                    const SizedBox(width: 8),
+                    display
+                  ]),
+                  slider,
+                ]);
+          }
+          return Row(children: [
+            SizedBox(width: 100, child: text),
+            Expanded(child: slider),
+            SizedBox(width: 76, child: display),
+          ]);
+        }
+
+        return Column(children: [
+          line(
+              widget.bitrateLabel,
+              quality,
+              kMinQuality,
+              maxQuality,
+              extended ? 10 : 5,
+              '%',
+              (v) => setState(() => quality = v),
+              widget.setQuality),
+          line(widget.fpsLabel, fps, kMinFps, kMaxFps, 5, ' fps',
+              (v) => setState(() => fps = v), widget.setFps),
+          CheckboxListTile(
+            dense: true,
+            controlAffinity: ListTileControlAffinity.leading,
+            contentPadding: EdgeInsets.zero,
+            visualDensity: VisualDensity.compact,
+            title: Text('${widget.bitrateLabel} > ${kMaxQuality.round()}%',
+                style: theme.textTheme.bodyMedium),
+            value: extended,
+            onChanged: widget.setQuality == null ? null : toggleExtended,
+          ),
+        ]);
+      }),
+    );
+  }
+}
+
+enum YoriSupportDestination { help, feedback }
+
+class YoriSupportDialog extends StatelessWidget {
+  const YoriSupportDialog({
+    super.key,
+    required this.title,
+    required this.help,
+    required this.feedback,
+  });
+  final String title, help, feedback;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final accent = theme.colorScheme.primary;
+    Widget link(YoriSupportDestination result, IconData icon, String label) {
+      return ListTile(
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+        contentPadding: const EdgeInsets.symmetric(horizontal: 12),
+        horizontalTitleGap: 12,
+        minLeadingWidth: 20,
+        leading: Icon(icon, color: accent, size: 20),
+        title: Text(label, style: theme.textTheme.bodyLarge),
+        trailing: Icon(Icons.open_in_new_rounded,
+            color: theme.colorScheme.onSurfaceVariant, size: 16),
+        onTap: () => Navigator.pop(context, result),
+      );
+    }
+
+    return Dialog(
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+      insetPadding: const EdgeInsets.all(20),
+      child: SizedBox(
+        width: 324,
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.fromLTRB(12, 8, 12, 12),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Row(children: [
+              const SizedBox(width: 12),
+              Expanded(
+                  child: Semantics(
+                      namesRoute: true,
+                      header: true,
+                      child: Text(title,
+                          style: theme.textTheme.titleMedium
+                              ?.copyWith(fontWeight: FontWeight.w600)))),
+              const CloseButton(),
+            ]),
+            const Divider(height: 12, indent: 12, endIndent: 12),
+            link(YoriSupportDestination.help, Icons.help_outline, help),
+            link(YoriSupportDestination.feedback, Icons.feedback_outlined,
+                feedback),
+          ]),
+        ),
+      ),
+    );
+  }
+}
+
+/// Persist edits on Enter or focus loss. A draft may temporarily be empty.
+/// Slider drags only need one write when the user releases the thumb.
+class YoriTrackpadSpeed extends StatefulWidget {
+  const YoriTrackpadSpeed(
+      {super.key, required this.initial, required this.save});
+  final int initial;
+  final ValueChanged<int>? save;
+  @override
+  State<YoriTrackpadSpeed> createState() => _YoriTrackpadSpeedState();
+}
+
+class _YoriTrackpadSpeedState extends State<YoriTrackpadSpeed> {
+  late int value = widget.initial.clamp(kMinTrackpadSpeed, kMaxTrackpadSpeed);
+  late final controller = TextEditingController(text: value.toString());
+  final focus = FocusNode();
+
+  @override
+  void initState() {
+    super.initState();
+    focus.addListener(commit);
+  }
+
+  @override
+  void dispose() {
+    focus.removeListener(commit);
+    focus.dispose();
+    controller.dispose();
+    super.dispose();
+  }
+
+  void commit() {
+    if (focus.hasFocus || !mounted) return;
+    final next = (int.tryParse(controller.text) ?? value)
+        .clamp(kMinTrackpadSpeed, kMaxTrackpadSpeed);
+    controller.text = next.toString();
+    if (value == next) return;
+    setState(() => value = next);
+    widget.save?.call(next);
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final enabled = widget.save != null;
+    return Row(children: [
+      Expanded(
+          child: Slider(
+        value: value.toDouble(),
+        min: kMinTrackpadSpeed.toDouble(),
+        max: kMaxTrackpadSpeed.toDouble(),
+        divisions: (kMaxTrackpadSpeed - kMinTrackpadSpeed) ~/ 10,
+        semanticFormatterCallback: (v) => '${v.round()}%',
+        onChanged: !enabled
+            ? null
+            : (v) {
+                setState(() => value = v.round());
+                controller.text = value.toString();
+              },
+        onChangeEnd: !enabled ? null : (v) => widget.save!(v.round()),
+      )),
+      const SizedBox(width: 8),
+      SizedBox(
+          width: 24 + MediaQuery.textScalerOf(context).scale(14) * 3,
+          child: TextField(
+            enabled: enabled,
+            controller: controller,
+            focusNode: focus,
+            textAlign: TextAlign.center,
+            keyboardType: TextInputType.number,
+            inputFormatters: [
+              FilteringTextInputFormatter.digitsOnly,
+              LengthLimitingTextInputFormatter(4)
+            ],
+            onEditingComplete: focus.unfocus,
+            style: const TextStyle(fontSize: 14),
+            decoration:
+                const InputDecoration(contentPadding: EdgeInsets.all(8)),
+          )),
+      const SizedBox(width: 6),
+      const Text('%'),
+    ]);
   }
 }

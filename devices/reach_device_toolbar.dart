@@ -86,3 +86,51 @@ class ReachDeviceToolbar extends StatelessWidget {
       ]));
   }
 }
+
+/// An empty local collection is a normal first-run state.
+class ReachEmptyDevices extends StatelessWidget {
+  const ReachEmptyDevices({
+    super.key,
+    required this.favorites,
+    required this.translateLabel,
+  });
+
+  final bool favorites;
+  final String Function(String) translateLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final colors = theme.colorScheme;
+    final title = favorites ? 'No favorite devices yet' : 'No connections yet';
+    final detail = favorites
+        ? 'Choose Favorite device from the device menu in your history.'
+        : 'Devices you connect to from Start assistance will appear here.';
+    return Center(
+      child: SingleChildScrollView(
+        padding: const EdgeInsets.all(16),
+        child: ConstrainedBox(
+          constraints: const BoxConstraints(maxWidth: 380),
+          child: Column(mainAxisSize: MainAxisSize.min, children: [
+            Container(
+              decoration: BoxDecoration(
+                color: colors.primary.withOpacity(.09),
+                borderRadius: BorderRadius.circular(16),
+              ),
+              padding: const EdgeInsets.all(14),
+              child: Icon(favorites ? Icons.star_outline_rounded : Icons.history_rounded,
+                  size: 30, color: colors.primary),
+            ),
+            const SizedBox(height: 16),
+            Text(translateLabel(title), textAlign: TextAlign.center,
+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w600)),
+            const SizedBox(height: 6),
+            Text(translateLabel(detail), textAlign: TextAlign.center,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                    color: colors.onSurfaceVariant, height: 1.5)),
+          ]),
+        ),
+      ),
+    );
+  }
+}

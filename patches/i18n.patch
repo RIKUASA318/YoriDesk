@@ -17,7 +17,7 @@ diff --git a/src/lang/cn.rs b/src/lang/cn.rs
 index 1357a40..60a0788 100644
 --- a/src/lang/cn.rs
 +++ b/src/lang/cn.rs
-@@ -1,6 +1,218 @@
+@@ -1,6 +1,232 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
@@ -34,6 +34,20 @@ index 1357a40..60a0788 100644
 +        ("Code settings", "验证码设置"),
 +        ("Change custom code", "修改自定义验证码"),
 +        ("Set custom code", "设置自定义验证码"),
++        ("Devices you connect to from Start assistance will appear here.", "在「开始协助」连接一台设备后，它会显示在这里。"),
++        ("No connections yet", "还没有连接记录"),
++        ("Choose Favorite device from the device menu in your history.", "在连接历史中打开设备菜单，选择「收藏」。"),
++        ("No favorite devices yet", "还没有收藏设备"),
++        ("The value is too long.", "输入内容过长，请缩短后再试。"),
++        ("This PIN protects settings on this computer.", "此 PIN 仅用于保护本机设置。"),
++        ("Use at least 4 characters.", "至少输入 4 个字符。"),
++        ("Confirm PIN", "再次输入 PIN"),
++        ("Confirm custom code", "再次输入自定义验证码"),
++        ("Remove leading or trailing spaces.", "请勿在开头或结尾输入空格。"),
++        ("Use at least 8 characters with uppercase and lowercase letters and a number.", "至少 8 个字符，包含大写字母、小写字母和数字。"),
++        ("Remove custom code", "删除自定义验证码"),
++        ("Remove custom code?", "删除自定义验证码？"),
++        ("Removing this code switches verification to temporary codes only.", "删除后将改为仅使用临时验证码，原自定义验证码立即失效。"),
 +        ("Valid until changed", "长期有效，请勿分享"),
 +        ("Copy and share", "复制并分享"),
 +        ("Temporary code", "临时验证码"),
@@ -55,7 +69,7 @@ index 1357a40..60a0788 100644
 +        ("View version history and changelog", "查看版本历史与更新说明"),
 +        ("Open install folder", "打开安装目录"),
 +        ("Export diagnostic logs", "导出诊断日志"),
-+        ("Save recent client logs to Desktop for troubleshooting", "将近期运行日志导出到桌面以便排查问题"),
++        ("Save connection and error counts without raw logs.", "保存近期连接和错误统计，不包含原始日志。"),
 +        ("Diagnostic logs exported to Desktop", "诊断日志已导出到桌面"),
 +        ("Exporting…", "导出中…"),
 +        ("GNU AGPL v3 License", "GNU AGPL v3 协议"),
@@ -236,7 +250,7 @@ index 1357a40..60a0788 100644
          ("Status", "状态"),
          ("Your Desktop", "你的桌面"),
          ("desk_tip", "你的桌面可以通过下面的 ID 和密码访问。"),
-@@ -258,10 +470,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -258,10 +484,10 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Three-Finger vertically", "三指垂直滑动"),
          ("Mouse Wheel", "鼠标滚轮"),
          ("Two-Finger Move", "双指移动"),
@@ -250,7 +264,7 @@ index 1357a40..60a0788 100644
          ("No permission of file transfer", "没有文件传输权限"),
          ("Note", "备注"),
          ("Connection", "连接"),
-@@ -441,6 +653,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -441,6 +667,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Voice call", "语音通话"),
          ("Text chat", "文字聊天"),
          ("Stop voice call", "停止语音通话"),
@@ -258,7 +272,7 @@ index 1357a40..60a0788 100644
          ("relay_hint_tip", "可能无法直连，可以尝试中继连接。\n另外，如果想直接使用中继连接，可以在 ID 后面添加/r，如果最近访问里存在该卡片，也可以在卡片选项里选择强制走中继连接。"),
          ("Reconnect", "重连"),
          ("Codec", "编解码"),
-@@ -759,7 +972,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -759,7 +986,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("whitelist_cidr_tip", "支持 CIDR 写法，例如 192.168.1.0/24"),
          ("Continue", "继续"),
          ("Browser didn't open? Use the url below to sign in.", "浏览器未打开？请使用下方网址登录。"),
@@ -267,7 +281,7 @@ index 1357a40..60a0788 100644
          ("Sync clipboard between sessions", "在会话间同步剪贴板"),
          ("sync-clipboard-between-sessions-tip", "在一个远程会话中复制的文本或图片也会发送到其他已连接会话的剪贴板。"),
          ("terminal-clipboard-write-tip", "终端中的一个应用希望将文本复制到此设备的剪贴板。如果授权，此权限将适用于所有连接中的终端应用，直到您在设置中关闭为止。手动复制和粘贴不受影响。"),
-@@ -823,7 +1036,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -823,7 +1050,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Trust duration (days)", "信任有效期（天）"),
          ("Renew trust", "延长信任有效期"),
          ("install-directory-not-empty-tip", "所选文件夹不为空。安装可能删除现有数据。建议选择其他文件夹。"),
@@ -280,7 +294,7 @@ diff --git a/src/lang/ja.rs b/src/lang/ja.rs
 index cb63f9d..481baa4 100644
 --- a/src/lang/ja.rs
 +++ b/src/lang/ja.rs
-@@ -1,6 +1,219 @@
+@@ -1,6 +1,233 @@
  lazy_static::lazy_static! {
  pub static ref T: std::collections::HashMap<&'static str, &'static str> =
      [
@@ -297,6 +311,20 @@ index cb63f9d..481baa4 100644
 +        ("Code settings", "コード設定"),
 +        ("Change custom code", "固定コードを変更"),
 +        ("Set custom code", "固定コードを設定"),
++        ("Devices you connect to from Start assistance will appear here.", "「サポートを開始」から接続したデバイスがここに表示されます。"),
++        ("No connections yet", "接続履歴はありません"),
++        ("Choose Favorite device from the device menu in your history.", "接続履歴のデバイスメニューから「お気に入りに追加」を選択してください。"),
++        ("No favorite devices yet", "お気に入りはありません"),
++        ("The value is too long.", "入力が長すぎます。短くして再度お試しください。"),
++        ("This PIN protects settings on this computer.", "この PIN はこの端末の設定を保護します。"),
++        ("Use at least 4 characters.", "4 文字以上で入力してください。"),
++        ("Confirm PIN", "PIN を再入力"),
++        ("Confirm custom code", "固定コードを再入力"),
++        ("Remove leading or trailing spaces.", "先頭と末尾の空白を削除してください。"),
++        ("Use at least 8 characters with uppercase and lowercase letters and a number.", "大文字・小文字・数字を含む 8 文字以上で入力してください。"),
++        ("Remove custom code", "固定コードを削除"),
++        ("Remove custom code?", "固定コードを削除しますか？"),
++        ("Removing this code switches verification to temporary codes only.", "削除すると、一時コードのみが使用され、固定コードは無効になります。"),
 +        ("Valid until changed", "変更するまで有効です。共有しないでください"),
 +        ("Copy and share", "コピーして共有"),
 +        ("Temporary code", "一時コード"),
@@ -318,7 +346,7 @@ index cb63f9d..481baa4 100644
 +        ("View version history and changelog", "バージョン履歴と変更内容を表示"),
 +        ("Open install folder", "インストール先を開く"),
 +        ("Export diagnostic logs", "診断ログを書き出す"),
-+        ("Save recent client logs to Desktop for troubleshooting", "問題解析のため最近のログをデスクトップに保存します"),
++        ("Save connection and error counts without raw logs.", "最近の接続とエラーの統計を保存します。元のログは含まれません。"),
 +        ("Diagnostic logs exported to Desktop", "診断ログをデスクトップに書き出しました"),
 +        ("Exporting…", "書き出し中…"),
 +        ("GNU AGPL v3 License", "GNU AGPL v3 ライセンス"),
@@ -500,7 +528,7 @@ index cb63f9d..481baa4 100644
          ("Status", "状態"),
          ("Your Desktop", "あなたのコンピューター"),
          ("desk_tip", "下記の ID とパスワードでこのコンピューターにアクセスできます。"),
-@@ -441,6 +654,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
+@@ -441,6 +668,7 @@ pub static ref T: std::collections::HashMap<&'static str, &'static str> =
          ("Voice call", "音声通話"),
          ("Text chat", "テキストチャット"),
          ("Stop voice call", "音声通話を終了"),

@@ -1,11 +1,21 @@
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
+import 'package:flutter_hbb/common/widgets/keyboard_shortcuts/recording_dialog.dart';
+import 'package:flutter_hbb/generated_bridge.dart';
+import 'package:flutter_hbb/models/platform_model.dart';
 import 'package:flutter_hbb/common.dart' show SimpleWrapper;
 import 'package:flutter_hbb/common/widgets/setting_widgets.dart'
     show TrackpadSpeedWidget;
 import 'package:flutter_hbb/desktop/widgets/desktop_controls.dart';
 import 'package:flutter_test/flutter_test.dart';
+
+class _TranslationBinding extends Fake implements RustdeskImpl {
+  @override
+  String translate(
+          {required String name, required String locale, dynamic hint}) =>
+      name;
+}
 
 void main() {
   Widget page(Widget child, {double scale = 1}) => MaterialApp(
@@ -79,6 +89,38 @@ void main() {
     await tester.pump();
     expect(speed.value, 1000);
     expect(tester.widget<Slider>(find.byType(Slider)).value, 1000);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'Windows speed commits on blur, Enter or slider end, never an empty draft',
+      (tester) async {
+    final saved = <int>[];
+    await tester.pumpWidget(page(
+        SizedBox(
+            width: 300,
+            child: YoriTrackpadSpeed(initial: 100, save: saved.add)),
+        scale: 1.5));
+    final field = find.byType(TextField);
+    final slider = find.byType(Slider);
+    final row = find.byType(YoriTrackpadSpeed);
+    expect(tester.getTopRight(find.text('%')).dx, tester.getTopRight(row).dx);
+    await tester.enterText(field, '');
+    await tester.pump();
+    expect(saved, isEmpty);
+    await tester.enterText(field, '160');
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.pumpAndSettle();
+    expect(saved, [160]);
+    await tester.enterText(field, '2000');
+    await tester.testTextInput.receiveAction(TextInputAction.done);
+    await tester.pumpAndSettle();
+    expect(saved, [160, 1000]);
+    expect(tester.widget<Slider>(slider).value, 1000);
+    await tester.tap(slider);
+    await tester.pumpAndSettle();
+    expect(saved.length, 3);
+    expect(saved.last, tester.widget<Slider>(slider).value);
     expect(tester.takeException(), isNull);
   });
 
@@ -241,5 +283,136 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byType(MenuItemButton), findsNothing);
     expect(changes, 0);
+  });
+
+  testWidgets(
+      'shortcut has one prompt and reports invalid and conflicting keys',
+      (tester) async {
+    platformFFI.setBindingForTesting(_TranslationBinding());
+    await tester.pumpWidget(page(const SizedBox.shrink()));
+    final result = showRecordingDialog(
+      context: tester.element(find.byType(Scaffold)),
+      actionId: 'new',
+      actionLabel: 'New shortcut',
+      existingBindings: const [
+        {
+          'action': 'taken',
+          'mods': ['primary'],
+          'key': 'tab'
+        }
+      ],
+      actionLabelLookup: (_) => 'Existing action',
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('shortcut-recording-press-keys-tip'), findsOneWidget);
+    expect(find.text('shortcut-recording-instruction'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.keyA);
+    await tester.pumpAndSettle();
+    expect(
+        find.textContaining('shortcut-must-include-modifiers'), findsOneWidget);
+    await tester.sendKeyDownEvent(LogicalKeyboardKey.controlLeft);
+    await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+    await tester.sendKeyUpEvent(LogicalKeyboardKey.controlLeft);
+    await tester.pumpAndSettle();
+    expect(find.text('Ctrl+Tab'), findsOneWidget);
+    expect(find.textContaining('Existing action'), findsOneWidget);
+    expect(find.text('shortcut-recording-press-keys-tip'), findsNothing);
+    await tester.sendKeyEvent(LogicalKeyboardKey.escape);
+    await tester.pumpAndSettle();
+    expect(await result, isNull);
+  });
+
+  testWidgets('quality sliders align, preview locally and commit once',
+      (tester) async {
+    final quality = <double>[], fps = <double>[];
+    await tester.pumpWidget(page(YoriSettingsCard([
+      YoriQualityControls(
+          bitrateLabel: 'Bitrate',
+          fpsLabel: 'FPS',
+          quality: 50,
+          fps: 30,
+          setQuality: quality.add,
+          setFps: fps.add),
+    ])));
+    final controls = find.byType(Slider);
+    final first = controls.first;
+    expect(tester.getTopRight(find.text('Bitrate')).dx,
+        lessThanOrEqualTo(tester.getTopLeft(first).dx));
+    expect(tester.getTopRight(first).dx,
+        lessThanOrEqualTo(tester.getTopLeft(find.text('50%')).dx));
+    expect(tester.getTopRight(find.text('50%')).dx,
+        tester.getTopRight(find.text('30 fps')).dx);
+    final drag = await tester.startGesture(tester.getCenter(first));
+    await drag.moveBy(const Offset(110, 0));
+    await tester.pump();
+    expect(quality, isEmpty);
+    expect(find.text('50%'), findsNothing);
+    await drag.up();
+    await tester.pumpAndSettle();
+    expect(quality.single, greaterThan(50));
+    expect(fps, isEmpty);
+    await tester
+        .tapAt(tester.getRect(controls.last).centerRight - const Offset(18, 0));
+    await tester.pumpAndSettle();
+    expect(fps.single, 120);
+    expect(find.text('120 fps'), findsOneWidget);
+  });
+
+  testWidgets('quality supports large text, fixed values and extended bitrate',
+      (tester) async {
+    final changes = <double>[];
+    Widget controls({required bool locked}) => page(
+        SizedBox(
+            width: 312,
+            child: YoriQualityControls(
+                bitrateLabel: 'Bitrate',
+                fpsLabel: 'Frames per second',
+                quality: 200,
+                fps: double.nan,
+                setQuality: locked ? null : changes.add,
+                setFps: null)),
+        scale: 1.7);
+    await tester.pumpWidget(controls(locked: true));
+    expect(tester.takeException(), isNull);
+    expect(find.text('200%'), findsOneWidget);
+    expect(find.text('30 fps'), findsOneWidget);
+    for (final slider in tester.widgetList<Slider>(find.byType(Slider))) {
+      expect(slider.onChanged, isNull);
+    }
+    expect(tester.widget<Checkbox>(find.byType(Checkbox)).onChanged, isNull);
+    await tester.pumpWidget(controls(locked: false));
+    await tester.tap(find.byType(Checkbox));
+    await tester.pumpAndSettle();
+    expect(changes, [100]);
+    expect(find.text('100%'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets(
+      'help and feedback share icon styling and have distinct destinations',
+      (tester) async {
+    await tester.pumpWidget(page(const SizedBox.shrink()));
+    final context = tester.element(find.byType(Scaffold));
+    for (final choice in [
+      YoriSupportDestination.help,
+      YoriSupportDestination.feedback,
+      null
+    ]) {
+      final result = showDialog<YoriSupportDestination>(
+          context: context,
+          builder: (_) => const YoriSupportDialog(
+              title: 'Support', help: 'FAQ', feedback: 'Feedback'));
+      await tester.pumpAndSettle();
+      for (final icon in [Icons.help_outline, Icons.feedback_outlined]) {
+        expect(tester.widget<Icon>(find.byIcon(icon)).color,
+            Theme.of(context).colorScheme.primary);
+      }
+      await tester.tap(choice == null
+          ? find.byType(CloseButton)
+          : find.text(
+              choice == YoriSupportDestination.help ? 'FAQ' : 'Feedback'));
+      await tester.pumpAndSettle();
+      expect(await result, choice);
+    }
   });
 }

@@ -41,6 +41,36 @@ def wait_window(class_name, **kwargs):
                              exceptions=(LookupError,))
 
 
+def check_menu_shape(popup, width, height):
+    # The region belongs to the native menu window. Check its shape directly
+    # so that the test works on both dark and light desktop backgrounds.
+    from ctypes import byref, windll, wintypes
+
+    user, gdi = windll.user32, windll.gdi32
+    user.GetDpiForWindow.argtypes = [wintypes.HWND]
+    user.GetWindowRgn.argtypes = [wintypes.HWND, wintypes.HANDLE]
+    gdi.CreateRectRgn.restype = wintypes.HANDLE
+    gdi.GetRgnBox.argtypes = [wintypes.HANDLE, wintypes.LPRECT]
+    gdi.PtInRegion.argtypes = [wintypes.HANDLE, wintypes.INT, wintypes.INT]
+    gdi.DeleteObject.argtypes = [wintypes.HANDLE]
+    scale = (user.GetDpiForWindow(popup) or 96) / 96
+    # The five-item Chinese menu measures 152 x 181 at 96 DPI, including the frame.
+    assert 144 <= width / scale <= 164 and 175 <= height / scale <= 187, (width, height, scale)
+    region = gdi.CreateRectRgn(0, 0, 0, 0)
+    assert region
+    try:
+        assert user.GetWindowRgn(popup, region) == 3  # COMPLEXREGION
+        rect = wintypes.RECT()
+        gdi.GetRgnBox(region, byref(rect))
+        for x in (rect.left, rect.right - 1):
+            assert gdi.PtInRegion(region, x, height // 2)
+            for y in (rect.top, rect.bottom - 1):
+                assert not gdi.PtInRegion(region, x, y)
+                assert gdi.PtInRegion(region, width // 2, y)
+    finally:
+        gdi.DeleteObject(region)
+
+
 main = wait_window("FLUTTER_RUNNER_WIN32_WINDOW")
 time.sleep(1)
 x, y, right, bottom = win32gui.GetWindowRect(main)
@@ -94,17 +124,24 @@ print("Tray button", button.rectangle(), pid)
 button.click_input(button="right")
 try:
     popup = wait_window("#32768", pid=pid)
-    time.sleep(.4)
-    bounds = win32gui.GetWindowRect(popup)
-    w, h = bounds[2] - bounds[0], bounds[3] - bounds[1]
-    image = ImageGrab.grab(bbox=bounds).convert("RGB")
-    violet = sum(n for n, (r, g, b) in image.getcolors(w * h)
-                 if b - r > 65 and b - g > 75)
-    # Check that both the icons and the command text actually rendered.
-    labels = image.crop((w // 4, 0, w - 4, h))
-    ink = sum(n for n, rgb in labels.getcolors(w * h) if max(rgb) < 100)
+    # Windows may expose the menu handle before the fade and label
+    # painting have completed. Keep the pixel assertions, wait for both.
+    deadline = time.monotonic() + 3
+    while True:
+        time.sleep(.15)
+        bounds = win32gui.GetWindowRect(popup)
+        w, h = bounds[2] - bounds[0], bounds[3] - bounds[1]
+        image = ImageGrab.grab(bbox=bounds).convert("RGB")
+        violet = sum(n for n, (r, g, b) in image.getcolors(w * h)
+                     if b - r > 65 and b - g > 75)
+        # Check that both the icons and the command text actually rendered.
+        labels = image.crop((w // 4, 0, w - 4, h))
+        ink = sum(n for n, rgb in labels.getcolors(w * h) if max(rgb) < 100)
+        if (violet > 30 and ink > 200) or time.monotonic() >= deadline:
+            break
     print("Tray menu", w, h, "violet icon pixels", violet, "text pixels", ink)
-    assert w >= 190 and h >= 210 and violet > 30 and ink > 200
+    assert violet > 30 and ink > 200
+    check_menu_shape(popup, w, h)
 finally:
     send_keys("{ESC}")
 
