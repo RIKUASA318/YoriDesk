@@ -122,6 +122,50 @@ index 59360ff..8ad18ac 100644
 +  final publicLogin = useYoriDesktop && await bind.mainIsUsingPublicServer() &&
        await bind.mainGetApiServer() == 'https://admin.rustdesk.com';
    final hideAccountPasswordLogin = publicLogin ||
+diff --git a/flutter/lib/common/widgets/reach_session.dart b/flutter/lib/common/widgets/reach_session.dart
+index bcb42f6..44d2baa 100644
+--- a/flutter/lib/common/widgets/reach_session.dart
++++ b/flutter/lib/common/widgets/reach_session.dart
+@@ -466,21 +466,24 @@ class ReachApprovalActions extends StatelessWidget {
+               border: Border.all(color: dark ? const Color(0xff47425e) : const Color(0xffe4e2ef)),
+             ),
+-            child: CheckboxListTile(
+-              value: remember,
+-              activeColor: _brandPurple(context),
+-              checkColor: Colors.white,
+-              onChanged:
+-                  confirming ? null : (value) => onRemember!(value == true),
+-              title: Text(
+-                rememberLabel,
+-                style: theme.textTheme.bodyMedium?.copyWith(
+-                  fontSize: 13,
+-                  fontWeight: FontWeight.w500,
++            child: Material(
++              type: MaterialType.transparency,
++              child: CheckboxListTile(
++                value: remember,
++                activeColor: _brandPurple(context),
++                checkColor: Colors.white,
++                onChanged:
++                    confirming ? null : (value) => onRemember!(value == true),
++                title: Text(
++                  rememberLabel,
++                  style: theme.textTheme.bodyMedium?.copyWith(
++                    fontSize: 13,
++                    fontWeight: FontWeight.w500,
++                  ),
+                 ),
++                contentPadding: const EdgeInsets.symmetric(horizontal: 4),
++                controlAffinity: ListTileControlAffinity.leading,
++                dense: true,
++                visualDensity: VisualDensity.compact,
+               ),
+-              contentPadding: const EdgeInsets.symmetric(horizontal: 4),
+-              controlAffinity: ListTileControlAffinity.leading,
+-              dense: true,
+-              visualDensity: VisualDensity.compact,
+             ),
+           ),
 diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/desktop/pages/connection_page.dart
 index 109bec3..243ee10 100644
 --- a/flutter/lib/desktop/pages/connection_page.dart
@@ -147,7 +191,7 @@ index 109bec3..243ee10 100644
                            inputFormatters: [IDTextInputFormatter()],
                            onChanged: (v) {
 diff --git a/flutter/lib/desktop/pages/desktop_home_page.dart b/flutter/lib/desktop/pages/desktop_home_page.dart
-index 09955e4..5627a7e 100644
+index 09955e4..123fb5e 100644
 --- a/flutter/lib/desktop/pages/desktop_home_page.dart
 +++ b/flutter/lib/desktop/pages/desktop_home_page.dart
 @@ -31,4 +31,6 @@ import 'package:window_size/window_size.dart' as window_size;
@@ -166,21 +210,56 @@ index 09955e4..5627a7e 100644
 -  var watchIsCanRecordAudio = false;
    Timer? _updateTimer;
    bool isCardClosed = false;
-@@ -98,5 +96,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -76,7 +74,14 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+   }
+
+-  Future<void> _copySecret(String value) async {
++  Future<bool> _copySecret(String value) async {
++    if (isMacOS) {
++      try {
++        return await RdPlatformChannel.instance.copyAssistanceCode(value);
++      } on PlatformException {
++        return false;
++      }
++    }
+     await Clipboard.setData(ClipboardData(text: value));
+-    if (!isWindows) return;
++    if (!isWindows) return true;
+     final version = reach_windows.clipboardVersion();
+     Timer(const Duration(seconds: 60), () async {
+@@ -87,4 +92,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+       } catch (_) { /* Clipboard may be in use by another application. */ }
+     });
++    return true;
+   }
+
+@@ -98,5 +104,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
      super.build(context);
      final isIncomingOnly = bind.isIncomingOnly();
 -    if (isWindows && !isIncomingOnly) {
 +    if (useYoriDesktop && !isIncomingOnly) {
        return _buildBlock(child: ConnectionPage(localPane: buildAssistedDevice, onLeaveHome: _conceal));
      }
-@@ -397,5 +395,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -340,6 +346,6 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+             if (!mounted || current != code || model.verificationMethod == kUsePermanentPassword ||
+                 model.serverId.text != idText || !mainGetBoolOptionSync(incoming)) return;
+-            await _copySecret('${translate("This device ID")}: $idText\n${translate("Temporary code")}: $code');
+-            showToast(translate('Copied'));
++            final copied = await _copySecret('${translate("This device ID")}: $idText\n${translate("Temporary code")}: $code');
++            showToast(copied ? translate('Copied') : (macChinese ? '复制失败，请重试。' : 'Could not copy. Try again.'));
+           } : null,
+         );
+@@ -397,5 +403,8 @@ class _DesktopHomePageState extends State<DesktopHomePage>
              ]);
            }),
 -          buildHelpCards(''),
-+          if (isMacOS && active) const MacPermissions() else if (!isMacOS) buildHelpCards(''),
++          if (isMacOS && active && systemError.isEmpty)
++            const MacPermissions()
++          else if (!isMacOS || systemError.isNotEmpty)
++            buildHelpCards(''),
          ]);
        },
-@@ -814,44 +812,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -814,44 +823,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
        }
      } else if (isMacOS) {
 -      final isOutgoingOnly = bind.isOutgoingOnly();
@@ -226,7 +305,7 @@ index 09955e4..5627a7e 100644
 +      return const MacPermissions();
      } else if (isLinux) {
        if (bind.isOutgoingOnly()) {
-@@ -1058,40 +1017,4 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -1058,40 +1028,4 @@ class _DesktopHomePageState extends State<DesktopHomePage>
          setState(() {});
        }
 -      if (watchIsCanScreenRecording) {
@@ -267,7 +346,7 @@ index 09955e4..5627a7e 100644
 -      }
      });
      Get.put<RxBool>(svcStopped, tag: 'stop-service');
-@@ -1130,5 +1053,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
+@@ -1130,5 +1064,5 @@ class _DesktopHomePageState extends State<DesktopHomePage>
          windowOnTop(null);
        } else if (call.method == kOpenServerLogin) {
 -        if (!isWindows || bind.isDisableAccount()) return false;
@@ -468,6 +547,17 @@ index 606db9c..eccca2d 100644
 +                  if (useYoriDesktop) reachMenu() else ActionIcon(message: 'Settings', icon: Icons.menu_rounded, iconSize: 17, boxSize: 38,
                      onTap: DesktopTabPage.onAddSetting),
                ]),
+diff --git a/flutter/lib/desktop/pages/windows_preferences.dart b/flutter/lib/desktop/pages/windows_preferences.dart
+index c113677..6e151b6 100644
+--- a/flutter/lib/desktop/pages/windows_preferences.dart
++++ b/flutter/lib/desktop/pages/windows_preferences.dart
+@@ -216,6 +216,4 @@ class _WindowsSafetyState extends _ProtectedPreferences<_Safety> {
+         toggle(ReachSettingIcon.restart, 'Enable remote restart',
+             kOptionEnableRemoteRestart),
+-        toggle(ReachSettingIcon.localKeys, 'Enable blocking user input',
+-            kOptionEnableBlockInput),
+         toggle(ReachSettingIcon.camera, 'Enable camera', kOptionEnableCamera),
+         toggle(ReachSettingIcon.terminal, 'Enable terminal',
 diff --git a/flutter/lib/desktop/widgets/tabbar_widget.dart b/flutter/lib/desktop/widgets/tabbar_widget.dart
 index f208bce..21549d6 100644
 --- a/flutter/lib/desktop/widgets/tabbar_widget.dart
@@ -529,6 +619,18 @@ index e7fc381..cf27471 100644
 +        await bind.mainGetOption(key: useYoriDesktop ? 'yori-code-method' : kOptionVerificationMethod);
      final temporaryPasswordLength =
          await bind.mainGetOption(key: "temporary-password-length");
+diff --git a/flutter/lib/utils/platform_channel.dart b/flutter/lib/utils/platform_channel.dart
+index 9e53ca0..7a5550c 100644
+--- a/flutter/lib/utils/platform_channel.dart
++++ b/flutter/lib/utils/platform_channel.dart
+@@ -14,4 +14,7 @@ class RdPlatformChannel {
+   static RdPlatformChannel get instance => _windowUtil;
+
++  Future<bool> copyAssistanceCode(String text) async =>
++      await _hostMethodChannel.invokeMethod<bool>('copyAssistanceCode', text) ?? false;
++
+   final MethodChannel _hostMethodChannel =
+       MethodChannel("org.rustdesk.rustdesk/host");
 diff --git a/flutter/macos/Podfile b/flutter/macos/Podfile
 index 049abe2..252ea8a 100644
 --- a/flutter/macos/Podfile
@@ -538,6 +640,38 @@ index 049abe2..252ea8a 100644
 +platform :osx, '12.3'
 
  # CocoaPods analytics sends network stats synchronously affecting flutter build latency.
+diff --git a/flutter/macos/Runner/MainFlutterWindow.swift b/flutter/macos/Runner/MainFlutterWindow.swift
+index 336d94f..4a3ba68 100644
+--- a/flutter/macos/Runner/MainFlutterWindow.swift
++++ b/flutter/macos/Runner/MainFlutterWindow.swift
+@@ -204,4 +204,27 @@ class MainFlutterWindow: NSWindow {
+             (call, result) -> Void in
+                 switch call.method {
++                case "copyAssistanceCode":
++                    guard let text = call.arguments as? String, !text.isEmpty else {
++                        result(false)
++                        return
++                    }
++                    let board = NSPasteboard.general
++                    let item = NSPasteboardItem()
++                    item.setString(text, forType: .string)
++                    item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.ConcealedType"))
++                    item.setData(Data(), forType: NSPasteboard.PasteboardType("org.nspasteboard.TransientType"))
++                    board.prepareForNewContents(with: .currentHostOnly)
++                    guard board.writeObjects([item]) else {
++                        result(false)
++                        return
++                    }
++                    // Don't capture the code or erase an item copied afterwards.
++                    let revision = board.changeCount
++                    DispatchQueue.main.asyncAfter(deadline: .now() + 60) {
++                        if NSPasteboard.general.changeCount == revision {
++                            NSPasteboard.general.clearContents()
++                        }
++                    }
++                    result(true)
+                 case "setWindowTheme":
+                     let arg = call.arguments as! [String: Any]
 diff --git a/flutter/pubspec.yaml b/flutter/pubspec.yaml
 index e037c23..87a34c6 100644
 --- a/flutter/pubspec.yaml

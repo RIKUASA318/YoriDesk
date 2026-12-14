@@ -44,6 +44,7 @@ if answer.returncode or sys.argv[2] not in answer.stdout.splitlines():
     raise RuntimeError(f'Mac startup failed ({answer.returncode}): {answer.stderr[-800:]}')
 print('Verified YoriDesk executable version', sys.argv[2])
 PY
+xcrun swift "$source_dir/macos/smoke.swift" "$app/Contents/MacOS/YoriDesk"
 ln -s /Applications "$stage/Applications"
 mkdir -p "$out"
 hdiutil create -quiet -volname 'YoriDesk Beta' -srcfolder "$stage" -format UDZO -fs HFS+ "$image"

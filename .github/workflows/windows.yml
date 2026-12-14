@@ -3,11 +3,13 @@ name: Build YoriDesk
   push:
     branches:
     - main
-    # CI maintenance alone should not produce a duplicate release.
+    # Mac-only and CI maintenance changes do not ship a Windows release.
     paths-ignore:
       - '.github/workflows/windows.yml'
       - '.github/workflows/windows-ui.yml'
       - 'ci/**'
+      - '.github/workflows/macos.yml'
+      - 'macos/**'
   workflow_dispatch: {}
   workflow_call:
     inputs:
