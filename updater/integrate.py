@@ -102,6 +102,7 @@ MODULE_COPIES = (
     ("session/network_health.dart", "flutter/lib/models/network_health.dart"),
     ("session/network_health_test.dart", "flutter/test/network_health_test.dart"),
     ("session/access.rs", "src/yori_access.rs"),
+    ("session/approval.dart", "flutter/lib/common/widgets/approval.dart"),
     ("session/reach_session.dart", "flutter/lib/common/widgets/reach_session.dart"),
     ("session/reach_session_test.dart", "flutter/test/reach_session_test.dart"),
     ("devices/reach_device_ownership.dart", "flutter/lib/models/reach_device_ownership.dart"),

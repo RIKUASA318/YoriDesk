@@ -54,8 +54,15 @@ def check_menu_shape(popup, width, height):
     gdi.PtInRegion.argtypes = [wintypes.HANDLE, wintypes.INT, wintypes.INT]
     gdi.DeleteObject.argtypes = [wintypes.HANDLE]
     scale = (user.GetDpiForWindow(popup) or 96) / 96
-    # The five-item Chinese menu measures 152 x 181 at 96 DPI, including the frame.
-    assert 144 <= width / scale <= 164 and 175 <= height / scale <= 187, (width, height, scale)
+    # The five-item Chinese menu measures 140 x 171 at 96 DPI, including the frame.
+    assert 132 <= width / scale <= 150 and 165 <= height / scale <= 177, (width, height, scale)
+
+    user.GetWindowRgnBox.argtypes = [wintypes.HWND, wintypes.LPRECT]
+    if not user.GetWindowRgnBox(popup, byref(wintypes.RECT())):
+        corner = wintypes.DWORD()
+        dwm = windll.dwmapi.DwmGetWindowAttribute
+        assert dwm(wintypes.HWND(popup), 33, byref(corner), 4) == 0 and corner.value == 2
+        return
     region = gdi.CreateRectRgn(0, 0, 0, 0)
     assert region
     try:
@@ -141,6 +148,8 @@ try:
             break
     print("Tray menu", w, h, "violet icon pixels", violet, "text pixels", ink)
     assert violet > 30 and ink > 200
+    Path("ui-review").mkdir(exist_ok=True)
+    image.save("ui-review/tray.png")
     check_menu_shape(popup, w, h)
 finally:
     send_keys("{ESC}")

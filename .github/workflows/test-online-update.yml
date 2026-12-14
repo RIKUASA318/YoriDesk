@@ -51,6 +51,15 @@ jobs:
           python updater/test_desktop_shell.py
           if ($LASTEXITCODE) { exit $LASTEXITCODE }
           python updater/test_account_ui.py
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          New-NetFirewallRule -DisplayName 'Block external access to test fixture' -Direction Inbound -Action Block -Protocol TCP -LocalPort 49578 -Profile Any | Out-Null
+          python ci/desktop/windows_dialogs.py
+      - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        if: always()
+        with:
+          name: desktop-review
+          path: ui-review/*.png
+          retention-days: 3
   upgrade:
     if: inputs.candidate-run == ''
     runs-on: windows-2022

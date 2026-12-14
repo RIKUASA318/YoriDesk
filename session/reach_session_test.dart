@@ -41,8 +41,8 @@ void main() {
           ),
           permissions: const SizedBox(height: 120),
           actions: ReachApprovalActions(
-            rejectLabel: 'Reject', allowLabel: 'Allow', rememberLabel: 'Remember',
-            remember: false, onAllow: () => decisions++, onReject: () => decisions--,
+            rejectLabel: 'Reject', allowLabel: 'Allow',
+            onAllow: () => decisions++, onReject: () => decisions--,
           ),
         ))),
       )));
@@ -99,17 +99,16 @@ void main() {
     var rejections = 0;
     Future<void> show({required bool allow, bool pending = false}) =>
         tester.pumpWidget(MaterialApp(home: Scaffold(body: ReachApprovalActions(
-          rejectLabel: 'Reject', allowLabel: 'Allow', rememberLabel: 'Remember',
-          remember: false, confirming: pending,
+          rejectLabel: 'Reject', allowLabel: 'Allow',
+          confirming: pending,
           onReject: () => rejections++, onAllow: allow ? () => approvals++ : null,
-          onRemember: allow ? (_) {} : null,
         ))));
     await show(allow: false);
     expect(find.text('Allow'), findsNothing);
     expect(find.byType(CheckboxListTile), findsNothing);
     await show(allow: true, pending: true);
     expect(tester.widget<FilledButton>(find.byType(FilledButton)).onPressed, isNull);
-    expect(tester.widget<CheckboxListTile>(find.byType(CheckboxListTile)).onChanged, isNull);
+    expect(find.byType(CheckboxListTile), findsNothing);
     await tester.tap(find.text('Reject'));
     await show(allow: true);
     await tester.tap(find.text('Allow'));

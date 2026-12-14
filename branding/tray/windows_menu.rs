@@ -62,14 +62,27 @@ const DARK: usize = 1 << 7;
 const LAST: usize = 1 << 6;
 const INDEX: usize = 0x3f;
 const SEPARATOR: usize = 5;
-const ROW_HEIGHT: i32 = 32;
-const MIN_CONTENT_WIDTH: i32 = 132;
+const ROW_HEIGHT: i32 = 30;
+const MIN_CONTENT_WIDTH: i32 = 120;
 const EDGE_PAD: i32 = 4;
-const CORNER_DIAMETER: i32 = 22;
-const CAPTION_SIZE: i32 = 14;
+const CORNER_DIAMETER: i32 = 18;
+const CAPTION_SIZE: i32 = 13;
 
 fn px(n: i32, dpi: i32) -> i32 {
     (n * dpi + 48) / 96
+}
+
+// Let the Windows 11 compositor antialias the edge against the real desktop.
+// A custom region disables compositor rounding, so only apply one on fallback.
+#[link(name = "dwmapi")]
+extern "system" {
+    fn DwmSetWindowAttribute(hwnd: HWND, attribute: u32, value: *const u32, size: u32) -> i32;
+}
+
+unsafe fn native_corners(window: HWND) -> bool {
+    const DWMWA_WINDOW_CORNER_PREFERENCE: u32 = 33;
+    const DWMWCP_ROUND: u32 = 2;
+    DwmSetWindowAttribute(window, DWMWA_WINDOW_CORNER_PREFERENCE, &DWMWCP_ROUND, 4) == 0
 }
 
 // The native popup is a separate window. Clip its stock square frame, not
@@ -82,6 +95,9 @@ unsafe fn round_popup(window: HWND, menu: HMENU) {
     first.cbSize = std::mem::size_of::<MENUITEMINFOW>() as u32;
     first.fMask = MIIM_DATA | MIIM_FTYPE;
     if GetMenuItemInfoW(menu, 0, 1, &mut first) == 0 || first.fType & MFT_OWNERDRAW == 0 {
+        return;
+    }
+    if native_corners(window) {
         return;
     }
     let mut r: RECT = std::mem::zeroed();
@@ -225,7 +241,30 @@ unsafe fn row_width(index: usize, dpi: i32) -> i32 {
     let width = draw_label(dc, std::mem::zeroed(), &caption, caption_face(&caption),
         px(CAPTION_SIZE, dpi), 0, DT_CALCRECT);
     ReleaseDC(null_mut(), dc);
-    base.max(width + px(48, dpi))
+    base.max(width + px(43, dpi))
+}
+
+// GDI rounds to whole pixels. Blend just the one-pixel arc of each corner
+// with its known background. Never sample pixels from other windows.
+unsafe fn smooth_corners(dc: HDC, rect: RECT, radius: i32, bg: u32, fg: u32, top: bool, bottom: bool) {
+    for dy in 0..radius {
+        let y = (radius - dy) as f32 - 0.5;
+        let edge = radius as f32 - ((radius * radius) as f32 - y * y).sqrt();
+        for dx in (edge as i32 - 2).max(0)..=(edge as i32 + 2).min(radius - 1) {
+            let x = (radius - dx) as f32 - 0.5;
+            let coverage = (radius as f32 + 0.5 - x.hypot(y)).clamp(0.0, 1.0);
+            let blend = |shift: u32| {
+                let a = ((bg >> shift) & 255) as f32;
+                let b = ((fg >> shift) & 255) as f32;
+                (a + coverage * (b - a)).round() as u8
+            };
+            let color = RGB(blend(0), blend(8), blend(16));
+            for x in [rect.left + dx, rect.right - 1 - dx] {
+                if top { SetPixelV(dc, x, rect.top + dy, color); }
+                if bottom { SetPixelV(dc, x, rect.bottom - 1 - dy, color); }
+            }
+        }
+    }
 }
 
 unsafe fn paint_row(item: &DRAWITEMSTRUCT, label: &str, glyph: &str) {
@@ -242,7 +281,8 @@ unsafe fn paint_row(item: &DRAWITEMSTRUCT, label: &str, glyph: &str) {
     // The outer edges need contrast even against a white desktop.
     let first = item.itemData & INDEX == 0;
     let last = item.itemData & LAST != 0;
-    SetDCBrushColor(dc, if dark { RGB(67, 65, 88) } else { RGB(222, 222, 236) });
+    let outline = if dark { RGB(67, 65, 88) } else { RGB(222, 222, 236) };
+    SetDCBrushColor(dc, outline);
     FillRect(dc, &r, brush);
     IntersectClipRect(dc, r.left, r.top, r.right, r.bottom);
     SelectObject(dc, brush as _);
@@ -253,6 +293,10 @@ unsafe fn paint_row(item: &DRAWITEMSTRUCT, label: &str, glyph: &str) {
     // GDI's NULL_PEN leaves out one more pixel on the right and bottom.
     let bottom = if last { r.bottom } else { r.bottom + curve };
     RoundRect(dc, r.left + 1, top, r.right, bottom, curve, curve);
+    if first || last {
+        let inner = RECT { left: r.left + 1, top, right: r.right - 1, bottom: bottom - 1 };
+        smooth_corners(dc, inner, curve / 2, outline, surface, first, last);
+    }
     if label.is_empty() {
         let y = (r.top + r.bottom) / 2;
         let line = RECT { left: r.left + px(14), right: r.right - px(14), top: y, bottom: y + px(1) };
@@ -275,17 +319,19 @@ unsafe fn paint_row(item: &DRAWITEMSTRUCT, label: &str, glyph: &str) {
             (false, false) => RGB(239, 236, 255),
         };
         SetDCBrushColor(dc, fill);
-        RoundRect(dc, r.left + px(5), r.top + px(2), r.right - px(5) + 1,
-            r.bottom - px(2) + 1, px(13), px(13));
+        let hover = RECT { left: r.left + px(4), top: r.top + px(2),
+            right: r.right - px(4), bottom: r.bottom - px(2) };
+        RoundRect(dc, hover.left, hover.top, hover.right + 1, hover.bottom + 1, px(12), px(12));
+        smooth_corners(dc, hover, px(6), surface, fill, true, true);
     }
     SetBkMode(dc, TRANSPARENT as i32);
     let mut icon = r;
-    icon.right = r.left + px(40);
-    draw_label(dc, icon, glyph, "Segoe MDL2 Assets", px(16),
+    icon.right = r.left + px(36);
+    draw_label(dc, icon, glyph, "Segoe MDL2 Assets", px(15),
         if quit { danger } else { primary }, DT_CENTER);
     let mut text = r;
-    text.left += px(38);
-    text.right -= px(10);
+    text.left += px(34);
+    text.right -= px(9);
     let caption = translate(label.into());
     draw_label(dc, text, &caption, caption_face(&caption), px(CAPTION_SIZE),
         if quit { danger } else if selected { primary } else { ink }, DT_LEFT);

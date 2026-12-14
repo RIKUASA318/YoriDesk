@@ -17,7 +17,7 @@ using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Drawing = System.Drawing;
 
-internal static class ReachUpdate {
+internal static partial class ReachUpdate {
     const int Build = BUILD_NUMBER;
     const string ClientVersion = "REACH_VERSION";
     const string Repo = "RIKUASA318/YoriDesk";
@@ -60,127 +60,6 @@ internal static class ReachUpdate {
         }
     }
 
-    static SolidColorBrush BrushHex(string hex) {
-        var c = (Color)ColorConverter.ConvertFromString(hex);
-        var b = new SolidColorBrush(c);
-        b.Freeze();
-        return b;
-    }
-
-    static ImageSource LoadAppIcon() {
-        try {
-            string exePath = Process.GetCurrentProcess().MainModule.FileName;
-            using (var ico = Drawing.Icon.ExtractAssociatedIcon(exePath)) {
-                if (ico == null) return null;
-                var src = Imaging.CreateBitmapSourceFromHIcon(
-                    ico.Handle, Int32Rect.Empty, BitmapSizeOptions.FromEmptyOptions());
-                src.Freeze();
-                return src;
-            }
-        } catch { return null; }
-    }
-
-    static ControlTemplate RoundedButtonTemplate(Brush bg, Brush hoverBg, Brush borderBrush, double radius) {
-        var template = new ControlTemplate(typeof(Button));
-        var border = new FrameworkElementFactory(typeof(Border));
-        border.Name = "bd";
-        border.SetValue(Border.BackgroundProperty, bg);
-        border.SetValue(Border.BorderBrushProperty, borderBrush);
-        border.SetValue(Border.BorderThicknessProperty, new Thickness(borderBrush == Brushes.Transparent ? 0 : 1));
-        border.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
-        border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
-        var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
-        presenter.SetValue(FrameworkElement.HorizontalAlignmentProperty, HorizontalAlignment.Center);
-        presenter.SetValue(FrameworkElement.VerticalAlignmentProperty, VerticalAlignment.Center);
-        border.AppendChild(presenter);
-        template.VisualTree = border;
-
-        var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
-        hover.Setters.Add(new Setter(Border.BackgroundProperty, hoverBg, "bd"));
-        template.Triggers.Add(hover);
-
-        var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
-        disabled.Setters.Add(new Setter(UIElement.OpacityProperty, 0.5, "bd"));
-        template.Triggers.Add(disabled);
-        return template;
-    }
-
-    static Button MakeButton(string text, bool primary, string automationId) {
-        var btn = new Button {
-            Content = text,
-            FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI"),
-            FontSize = 13.5,
-            FontWeight = primary ? FontWeights.SemiBold : FontWeights.Medium,
-            Foreground = primary ? Brushes.White : BrushHex("#2D2B42"),
-            Padding = new Thickness(18, 9, 18, 9),
-            MinWidth = 92,
-            Cursor = System.Windows.Input.Cursors.Hand,
-            Template = primary
-                ? RoundedButtonTemplate(BrushHex("#5B3FD1"), BrushHex("#4A30B8"), Brushes.Transparent, 9)
-                : RoundedButtonTemplate(BrushHex("#F2F3FA"), BrushHex("#E6E8F4"), BrushHex("#DCDFEA"), 9)
-        };
-        if (!string.IsNullOrEmpty(automationId)) AutomationProperties.SetAutomationId(btn, automationId);
-        return btn;
-    }
-
-    static Border MakeHeader(ImageSource icon, string badgeText, bool mintBadge) {
-        var header = new Border {
-            Background = BrushHex("#FFFFFF"),
-            BorderBrush = BrushHex("#E6E8F2"),
-            BorderThickness = new Thickness(0, 0, 0, 1),
-            Padding = new Thickness(22, 16, 22, 14)
-        };
-        var row = new DockPanel { LastChildFill = true };
-        if (!string.IsNullOrEmpty(badgeText)) {
-            var pill = new Border {
-                Background = mintBadge ? BrushHex("#E7FBF4") : BrushHex("#F2EFFF"),
-                BorderBrush = mintBadge ? BrushHex("#B4EFE0") : BrushHex("#DDD6FE"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(999),
-                Padding = new Thickness(10, 4, 10, 4),
-                VerticalAlignment = VerticalAlignment.Center
-            };
-            pill.Child = new TextBlock {
-                Text = badgeText,
-                FontSize = 11.5,
-                FontWeight = FontWeights.SemiBold,
-                Foreground = mintBadge ? BrushHex("#087D74") : BrushHex("#5B3FD1")
-            };
-            DockPanel.SetDock(pill, Dock.Right);
-            row.Children.Add(pill);
-        }
-
-        var left = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-        if (icon != null) {
-            var iconWrap = new Border {
-                Width = 34,
-                Height = 34,
-                CornerRadius = new CornerRadius(9),
-                Background = BrushHex("#F2EFFF"),
-                Margin = new Thickness(0, 0, 12, 0),
-                Child = new Image { Source = icon, Width = 22, Height = 22, Stretch = Stretch.Uniform }
-            };
-            left.Children.Add(iconWrap);
-        }
-        var titles = new StackPanel { VerticalAlignment = VerticalAlignment.Center };
-        titles.Children.Add(new TextBlock {
-            Text = Language.Text("Yori 远程更新", "YoriDesk Updates", "YoriDesk の更新"),
-            FontSize = 16,
-            FontWeight = FontWeights.Bold,
-            Foreground = BrushHex("#1A1A2E")
-        });
-        titles.Children.Add(new TextBlock {
-            Text = "YoriDesk · v" + ClientVersion,
-            FontSize = 11.5,
-            Foreground = BrushHex("#6B6D85"),
-            Margin = new Thickness(0, 1, 0, 0)
-        });
-        left.Children.Add(titles);
-        row.Children.Add(left);
-        header.Child = row;
-        return header;
-    }
-
     static void Show(string message, string versionPill, string badgeText) { Prompt(message, false, versionPill, badgeText, false); }
     static bool downloadApproved;
 
@@ -209,87 +88,6 @@ internal static class ReachUpdate {
     }
 
     static bool Confirm(string message, string versionPill, string badgeText, bool mintBadge) { return Prompt(message, true, versionPill, badgeText, mintBadge); }
-
-    static bool Prompt(string message, bool confirm, string versionPill, string badgeText, bool mintBadge) {
-        bool accepted = false;
-        ImageSource icon = LoadAppIcon();
-        var win = new Window {
-            Title = Title,
-            Icon = icon,
-            Width = 468,
-            SizeToContent = SizeToContent.Height,
-            ResizeMode = ResizeMode.NoResize,
-            WindowStartupLocation = WindowStartupLocation.CenterScreen,
-            Background = BrushHex("#F8F9FD"),
-            FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI"),
-            Foreground = BrushHex("#1A1A2E")
-        };
-
-        var root = new StackPanel();
-        root.Children.Add(MakeHeader(icon, badgeText, mintBadge));
-
-        var content = new StackPanel { Margin = new Thickness(22, 18, 22, 20) };
-        if (!string.IsNullOrEmpty(versionPill)) {
-            var verCard = new Border {
-                Background = BrushHex("#FFFFFF"),
-                BorderBrush = BrushHex("#E4E6F0"),
-                BorderThickness = new Thickness(1),
-                CornerRadius = new CornerRadius(11),
-                Padding = new Thickness(14, 10, 14, 10),
-                Margin = new Thickness(0, 0, 0, 14)
-            };
-            var verRow = new StackPanel { Orientation = Orientation.Horizontal, VerticalAlignment = VerticalAlignment.Center };
-            verRow.Children.Add(new TextBlock {
-                Text = Language.Text("版本变更：", "Version: ", "バージョン："),
-                FontSize = 12.5,
-                Foreground = BrushHex("#6B6D85"),
-                VerticalAlignment = VerticalAlignment.Center
-            });
-            verRow.Children.Add(new TextBlock {
-                Text = versionPill,
-                FontSize = 13.5,
-                FontWeight = FontWeights.Bold,
-                Foreground = BrushHex("#5B3FD1"),
-                VerticalAlignment = VerticalAlignment.Center
-            });
-            verCard.Child = verRow;
-            content.Children.Add(verCard);
-        }
-
-        content.Children.Add(new TextBlock {
-            Text = message,
-            TextWrapping = TextWrapping.Wrap,
-            FontSize = 13.5,
-            LineHeight = 22,
-            Foreground = BrushHex("#2D2B42"),
-            Margin = new Thickness(0, 0, 0, 20)
-        });
-
-        var actions = new StackPanel {
-            Orientation = Orientation.Horizontal,
-            HorizontalAlignment = HorizontalAlignment.Right
-        };
-        if (confirm) {
-            var cancelBtn = MakeButton(Language.Text("稍后提醒", "Later", "後で通知"), false, "CancelButton");
-            cancelBtn.IsCancel = true;
-            cancelBtn.Margin = new Thickness(0, 0, 10, 0);
-            cancelBtn.Click += (s, e) => { accepted = false; win.Close(); };
-            actions.Children.Add(cancelBtn);
-        }
-        var okBtn = MakeButton(!confirm ? Language.Text("确定", "OK", "OK")
-            : mintBadge ? Language.Text("立即安装", "Install now", "今すぐインストール")
-                        : Language.Text("下载更新", "Download", "ダウンロード"), true, "PrimaryButton");
-        okBtn.IsDefault = !confirm;
-        if (!confirm) okBtn.IsCancel = true;
-        okBtn.Click += (s, e) => { accepted = true; win.Close(); };
-        actions.Children.Add(okBtn);
-        content.Children.Add(actions);
-
-        root.Children.Add(content);
-        win.Content = root;
-        win.ShowDialog();
-        return accepted;
-    }
 
     internal static bool TryParseReleaseTag(string location, out string tagName, out int buildNumber) {
         tagName = null;
@@ -342,7 +140,7 @@ internal static class ReachUpdate {
         if (next < Build || (next == Build && !probe)) {
             if (!quiet && !probe) {
                 Show(
-                    Language.Text("当前已是最新版本（", "You are up to date (", "最新バージョンです（") + ClientVersion + Language.Text("）。", ").", "）。"),
+                    Language.Text("你可以继续使用当前版本。下次有更新时，会在这里显示。", "Keep using this version. New updates will appear here.", "このバージョンを引き続きご利用いただけます。次回の更新はこちらに表示されます。"),
                     null,
                     Language.Text("已是最新", "Up to date", "最新"));
             }
@@ -423,24 +221,9 @@ internal static class ReachUpdate {
 
     static bool DownloadWithProgress(string url, string target, long size, string versionPill) {
         Exception failure = null;
-        ImageSource icon = LoadAppIcon();
         using (var cancel = new CancellationTokenSource()) {
-            var win = new Window {
-                Title = Title,
-                Icon = icon,
-                Width = 468,
-                SizeToContent = SizeToContent.Height,
-                ResizeMode = ResizeMode.NoResize,
-                WindowStartupLocation = WindowStartupLocation.CenterScreen,
-                Background = BrushHex("#F8F9FD"),
-                FontFamily = new FontFamily("Microsoft YaHei UI, Segoe UI"),
-                Foreground = BrushHex("#1A1A2E")
-            };
-
-            var root = new StackPanel();
-            root.Children.Add(MakeHeader(icon, Language.Text("更新清单已验证", "Manifest verified", "更新情報を検証済み"), true));
-
-            var content = new StackPanel { Margin = new Thickness(22, 18, 22, 20) };
+            var content = new StackPanel();
+            var win = CreateDialog(content, Language.Text("更新清单已验证", "Manifest verified", "更新情報を検証済み"), true);
             var statusLabel = new TextBlock {
                 Text = Language.Text("正在下载安装包…", "Downloading installer…", "インストーラーをダウンロード中…") +
                     (string.IsNullOrEmpty(versionPill) ? "" : ("  (" + versionPill + ")")),
@@ -451,7 +234,7 @@ internal static class ReachUpdate {
             };
             content.Children.Add(statusLabel);
 
-            const double TrackWidth = 422.0;
+            const double TrackWidth = BodyWidth;
             var track = new Border {
                 Height = 10,
                 Width = TrackWidth,
@@ -519,9 +302,6 @@ internal static class ReachUpdate {
             };
             cancelBtn.Click += (s, e) => triggerCancel();
             content.Children.Add(cancelBtn);
-
-            root.Children.Add(content);
-            win.Content = root;
 
             win.Closing += (s, args) => {
                 if (!finished) {

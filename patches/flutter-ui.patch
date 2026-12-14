@@ -6702,7 +6702,7 @@ index eeb51b6..f41468c 100644
                    ),
                    textColor: Colors.white),
              ),
-@@ -1069,68 +868,27 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1069,68 +868,23 @@ class _CmControlPanel extends StatelessWidget {
    }
  
    buildUnAuthorized(BuildContext context) {
@@ -6780,17 +6780,13 @@ index eeb51b6..f41468c 100644
 +      safetyNote: showAccept ? translate('Only allow requests from people you trust.') : null,
 +      rejectLabel: translate('Reject request'),
 +      allowLabel: translate('Allow this connection'),
-+      rememberLabel: '',
-+      remember: false,
-+      confirming: false,
-+      onRemember: null,
 +      onAllow: showAccept ? () => localAction(() => acceptRequest(context)) : null,
 +      onReject: () => localAction(handleDisconnect),
 +    );
    }
  
    Widget buildButton(BuildContext context,
-@@ -1147,21 +905,21 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1147,21 +901,21 @@ class _CmControlPanel extends StatelessWidget {
      if (icon != null) {
        textWidget = Text(
          translate(text),
@@ -6816,7 +6812,7 @@ index eeb51b6..f41468c 100644
        decoration: BoxDecoration(
            color: color, borderRadius: borderRadius, border: border),
        child: InkWell(
-@@ -1179,7 +937,7 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1179,7 +933,7 @@ class _CmControlPanel extends StatelessWidget {
          child: Row(
            mainAxisAlignment: MainAxisAlignment.center,
            children: [
