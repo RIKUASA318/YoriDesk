@@ -1122,6 +1122,8 @@ details.faq-item p { margin: 12px 0 0; color: var(--ink-soft); font-size: 0.94re
   box-shadow: var(--shadow-card);
   scroll-margin-top: 86px;
 }
+/* Old build bookmarks point to the same title below the sticky header. */
+.release-card > span[id] { display: block; scroll-margin-top: 110px; }
 .release-head {
   display: flex;
   flex-wrap: wrap;

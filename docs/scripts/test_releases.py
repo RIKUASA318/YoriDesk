@@ -26,6 +26,22 @@ class ReleaseTest(unittest.TestCase):
         self.assertIn('href="#macos-v2.1.0-beta.3"', windows)
         self.assertNotIn('data-channel="windows"', sync.render_releases_html(self.items[:1]))
 
+    def test_rebuild_keeps_old_bookmarks_but_only_the_newest_stable_notes(self):
+        old = self.items[-1]
+        replacement = dict(old, tag_name="preview-105", body="New notes",
+                           published_at="2026-12-14T07:45:20Z")
+        draft = dict(replacement, tag_name="preview-106", draft=True)
+        beta = dict(replacement, tag_name="preview-107", prerelease=True, body="Beta notes")
+        mac = dict(replacement, tag_name="macos-v1.8.9", body="Mac notes")
+        page = sync.render_releases_html([dict(old, body="Stale notes"), draft, replacement, beta, mac])
+        self.assertIn('data-release-count="3"', page)
+        self.assertEqual(page.count('href="#preview-105"'), 1)
+        self.assertNotIn('href="#preview-100"', page)
+        self.assertIn('id="preview-105"><span id="preview-100"></span>', page)
+        self.assertNotIn('Stale notes', page)
+        for text in ("New notes", "Mac notes", "Beta notes"):
+            self.assertEqual(page.count(text), 1)
+
     def test_windows_pill_cannot_be_overwritten_by_mac(self):
         with tempfile.TemporaryDirectory() as tmp, patch.object(sync, 'DOCS_DIR', Path(tmp)):
             page = Path(tmp) / 'index.html'

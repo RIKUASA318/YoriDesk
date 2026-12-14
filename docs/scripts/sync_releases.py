@@ -144,7 +144,25 @@ def latest_stable(releases: list[dict]) -> dict | None:
     return next((r for r in releases if not r.get("draft") and not r.get("prerelease")), None)
 
 
-def render_platform(visible: list[dict]) -> tuple[str, str]:
+def group_rebuilds(releases: list[dict]) -> tuple[list[dict], dict[str, list[str]]]:
+    """Keep the newest stable Windows build per version and all its bookmarks."""
+    visible: list[dict] = []
+    newest: dict[str, str] = {}
+    aliases: dict[str, list[str]] = {}
+    for release in newest_first(releases):
+        name = release.get("name") or ""
+        tag = release.get("tag_name") or ""
+        if (not release.get("prerelease") and re.fullmatch(r"preview-\d+", tag)
+                and re.fullmatch(r"YoriDesk \d+\.\d+\.\d+", name)):
+            if name in newest:
+                aliases.setdefault(newest[name], []).append(tag)
+                continue
+            newest[name] = tag
+        visible.append(release)
+    return visible, aliases
+
+
+def render_platform(visible: list[dict], aliases: dict[str, list[str]]) -> tuple[str, str]:
     latest_tag = (latest_stable(visible) or {}).get("tag_name")
     cards: list[str] = []
     recent_toc: list[str] = []
@@ -165,8 +183,9 @@ def render_platform(visible: list[dict]) -> tuple[str, str]:
             badges.append('<span class="tag tag-pre" data-i18n="rel.preTag">测试版</span>')
         badge_html = ("\n            " + " ".join(badges)) if badges else ""
 
+        bookmarks = "".join(f'<span id="{html.escape(old)}"></span>' for old in aliases.get(tag, ()))
         cards.append(
-            f"""      <article class="release-card" id="{html.escape(tag)}">
+            f"""      <article class="release-card" id="{html.escape(tag)}">{bookmarks}
         <div class="release-head">
           <div class="release-title">
             <h2>{html.escape(title)}</h2>{badge_html}
@@ -183,13 +202,13 @@ def render_platform(visible: list[dict]) -> tuple[str, str]:
 
 
 def render_releases_html(releases: list[dict]) -> str:
-    visible = newest_first(releases)
+    visible, aliases = group_rebuilds(releases)
     switch, navigation, sections = [], [], []
     for key, label in (("windows", "Windows"), ("macos", "Mac")):
         group = [r for r in visible if platform(r) == key]
         if not group:
             continue
-        toc, cards = render_platform(group)
+        toc, cards = render_platform(group, aliases)
         switch.append(f'<a href="#{key}" data-channel="{key}">{label}</a>')
         navigation.append(f'<ul data-list="{key}" aria-label="{label}">\n{toc}\n</ul>')
         sections.append(f'<section id="{key}" class="release-group" aria-label="{label}">\n{cards}\n</section>')
@@ -202,7 +221,7 @@ def render_releases_html(releases: list[dict]) -> str:
   <title>更新日志 · YoriDesk</title>
   <meta name="description" content="YoriDesk 更新日志，按 Windows 和 Mac 分别查看最新功能、安装要求和已知限制。">
   <link rel="icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="style.css?v=1.8.9">
+  <link rel="stylesheet" href="style.css?v=1.8.9-105">
 </head>
 <body data-page="releases">
   <header class="site-header">
@@ -324,7 +343,7 @@ def main() -> None:
     (DOCS_DIR / "releases.html").write_text(render_releases_html(releases), encoding="utf-8")
     update_index_badge(releases)
     sync_mac_package(releases)
-    print(f"Generated docs/releases.html with {len([r for r in releases if not r.get('draft')])} releases.")
+    print("Generated docs/releases.html")
 
 
 if __name__ == "__main__":
