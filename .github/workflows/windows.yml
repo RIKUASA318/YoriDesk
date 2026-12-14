@@ -8,6 +8,7 @@ name: Build YoriDesk
       - '.github/workflows/windows.yml'
       - '.github/workflows/windows-ui.yml'
       - 'ci/**'
+      - 'updater/test_*.py'
       - '.github/workflows/macos.yml'
       - 'macos/**'
       - 'docs/**'

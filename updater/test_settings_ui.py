@@ -173,7 +173,9 @@ def dismiss_version_result(window):
         )
         trigger(cancel)
         return "newer"
-    if "当前已是最新版本" in labels:
+    # The new dialog uses a shorter heading and puts the version in its header.
+    current = any(c.window_text().strip() == "已是最新" for c in descendants)
+    if "当前已是最新版本" in labels or current:
         ok = next(
             (b for b in buttons if b.element_info.automation_id == "PrimaryButton" or b.window_text().strip() in ("确定", "OK")),
             buttons[0],
