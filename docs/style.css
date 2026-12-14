@@ -289,12 +289,37 @@ a:hover { text-decoration: underline; }
   box-shadow: 0 2px 7px rgba(91, 63, 209, 0.11);
 }
 
-/* Plain non-clickable x64 annotation */
+/* Platform links below the primary actions */
 .hero-note {
-  margin: 14px 0 0;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: center;
+  align-items: center;
+  gap: 0 18px;
+  margin: 6px 0 0;
   font-size: 0.84rem;
   color: #848099;
   letter-spacing: 0.01em;
+}
+
+.mac-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 44px;
+  font-weight: 650;
+}
+.mac-beta {
+  color: var(--purple);
+  background: #ebe7ff;
+  font-size: .75rem;
+  font-weight: 700;
+  padding: 0 7px;
+  border-radius: 6px;
+}
+
+@media (max-width: 540px) {
+  .hero-note { margin-top: 16px; flex-direction: column; }
 }
 
 /* ==================== Floating Badges + Complete 4-Sided Dual-Device Showcase ==================== */

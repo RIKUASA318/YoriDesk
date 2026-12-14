@@ -1,0 +1,82 @@
+body[data-page="mac"] {
+  background: radial-gradient(ellipse 560px 340px at 50% 105px, #ede9ff, transparent),
+              linear-gradient(var(--bg-soft), #fff 80%);
+}
+.mac-main {
+  width: min(100% - 36px, 710px);
+  margin: clamp(28px, 5vw, 60px) auto;
+  color: var(--ink-soft);
+}
+.mac-main h1, .mac-main h2, .mac-main h3 { color: var(--ink); margin: 0; line-height: 1.35; }
+.mac-main p { margin: 6px 0; }
+.mac-intro { text-align: center; }
+.mac-intro img {
+  margin: 0 auto 16px;
+  padding: 10px;
+  border-radius: 18px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+.mac-intro h1 { font-size: clamp(1.75rem, 5vw, 2.625rem); letter-spacing: -.035em; }
+.mac-intro .mac-beta { display: inline-block; margin: 8px 0; font-size: .875rem; }
+.mac-intro p, .mac-package, .mac-use p { font-size: .9375rem; }
+.mac-package {
+  margin: 26px 0 36px;
+  border-radius: var(--radius-lg);
+  border: 1px solid var(--border);
+  padding: clamp(16px, 4vw, 26px);
+  padding-bottom: 6px;
+  background: #fff;
+  box-shadow: var(--shadow-card);
+}
+.mac-alert {
+  display: flex;
+  gap: 10px;
+  padding: 16px;
+  background: #fff8ec;
+  border-radius: var(--radius-md);
+  color: #634921;
+}
+.mac-alert > svg { flex: none; color: #975110; }
+.mac-alert h2 { font-size: 1rem; color: #6a3906; }
+.mac-alert a { font-size: .875rem; }
+.mac-actions, .mac-links {
+  display: flex;
+  align-items: center;
+  gap: 0 24px;
+  flex-wrap: wrap;
+}
+.mac-actions { justify-content: center; margin: 22px 0 18px; }
+.mac-actions a, .mac-links a { display: inline-flex; align-items: center; min-height: 44px; }
+.mac-package details { border-top: 1px solid var(--border); padding: 6px 0; }
+.mac-package summary {
+  cursor: pointer;
+  padding: 10px 0;
+  font-size: .875rem;
+  color: var(--muted);
+}
+.mac-package summary span:last-child { float: right; }
+.mac-package code {
+  display: block;
+  margin: 10px 0;
+  padding: 10px;
+  border-radius: var(--radius-sm);
+  background: var(--bg-soft);
+  font-size: .84rem;
+  overflow-wrap: anywhere;
+  user-select: all;
+}
+.mac-use { padding: 0 clamp(4px, 2vw, 26px); }
+.mac-use h2 { font-size: 1.35rem; }
+.mac-use h3 { margin-top: 20px; font-size: 1rem; }
+.mac-use .mac-scope {
+  border-top: 1px solid var(--border);
+  padding-top: 18px;
+  margin-top: 24px;
+  color: var(--muted);
+}
+@media (max-width: 550px) {
+  .mac-actions { flex-direction: column; margin-bottom: 4px; gap: 6px; }
+  .mac-actions .btn { width: 100%; padding-inline: 12px; }
+  .mac-package summary span:last-child { font-size: .8rem; }
+}

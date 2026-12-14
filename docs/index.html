@@ -18,7 +18,7 @@
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:image:alt" content="YoriDesk 手机和平板网页控制界面，使用示例设备码">
   <link rel="icon" href="assets/favicon.ico">
-  <link rel="stylesheet" href="style.css?v=1.8.5-scenes1">
+  <link rel="stylesheet" href="style.css?v=1.8.8-mac4">
 </head>
 <body data-page="index">
   <header class="site-header">
@@ -81,7 +81,14 @@
             </a>
           </div>
 
-          <p class="hero-note" data-i18n="hero.note">支持 Windows 10 / 11 (x64) · 内置在线更新</p>
+          <div class="hero-note">
+            <span data-i18n="hero.note">支持 Windows 10 / 11 (x64) · 内置在线更新</span>
+            <a class="mac-link" href="mac.html">
+              <svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round" aria-hidden="true"><rect x="4" y="4.5" width="16" height="12" rx="1.8"/><path d="M2 18h20l-1.5 2H3.5z"/></svg>
+              <span data-i18n="mac.link">Mac 下载</span>
+              <span class="mac-beta">Beta</span>
+            </a>
+          </div>
         </div>
 
         <!-- Windows and mobile previews -->
@@ -385,13 +392,14 @@
             <span data-i18n="brand.full">Yori 远程</span>
           </div>
           <p class="footer-desc" data-i18n="footer.desc">
-            专注 Windows x64 桌面体验的开源远程协助软件，通过设备码与本机授权安全连接每一台电脑。
+            开源远程协助软件，提供 Windows 客户端、Mac 测试版和网页控制。
           </p>
         </div>
         <div class="footer-col">
           <h4 data-i18n="footer.col1">产品</h4>
           <ul>
             <li><a href="https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe" data-i18n="hero.download">Windows 下载</a></li>
+            <li><a href="mac.html" data-i18n="mac.guide">Mac 测试版下载与安装</a></li>
             <li><a href="web-demo/" data-i18n="hero.webDemo">网页控制</a></li>
             <li><a href="releases.html" data-i18n="nav.releases">更新日志</a></li>
           </ul>
@@ -428,7 +436,7 @@
   <button class="back-top" id="backTop" type="button" aria-label="回到顶部">↑</button>
 
   <script src="web-demo/route.js?v=1.8.4-web3"></script>
-  <script src="i18n.js?v=1.8.5-scenes1"></script>
+  <script src="i18n.js?v=1.8.8-mac4"></script>
   <script src="home.js?v=1.8.5-scenes1"></script>
 </body>
 </html>

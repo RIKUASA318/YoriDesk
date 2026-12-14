@@ -11,7 +11,8 @@
 ## 网页控制与客户端
 
 - [手机和平板](https://rikuasa318.github.io/YoriDesk/web-demo/mobile/#install)可添加到主屏幕。在 iPhone 上用 Safari 打开，点「分享」→「添加到主屏幕」。Android 可用 Chrome 安装。
-- 电脑上可直接使用[网页控制](https://rikuasa318.github.io/YoriDesk/web-demo/desktop/)，也可以[下载 Windows 客户端](https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe)。被控电脑需要运行 Windows 客户端。
+- 电脑上可直接使用[网页控制](https://rikuasa318.github.io/YoriDesk/web-demo/desktop/)，也可以[下载 Windows 客户端](https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe)。被控 Windows 电脑需要运行 Windows 客户端。
+- [Mac 公开测试版](https://rikuasa318.github.io/YoriDesk/mac.html)面向 Apple Silicon（M 系列），目标系统为 macOS 12.3 及以上。仅做本机签名，未获 Apple 公证，Gatekeeper 可能阻止打开。请先查看[安装说明与测试范围](macos/README.md)。
 
 ## 第一次连接
 

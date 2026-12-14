@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run in the prepared upstream checkout on macOS. This produces an internal beta.
+# Run in the prepared upstream checkout on macOS. This produces an ad-hoc signed beta.
 set -euo pipefail
 source_dir="$(cd "$(dirname "$0")/.." && pwd)"
 version="$(cat "$source_dir/VERSION")"
