@@ -1,6 +1,22 @@
 /* In landscape only the image can occupy the home-indicator inset.
    Leave the native gesture and the controls' safe areas intact. */
-#session-stage.handset { --session-bg: #000; }
+/* The root controls iOS chrome, the body paints the safe area, and the
+   stage paints the video. All three must inherit the same session color. */
+html.app-ready:has(#session-stage.handset) { --session-bg: #000; }
+
+/* Keep the document in normal flow. Only the session follows the keyboard
+   viewport, so ending a session never unpins the entire iOS document. */
+.app-standalone body.phone-session:has(#session-stage.handset) {
+  position: static;
+  width: 100%;
+  height: 100dvh;
+}
+.app-standalone .phone-session #session-stage.handset {
+  position: fixed;
+  inset: var(--phone-top, 0px) auto auto var(--phone-left, 0px);
+  width: var(--phone-width, 100vw);
+  height: var(--phone-height, 100dvh);
+}
 .handset .phone-icon:disabled, .handset .phone-type button:disabled { opacity: .4; }
 .handset.watching :is(.phone-cursor,.phone-wheel) { display: none; }
 .handset.watching .live-dot { background: #efba71; }
@@ -155,7 +171,6 @@
 .transfer-list small { flex: none; }
 .handset-files :is(button, a):active { background: #493990; }
 
-html.app-ready:has(#session-stage.handset) { --app-top: #000; }
 .handset .watch-label { font-size: 12px; line-height: 1.2; color: #ffcf90; }
 .handset.watching .session-peer { display: none; }
 .handset.watching .phone-status { padding-left: 0; }

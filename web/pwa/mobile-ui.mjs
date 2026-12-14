@@ -49,6 +49,39 @@ export function homePinchGuard(doc) {
   };
 }
 
+// The iOS scroll origin can settle after the orientation event and after
+// the first layout. Restore it only on home entry or a return to portrait.
+// Any new interaction cancels the follow-up, including ordinary scrolling.
+export function homeViewport(frame, onHome) {
+  const portrait = frame.matchMedia('(orientation: portrait)');
+  let tick, timer;
+  function cancel() {
+    frame.cancelAnimationFrame(tick);
+    frame.clearTimeout(timer);
+  }
+  function visible() {
+    const doc = frame.document;
+    return onHome() && !doc.hidden && !doc.querySelector('dialog[open]') &&
+      !doc.activeElement?.matches('input,textarea,[contenteditable]') &&
+      (frame.visualViewport?.scale ?? 1) === 1;
+  }
+  function align() {
+    if (visible()) frame.scrollTo(0, 0);
+  }
+  function restore() {
+    cancel();
+    if (!visible()) return;
+    align();
+    tick = frame.requestAnimationFrame(align);
+    timer = frame.setTimeout(align, 350);
+  }
+  portrait.addEventListener('change', () => portrait.matches ? restore() : cancel());
+  for (const event of ['pointerdown', 'wheel', 'keydown', 'pagehide']) {
+    frame.addEventListener(event, cancel, { passive: true, capture: true });
+  }
+  return restore;
+}
+
 export function filterDevices(ids, aliases, query) {
   const normalize = value => value.normalize('NFKC').toLowerCase().replace(/\s/g, '');
   const needle = normalize(query);

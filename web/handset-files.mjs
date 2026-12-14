@@ -102,7 +102,7 @@ function bytes(size) {
 // The host still authenticates and checks permissions on the file channel.
 // A live code login answers its challenge without prompting for a second code.
 export function openTransfer({
-  peerId, lang, t, formatDeviceId, resolveConnection, formatErrorMessage, access, myId,
+  peerId, lang, t, formatDeviceId, resolveConnection, formatErrorMessage, access, myId, loadCode,
 }) {
   const text = translations[lang] || translations.en;
   const labels = actionsText[lang] || actionsText.en;
@@ -113,7 +113,7 @@ export function openTransfer({
   exit.setAttribute('aria-label', text.close);
   head.append(element('strong', labels.files), element('small', formatDeviceId(peerId)), exit);
   const login = element('form');
-  login.hidden = !!access;
+  login.hidden = !!(access || loadCode);
   const code = element('input');
   code.type = 'password';
   code.autocomplete = 'off';
@@ -209,17 +209,24 @@ export function openTransfer({
     event.preventDefault();
     if (!access) start();
   };
-  async function start() {
+  async function start(savedCode) {
     if (active || !dialog.open) return;
     const attempt = { sockets: new Set() };
     active = attempt;
-    const password = code.value.trim();
+    let password = code.value.trim();
     code.value = '';
     code.disabled = connect.disabled = true;
     status.textContent = t('statusRequesting');
     try {
       const config = await resolveConnection();
       if (active !== attempt) return;
+      // The saved reference is passed only on an explicit Files tap. If
+      // decryption fails, never fall through to an empty approval request.
+      if (savedCode) {
+        password = await savedCode().catch(() => '');
+        if (active !== attempt) return;
+        if (!password) return reset(t('errSavedCode'));
+      }
       const { session } = await connectSession({
         idServer: config.idServer,
         serverKey: config.serverKey,
@@ -272,9 +279,13 @@ export function openTransfer({
         access.dispose();
         access = null;
         reset(text.expired);
+      } else if (savedCode && error.code === 'WRONG_PASSWORD') {
+        reset(t('errSavedWrong'));
       } else {
         reset(error.code === 'FILE_PEER_CHANGED' ? text.changed : formatErrorMessage(error));
       }
+    } finally {
+      password = '';
     }
   }
 
@@ -404,6 +415,6 @@ export function openTransfer({
       if (active === attempt) idle(text.failed);
     }
   };
-  if (access) start();
+  if (access || loadCode) start(loadCode);
   return close;
 }

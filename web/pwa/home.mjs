@@ -1,4 +1,4 @@
-import { mobileWord, feedback, filterDevices, swipeRows, connectingView, homePinchGuard } from './mobile-ui.mjs?v=4';
+import { mobileWord, feedback, filterDevices, swipeRows, connectingView, homePinchGuard, homeViewport } from './mobile-ui.mjs?v=5';
 
 // Mobile view. Account state, code validation and connections stay in control.js.
 const copy = {
@@ -356,6 +356,7 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
   const page = id => pages.querySelector(`[data-page="${id}"]`);
   const resetSwipe = swipeRows(pages);
   const lockHomeZoom = installed ? homePinchGuard(document) : null;
+  const restoreHome = installed ? homeViewport(window, () => active === 'home' && !busy) : null;
   const progress = connectingView();
   const query = byId('app-search');
   const themeKey = 'yoridesk-mobile-theme';
@@ -487,7 +488,12 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
       const files = byId('app-files');
       files.hidden = !id;
       files.textContent = filesLabel;
-      files.onclick = () => { dismiss(); openFiles(id); };
+      files.onclick = () => {
+        // Never submit an unsaved edit or a code marked for removal.
+        const ref = !clearing && !codeInput.value && libraryStore.reference(id);
+        dismiss();
+        openFiles(id, ref);
+      };
     }
     byId('app-remove').hidden = !saved;
     byId('app-forget-one').hidden = !loadRecent().includes(id);
@@ -658,8 +664,9 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
     connected = signedIn;
     if (sheet.open && sheet.dataset.view === 'favorite') updateEditorCode();
   }
-  function status(idle) {
-    busy = !byId('end').hidden;
+  function status(idle, connecting) {
+    const returning = busy && !connecting;
+    busy = connecting;
     lockHomeZoom?.(active === 'home' && !busy && !document.body.classList.contains('in-session'));
     const waiting = busy && !document.body.classList.contains('in-session');
     progress(waiting, lang, t, field.value);
@@ -671,7 +678,11 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
     byId('app-recent').inert = busy;
     byId('app-more').disabled = busy;
     paste.disabled = busy;
-    if (!idle && !busy && !document.body.classList.contains('in-session') && !sheet.open) {
+    if (returning && restoreHome) {
+      resetSwipe();
+      keyboard();
+      restoreHome();
+    } else if (!idle && !busy && !sheet.open) {
       controls.scrollIntoView({ block: 'nearest' });
     }
   }

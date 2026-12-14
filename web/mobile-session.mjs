@@ -336,12 +336,13 @@ export function mountPhoneSession(run, {
     get('phone-title').focus({ preventScroll: true });
     if (standalone) size();
   }
-  function dismiss() {
+  function dismiss(refocus = true) {
     closePopovers();
     setDrawer(null);
     dialog.close();
-    schedule();
     stage.after(toast);
+    if (!refocus) return;
+    schedule();
     focusScreen();
     if (standalone) size();
   }
@@ -456,7 +457,8 @@ export function mountPhoneSession(run, {
       if (details) details.textContent = get('session-peer-id').textContent + ' · ' + status.textContent;
     },
     dispose() {
-      if (dialog.open) dismiss();
+      if (stage.contains(document.activeElement)) document.activeElement.blur();
+      if (dialog.open) dismiss(false);
       if (confirm.open) confirm.close();
       run.closeFiles?.();
       lifetime.abort();
@@ -476,7 +478,8 @@ export function mountPhoneSession(run, {
       stage.style.removeProperty('--peer-ratio');
       document.body.classList.remove('phone-session');
       for (const key of ['width', 'height', 'top', 'left']) document.body.style.removeProperty('--phone-' + key);
-      viewport.content = originalViewport;
+      // Rewriting an unchanged viewport during rotation can reset iOS hit testing.
+      if (viewport.content !== originalViewport) viewport.content = originalViewport;
     },
   };
 }

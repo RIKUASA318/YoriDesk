@@ -104,7 +104,7 @@ function showToast(msg) {
 
 function setStatus(message, tone = 'idle') {
   statusEl.textContent = message;
-  phoneHome?.status(message === t('idlePublic') || message === t('idleSelf'));
+  phoneHome?.status(message === t('idlePublic') || message === t('idleSelf'), !!current);
   controlsEl.classList.toggle('is-waiting', tone === 'waiting');
   controlsEl.classList.toggle('is-error', tone === 'error');
 }
@@ -474,7 +474,7 @@ async function resolveConnection() {
   return loadGateway();
 }
 
-function transfer(peerId, run) {
+function transfer(peerId, run, savedRef) {
   if (!handset || (run && (current !== run || run.fileDenied || run.viewOnly || run.keyboardDenied || run.offline))) return;
   if (isPublicDemo && onPublicRoute() && (!account || expiredLogin())) {
     showToast(t('signInFirst'));
@@ -483,6 +483,7 @@ function transfer(peerId, run) {
   const close = openTransfer({
     peerId, lang, t, formatDeviceId, resolveConnection, formatErrorMessage,
     access: run?.fileAccess, myId: run?.myId,
+    loadCode: !run && savedRef ? () => favorites.unlock(peerId, savedRef) : undefined,
   });
   if (run) run.closeFiles = close;
 }
@@ -1329,7 +1330,7 @@ if (app === 'mobile') {
         },
         renderServerPanel, maskCode,
         filesLabel: handset ? (actionsText[lang] || actionsText.en).files : null,
-        openFiles: id => transfer(id),
+        openFiles: (id, ref) => transfer(id, null, ref),
       });
     }
   }

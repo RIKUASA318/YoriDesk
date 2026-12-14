@@ -196,3 +196,61 @@ test('a rotated PWA never stacks a stale viewport offset on top of its safe area
   assert.equal(sessionViewport(false, false, stale, portrait).top, '62px');
   assert.equal(sessionViewport(true, false, { ...wide, scale: 2 }, portrait).left, '62px');
 });
+
+test('portrait home recovers from delayed scroll without fighting the user, keyboard or session', async () => {
+  const { homeViewport } = await import('./pwa/mobile-ui.mjs');
+  const frame = new EventTarget();
+  const portrait = new EventTarget();
+  let onHome = true, dialog = false, typing = false;
+  let animation, settled, y = 41;
+  Object.assign(frame, {
+    document: { querySelector: () => dialog, activeElement: { matches: () => typing } },
+    visualViewport: { scale: 1 },
+    matchMedia: () => portrait,
+    requestAnimationFrame: fn => { animation = fn; return 1; },
+    cancelAnimationFrame: () => { animation = undefined; },
+    setTimeout: fn => { settled = fn; return 2; },
+    clearTimeout: () => { settled = undefined; },
+    scrollTo(left, top) { assert.equal(left, 0); y = top; },
+  });
+  const restore = homeViewport(frame, () => onHome);
+  const rotate = value => {
+    portrait.matches = value;
+    portrait.dispatchEvent(new Event('change'));
+  };
+  restore();
+  assert.equal(y, 0);
+  y = 61;
+  rotate(true);
+  assert.equal(y, 0);
+  y = 52;
+  animation();
+  assert.equal(y, 0);
+  y = 52;
+  settled();
+  assert.equal(y, 0);
+  for (const event of ['pointerdown', 'wheel', 'keydown', 'pagehide']) {
+    restore();
+    frame.dispatchEvent(new Event(event));
+    assert.equal(animation, undefined);
+    assert.equal(settled, undefined);
+  }
+  y = 40;
+  rotate(false);
+  assert.equal(y, 40);
+  onHome = false;
+  rotate(true);
+  assert.equal(y, 40);
+  onHome = true;
+  dialog = true;
+  restore();
+  assert.equal(y, 40);
+  dialog = false;
+  typing = true;
+  restore();
+  assert.equal(y, 40);
+  typing = false;
+  frame.visualViewport.scale = 2;
+  restore();
+  assert.equal(y, 40);
+});
