@@ -11,13 +11,18 @@ ROOT = Path(__file__).resolve().parent
 def check(directory):
     for name in ("hostfxr.dll", "coreclr.dll", "hostpolicy.dll", "YoriDesk.Phone.dll",
                  "YoriDesk.Phone.runtimeconfig.json", "YoriDesk.Phone.deps.json",
-                 "PresentationFramework.dll", "Microsoft.Windows.SDK.NET.dll", "WinRT.Runtime.dll"):
+                 "PresentationFramework.dll", "QRCoder.dll", "Microsoft.Windows.SDK.NET.dll", "WinRT.Runtime.dll"):
         if not (directory / name).is_file():
             raise FileNotFoundError(name)
     if list(directory.glob("Yori*.exe")):
         raise ValueError("The desktop feature must not ship a second application")
 
     assets = json.loads((ROOT / "Windows/obj/project.assets.json").read_text(encoding="utf-8-sig"))
+    qr = next(key for key in assets["libraries"] if key.startswith("QRCoder/"))
+    notice = next(Path(base) / qr.lower() / "LICENSE.txt" for base in assets["packageFolders"]
+                  if (Path(base) / qr.lower() / "LICENSE.txt").is_file())
+    (directory / "licenses").mkdir(exist_ok=True)
+    shutil.copyfile(notice, directory / "licenses" / "QRCoder.txt")
     config = json.loads((directory / "YoriDesk.Phone.runtimeconfig.json").read_text(encoding="utf-8-sig"))
     frameworks = config["runtimeOptions"]["includedFrameworks"]
     for framework in frameworks:

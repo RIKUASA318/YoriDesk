@@ -195,6 +195,79 @@ try
     Check(Preferences.Load(prefs) == new Preferences(), "ignore torn preferences");
     new Preferences(true,9999).Save(prefs);
     Check(Preferences.Load(prefs).Speed == 180, "clamp invalid speed");
+    Check(NotificationSummary.Decode([0,0,4,3,0,0,0,0])?.Contains("社交通知  3 条")==true,"notification category");
+    Check(NotificationSummary.Decode([0,4,4,3,0,0,0,0])==null && NotificationSummary.Decode([0,0,2])==null &&
+        NotificationSummary.Decode([2,0,4,1,0,0,0,0])==null,"do not replay old, malformed or removed notifications");
+    Check(KeyboardReport.Key(65)==4 && KeyboardReport.Key(90)==29 && KeyboardReport.Key(48)==39, "keyboard layout");
+    Check(Enumerable.Range(32,95).Select(n=>KeyboardReport.Printable((char)n))
+        .All(x=>x is {Length:8} && x[2] is >= 4 and <= 56 and not 50), "US printable");
+    Check(KeyboardReport.Printable('\n') == null && KeyboardReport.Printable('你') == null, "no implicit submit or mangled Unicode");
+    Check(KeyboardReport.Printable('A')!.SequenceEqual(new byte[]{2,0,4,0,0,0,0,0}) &&
+        KeyboardReport.Printable(':')![2]==51 && KeyboardReport.Printable('?')![2]==56, "shift punctuation");
+    Check(KeyboardReport.Shortcut(1)[2]==11 && KeyboardReport.Shortcut(2)[2]==43 &&
+        KeyboardReport.Shortcut(3)[0]==8 && KeyboardReport.Shortcut(4)[0]==1,"iOS shortcuts");
+    var pressedKeys = new List<byte[]>();
+    var down = new TaskCompletionSource(TaskCreationOptions.RunContinuationsAsynchronously);
+    var processed = new TaskCompletionSource<bool>(TaskCreationOptions.RunContinuationsAsynchronously);
+    var keyPump = new KeyPump(bytes => {
+        pressedKeys.Add(bytes); down.TrySetResult(); return processed.Task;
+    },()=> failures++);
+    keyPump.Add(KeyboardReport.Shortcut(2));
+    await down.Task.WaitAsync(TimeSpan.FromSeconds(2));
+    keyPump.Tap(KeyboardReport.Shortcut(3));
+    var drain = keyPump.Stop();
+    processed.TrySetResult(true);
+    await drain.WaitAsync(TimeSpan.FromSeconds(2));
+    Check(pressedKeys.Count == 2 && pressedKeys.Last().All(n=>n==0) &&
+        !keyPump.Add(new byte[8]) && failures==0, "keyboard release drops unsent keys");
+
+    WindowBox area = new(-1920,0,1920,1080);
+    WindowBox compact = WindowBox.Fit(area,new(-500,200,400,600),0.5,300,16,38);
+    Check(compact.Width == 316 && compact.Height == 638 && compact.Intersects(area),"portrait short edge and negative origin");
+    var wide = WindowBox.Fit(area, compact, 2.1,430,16,38);
+    Check(wide.Width == 919 && wide.Height == 468 && wide.X + wide.Width <= 0,"landscape fits work area");
+    var bounded = WindowBox.Fit(new(0,0,1280,720),compact,0.45,430,16,38);
+    Check(bounded.Height <= 720 && bounded.X >= 0 && bounded.Y >= 0,"clamp after monitor change");
+    var custom = new Preferences(UseKeys:true,Toggle:9,Portrait:compact,Landscape:wide,Size:430,ScaleY:135,Pin:true);
+    custom.Save(prefs);
+    Check(Preferences.Load(prefs)==custom,"remember both layouts");
+    File.WriteAllText(prefs,"{\"Speed\":70,\"PrepareMouse\":true}");
+    Check(Preferences.Load(prefs)==new Preferences(true,70),"1.9.0 settings migration");
+    Check(new PointerMotion(100,true).Move(8,10)==(4,5) && new PointerMotion(100,accel:true).Move(20,0).X > 20,"motion profiles");
+    Check(new PointerMotion(100,scaleX:125,scaleY:50).Move(8,8)==(10,4) &&
+        new PointerMotion(100,reverse:true).Wheel(120)==-1,"calibration and wheel");
+    var scroll = new ScrollFilter();
+    scroll.Add(-12);
+    Check(Enumerable.Range(0,12).Sum(_=>scroll.Take())==-12,"smooth wheel preserves total");
+    scroll.Add(7); scroll.Reset();
+    Check(scroll.Take()==0,"clear wheel backlog");
+
+    var args2 = new Receiver(sound:true,second:true).StartInfo(scratch.FullName).ArgumentList;
+    Check(args2.Contains("7102,7002,7003") && args2.Contains("6002,6003,7012") &&
+        args2[args2.IndexOf("-as")+1].Contains("YoriAudio-"), "separate ports and PCM pipe");
+    var args1 = new Receiver().StartInfo(scratch.FullName).ArgumentList;
+    Check(args1[args1.IndexOf("-as")+1]=="0","audio off by default");
+
+    var output = Path.Combine(scratch.FullName,"video.avi");
+    var jpg = args.Contains("--jpeg") ? File.ReadAllBytes(args[Array.IndexOf(args,"--jpeg")+1]) : new byte[]{1,2,3};
+    using (var rec = new Recording(output,64,32,50))
+    {
+        rec.Write(jpg,50);
+        Check(!rec.Due(60) && rec.Due(150),"bounded encoder");
+        rec.Write(jpg,1020);
+    }
+    var riff = File.ReadAllBytes(output);
+    Check(BitConverter.ToInt32(riff,4)==riff.Length-8 && BitConverter.ToInt32(riff,48)==15 &&
+        Encoding.ASCII.GetString(riff, riff.Length-248,4)=="idx1","AVI index and frame count");
+    if (args.Contains("--avi")) File.Copy(output,args[Array.IndexOf(args,"--avi")+1],true);
+    try { await UsbFiles.Extract(output,scratch.FullName,CancellationToken.None); throw new Exception("USB trusted invalid ZIP"); }
+    catch (InvalidDataException) { Check(true,"reject wrong USB component"); }
+    if (args.Contains("--check-usb"))
+    {
+        var dst = Path.Combine(scratch.FullName,"usb");
+        await UsbFiles.Extract(args[Array.IndexOf(args,"--check-usb")+1],dst,CancellationToken.None);
+        Check(Directory.GetFiles(dst).Length==3 && File.Exists(Path.Combine(dst,"iPhoneMirror.Core.dll")), "extract verified USB DLLs only");
+    }
 
     var local = Directory.CreateDirectory(Path.Combine(scratch.FullName, "offline")).FullName;
     var storage = Directory.CreateDirectory(Path.Combine(scratch.FullName, "data")).FullName;

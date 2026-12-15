@@ -8,6 +8,11 @@
   <ItemGroup>
     <Compile Include="../Windows/Stream.cs" Link="Stream.cs"/>
     <Compile Include="../Windows/Control.cs" Link="Control.cs"/>
+    <Compile Include="../Windows/Keyboard.cs" Link="Keyboard.cs"/>
+    <Compile Include="../Windows/Desktop.cs" Link="Desktop.cs"/>
+    <Compile Include="../Windows/Usb.cs" Link="Usb.cs"/>
+    <Compile Include="../Windows/Audio.cs" Link="Audio.cs"/>
+    <Compile Include="../Windows/Recording.cs" Link="Recording.cs"/>
     <Compile Include="../Windows/Receiver.cs" Link="Receiver.cs"/>
     <Compile Include="../Windows/Runtime.cs" Link="Runtime.cs"/>
   </ItemGroup>

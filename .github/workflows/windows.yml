@@ -38,6 +38,23 @@ env:
   CARGO_EXPAND_VERSION: 1.0.95
   FLUTTER_RUST_BRIDGE_VERSION: 1.80.1
 jobs:
+  phone-window:
+    runs-on: windows-2022
+    timeout-minutes: 8
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          sparse-checkout: |
+            phone
+            VERSION
+          sparse-checkout-cone-mode: false
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9
+        with:
+          global-json-file: phone/global.json
+      - name: Exercise the in-client iPhone window with synthetic video
+        working-directory: phone
+        run: dotnet run --project DesktopTests -c Release
   policy:
     runs-on: ubuntu-24.04
     steps:

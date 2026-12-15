@@ -17,17 +17,18 @@ internal sealed class Runtime : IDisposable
     const string Url = "https://github.com/RayrenSX/iPhoneMirror/releases/download/v1.8.5/" + Archive;
     public static readonly string Storage = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "YoriDesk", "Phone");
-    readonly string storage, local, cache, root;
+    readonly string storage, local, cache, root, leasePath;
     FileStream? lease;
     bool ownsRoot;
 
-    public Runtime() : this(Storage, AppContext.BaseDirectory) { }
-    internal Runtime(string storage, string offline)
+    public Runtime(bool second = false) : this(Storage, AppContext.BaseDirectory,second) { }
+    internal Runtime(string storage, string offline, bool second = false)
     {
         this.storage = storage;
         local = Path.Combine(offline, Archive);
         cache = Path.Combine(storage, Archive);
-        root = Path.Combine(storage, "receiver-1.8.5.run");
+        root = Path.Combine(storage, second ? "receiver-1.8.5.extra" : "receiver-1.8.5.run");
+        leasePath = Path.Combine(storage, second ? "receiver.extra.lock" : "receiver.lock");
     }
     public bool Available => File.Exists(cache) || File.Exists(local);
 
@@ -38,7 +39,7 @@ internal sealed class Runtime : IDisposable
         Directory.CreateDirectory(storage);
         try
         {
-            lease = new FileStream(Path.Combine(storage, "receiver.lock"), FileMode.OpenOrCreate,
+            lease = new FileStream(leasePath, FileMode.OpenOrCreate,
                                    FileAccess.ReadWrite, FileShare.None);
         }
         catch (IOException ex) when ((ex.HResult & 0xffff) is 32 or 33 or 11)
@@ -97,7 +98,7 @@ internal sealed class Runtime : IDisposable
                 }
             }
             cancel.ThrowIfCancellationRequested();
-            if (download) File.Move(temp, cache, true);
+            if (download && !File.Exists(cache)) File.Move(temp, cache, false);
             return root;
         }
         catch

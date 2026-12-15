@@ -4,11 +4,12 @@
  Title="YoriDesk  ·  iPhone 反控" Background="#12121F" Foreground="#F6F6FF"
  FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14" Width="398" Height="720"
  MinWidth="330" MinHeight="400" WindowStartupLocation="CenterScreen"
- UseLayoutRounding="True" PreviewKeyDown="KeyDownHandler"
+ UseLayoutRounding="True" PreviewKeyDown="HandleKey" PreviewKeyUp="HandleKey"
+ PreviewMouseMove="Reveal" PreviewMouseWheel="Zoom"
  Deactivated="DeactivatedHandler" Closing="ClosingHandler">
  <Window.Resources>
   <SolidColorBrush x:Key="Accent" Color="#B4A4FF"/>
-  <Style TargetType="Button">
+  <Style x:Key="PhoneButton" TargetType="Button">
    <Setter Property="Foreground" Value="#E9E8FF"/>
    <Setter Property="Background" Value="#2A293F"/>
    <Setter Property="Padding" Value="13,9"/>
@@ -28,6 +29,7 @@
     </Setter.Value>
    </Setter>
   </Style>
+  <Style TargetType="Button" BasedOn="{StaticResource PhoneButton}"/>
   <Style TargetType="CheckBox">
    <Setter Property="Cursor" Value="Hand"/>
    <Setter Property="Foreground" Value="#E0DEF7"/>
@@ -48,15 +50,19 @@
    <Setter Property="Padding" Value="16"/>
   </Style>
  </Window.Resources>
- <Grid>
+ <Grid x:Name="Layout" Background="#12121F">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
-  <DockPanel Margin="16,9,12,9">
-   <Button x:Name="OptionsButton" DockPanel.Dock="Right" Padding="10,6" Margin="10,0,0,0"
-     FontSize="12" Click="ToggleOptions" ToolTip="指针速度和自动连接" Content="鼠标设置"/>
+  <Border x:Name="Header" Panel.ZIndex="5" Background="#EA171625" Padding="12,8">
+   <DockPanel>
+   <Button x:Name="ToolsButton" DockPanel.Dock="Right" Padding="9,5" Margin="6,0,0,0"
+     FontSize="12" Click="ToggleTools" ToolTip="画面、键盘和录制" Content="工具" Visibility="Collapsed"/>
+   <Button x:Name="OptionsButton" DockPanel.Dock="Right" Padding="9,5" Margin="6,0,0,0"
+     FontSize="12" Click="ToggleOptions" ToolTip="连接诊断、键盘和鼠标" Content="设置"/>
    <CheckBox x:Name="Pin" Content="置顶" DockPanel.Dock="Right" Click="PinWindow" FontSize="13"/>
    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="#9A8AF8" Margin="0,0,8,0"/>
    <TextBlock x:Name="Status" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
-  </DockPanel>
+   </DockPanel>
+  </Border>
   <ScrollViewer x:Name="Setup" Grid.Row="1" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
    <StackPanel Margin="18,10,18,4">
     <Grid Height="96" Margin="0,0,0,6">
@@ -90,35 +96,118 @@
       <TextBlock x:Name="Countdown" Style="{StaticResource Hint}" FontSize="12" Margin="0,9,0,0"/>
      </StackPanel>
     </Border>
+    <UniformGrid x:Name="SourceTabs" Columns="2" Margin="0,0,0,12">
+     <Button x:Name="Wireless" Content="无线投屏" Click="SourceClick" Margin="0,0,3,0"/>
+     <Button x:Name="Cable" Content="USB 有线" Click="SourceClick" Margin="3,0,0,0"/>
+    </UniformGrid>
     <Border x:Name="Steps" Style="{StaticResource Tile}" Margin="0,0,0,12">
      <StackPanel>
-      <TextBlock Foreground="{StaticResource Accent}" FontWeight="SemiBold" Text="01    投屏到电脑"/>
-      <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="两台设备连入同一可信 Wi-Fi。在 iPhone 控制中心轻点「屏幕镜像」，选择窗口显示的名称。"/>
+      <TextBlock Foreground="{StaticResource Accent}" FontWeight="SemiBold" x:Name="StepOne" Text="01    投屏到电脑"/>
+      <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" x:Name="StepDetail" Text="两台设备连入同一可信 Wi-Fi。在 iPhone 控制中心轻点「屏幕镜像」，选择窗口显示的名称。"/>
+      <StackPanel x:Name="MouseSteps">
       <Border Height="1" Background="#373650" Margin="0,14"/>
       <TextBlock FontWeight="SemiBold" Foreground="#66DFCA" Text="02    连接蓝牙鼠标"/>
       <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,4" Text="有画面后点「连接鼠标」。在 iPhone 的「设置 → 辅助功能 → 触控 → 辅助触控」中开启辅助触控，进入「设备 → 蓝牙设备」选择电脑。"/>
       <TextBlock x:Name="PcName" Foreground="#D9D5F9" FontWeight="SemiBold" TextWrapping="Wrap"/>
+      </StackPanel>
      </StackPanel>
     </Border>
     <TextBlock x:Name="Notice" Style="{StaticResource Hint}" Margin="3,0,3,0"/>
    </StackPanel>
   </ScrollViewer>
-  <Border x:Name="Surface" Grid.Row="1" Background="Black" Visibility="Collapsed" Focusable="True"
+  <Border x:Name="Surface" Grid.Row="0" Grid.RowSpan="3" InputMethod.IsInputMethodEnabled="False" Background="Black" Visibility="Collapsed" Focusable="True"
     MouseMove="MovePointer" MouseDown="Press" MouseUp="Lift" MouseWheel="Wheel" LostMouseCapture="CaptureLost">
    <Image x:Name="Video" Stretch="Uniform" RenderOptions.BitmapScalingMode="LowQuality"/>
   </Border>
-  <StackPanel Grid.Row="2" Margin="14,9,14,14">
-   <TextBlock x:Name="Help" MinHeight="42" Style="{StaticResource Hint}" Margin="2,0,2,9" Visibility="Collapsed"/>
+  <Border x:Name="Footer" Panel.ZIndex="5" Grid.Row="2" Background="#E8171625" Padding="12,8,12,12">
+   <StackPanel>
+   <TextBlock x:Name="Help" Style="{StaticResource Hint}" Margin="2,0,2,9" Visibility="Collapsed"/>
    <ProgressBar x:Name="Progress" Height="4" Foreground="#9786FF" Background="#302E47" BorderThickness="0" Visibility="Collapsed" Margin="2,0,2,12"/>
    <DockPanel>
     <Button x:Name="Stop" DockPanel.Dock="Right" Background="#402634" Foreground="#FFC2C9" MinWidth="64" Content="停止" Margin="8,0,0,0" Visibility="Collapsed" Click="StopClick"/>
     <Button x:Name="MainAction" FontWeight="SemiBold" Background="#6145D7" Foreground="White" MinHeight="44" Click="MainClick"/>
    </DockPanel>
   </StackPanel>
-  <Border x:Name="Options" Grid.Row="1" Grid.RowSpan="2" Background="#12121F" Visibility="Collapsed" Padding="16,10,16,16">
+  </Border>
+  <Border x:Name="RecordFlag" Grid.RowSpan="3" VerticalAlignment="Top" HorizontalAlignment="Left" Panel.ZIndex="6"
+          Margin="10,50,0,0" Padding="9,4" CornerRadius="9" Background="#DF701E38" Visibility="Collapsed">
+   <Button Content="●  停止录制" FontSize="12" Padding="2" Background="Transparent" Click="RecordClick"/>
+  </Border>
+  <Border x:Name="Tools" Grid.Row="1" Grid.RowSpan="2" Panel.ZIndex="7" CornerRadius="15"
+          Background="#FC19192A" BorderBrush="#3A3954" BorderThickness="1" VerticalAlignment="Top"
+          Margin="6" Visibility="Collapsed">
+   <ScrollViewer VerticalScrollBarVisibility="Auto">
+    <StackPanel Margin="10">
+     <TextBlock Text="画面大小" Style="{StaticResource Hint}" Margin="4,0,0,6"/>
+     <UniformGrid Columns="3">
+      <UniformGrid.Resources>
+       <Style TargetType="Button" BasedOn="{StaticResource PhoneButton}">
+        <Setter Property="Margin" Value="2"/><Setter Property="Padding" Value="2,9"/>
+        <Setter Property="FontSize" Value="12"/>
+       </Style>
+      </UniformGrid.Resources>
+      <Button Content="迷你" Tag="240" Click="Preset"/><Button Content="紧凑" Tag="300" Click="Preset"/>
+      <Button Content="标准" Tag="360" Click="Preset"/><Button Content="大窗口" Tag="430" Click="Preset"/>
+      <Button x:Name="Full" Content="全屏" Click="ExpandClick"/><Button Content="还原" Tag="300" Click="Preset"/>
+     </UniformGrid>
+     <TextBlock Text="常用操作" Style="{StaticResource Hint}" Margin="4,10,0,6"/>
+     <UniformGrid Columns="2">
+      <UniformGrid.Resources>
+       <Style TargetType="Button" BasedOn="{StaticResource PhoneButton}">
+        <Setter Property="Margin" Value="2"/><Setter Property="Padding" Value="2,10"/>
+        <Setter Property="FontSize" Value="13"/>
+       </Style>
+      </UniformGrid.Resources>
+      <Button Content="截图" Click="Shot"/><Button x:Name="Record" Content="录屏" ToolTip="录制无声 AVI，旋转时自动停止" Click="RecordClick"/>
+      <Button Content="框选识字" Click="SelectText"/><Button x:Name="TextButton" Content="传递文字" Click="Transfer"/>
+      <Button x:Name="HomeButton" Content="主屏幕" Tag="1" Click="NavigateClick"/><Button x:Name="SwitchButton" Content="切换应用" Tag="2" Click="NavigateClick"/>
+      <Button x:Name="SearchButton" Content="搜索" Tag="3" Click="NavigateClick"/><Button x:Name="InputButton" Content="切换输入法" Tag="4" Click="NavigateClick"/>
+      <Button x:Name="ExtraButton" Content="另一台手机" Click="Another"/><Button Content="连接诊断" Click="ToggleOptions"/>
+     </UniformGrid>
+     <TextBlock x:Name="VideoInfo" Style="{StaticResource Hint}" Margin="4,10,4,2"/>
+    </StackPanel>
+   </ScrollViewer>
+  </Border>
+  <Canvas x:Name="Selection" Panel.ZIndex="12" Grid.RowSpan="3" Visibility="Collapsed"
+     Cursor="Cross" Background="#33000000" MouseLeftButtonDown="BeginRect" MouseMove="DragRect" MouseLeftButtonUp="ReadRect">
+   <Rectangle x:Name="Region" Stroke="#6AFDE3" StrokeThickness="2" Fill="#236AFDE3"/>
+   <Border Canvas.Top="8" Canvas.Left="8" Background="#E418172C" CornerRadius="9" Padding="10,6">
+    <TextBlock Text="拖动框选文字  ·  Esc 取消" FontSize="12"/>
+   </Border>
+  </Canvas>
+  <Border x:Name="Options" Panel.ZIndex="8" Grid.Row="1" Grid.RowSpan="2" Background="#12121F" Visibility="Collapsed" Padding="16,10,16,16">
    <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
     <StackPanel>
-     <TextBlock Text="鼠标设置" FontSize="21" FontWeight="SemiBold" Margin="2,0,0,16"/>
+     <TextBlock Text="连接与控制" FontSize="20" FontWeight="SemiBold" Margin="2,4,0,12"/>
+     <Border Style="{StaticResource Tile}" Margin="0,0,0,12">
+      <StackPanel>
+       <DockPanel>
+        <Button x:Name="CheckButton" DockPanel.Dock="Right" Padding="9,5" FontSize="12" Click="CheckClick" Content="重新检测"/>
+        <TextBlock Text="连接诊断" FontWeight="SemiBold" VerticalAlignment="Center"/>
+       </DockPanel>
+       <TextBlock x:Name="NetworkState" Style="{StaticResource Hint}" Margin="0,7,0,0"/>
+       <TextBlock x:Name="RadioState" Style="{StaticResource Hint}" Margin="0,7,0,0"/>
+       <Button x:Name="OpenRadio" Margin="0,10,0,0" Content="打开 Windows 蓝牙设置" Click="OpenBluetooth"/>
+      </StackPanel>
+     </Border>
+     <Border Style="{StaticResource Tile}" Margin="0,0,0,12">
+      <StackPanel>
+       <CheckBox x:Name="AutoHide" Content="自动隐藏控制栏"/>
+       <CheckBox x:Name="Sound" Content="在电脑播放手机声音" Margin="0,12,0,0"/>
+       <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="声音在开始投屏前设置，部分应用不传输声音。"/>
+       <CheckBox x:Name="Notices" Content="通知摘要（实验性）" Click="NoticeClick" Margin="0,12,0,0"/>
+       <TextBlock x:Name="NoticeState" Style="{StaticResource Hint}" Margin="0,6,0,0" Text="仅限本次连接，只显示通知类别和数量。需要手机允许共享通知。"/>
+       <CheckBox x:Name="UseKeys" Content="蓝牙键盘输入" Margin="0,12,0,0"/>
+       <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="更改后请重新连接蓝牙，必要时重新配对。手机上添加简体拼音，按 Ctrl + 空格切换。Ctrl + 1 / 2 / 3 对应主屏幕、切换应用和搜索。"/>
+       <DockPanel Margin="0,12,0,0">
+        <ComboBox x:Name="Hotkey" Width="65" DockPanel.Dock="Right" SelectedIndex="2">
+         <ComboBoxItem>F6</ComboBoxItem><ComboBoxItem>F7</ComboBoxItem><ComboBoxItem>F8</ComboBoxItem>
+         <ComboBoxItem>F9</ComboBoxItem><ComboBoxItem>F10</ComboBoxItem>
+        </ComboBox>
+        <TextBlock Text="切换控制" VerticalAlignment="Center"/>
+       </DockPanel>
+      </StackPanel>
+     </Border>
      <Border Style="{StaticResource Tile}">
       <StackPanel>
        <DockPanel>
@@ -131,22 +220,20 @@
         <TextBlock Text="慢" Style="{StaticResource Hint}"/>
         <TextBlock Text="快" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
        </DockPanel>
-       <Border Height="1" Background="#373650" Margin="0,14"/>
+      <Border Height="1" Background="#373650" Margin="0,14"/>
+       <CheckBox x:Name="Precision" Content="精准移动" Margin="0,0,0,10"/>
+       <CheckBox x:Name="Accel" Content="指针加速" Margin="0,0,0,10"/>
+       <CheckBox x:Name="Smooth" Content="平滑滚动" Margin="0,0,0,10"/>
+       <CheckBox x:Name="Reverse" Content="反向滚动" Margin="0,0,0,10"/>
+       <TextBlock Style="{StaticResource Hint}" Text="横向与纵向灵敏度校准"/>
+       <Slider x:Name="ScaleX" Minimum="50" Maximum="150" Value="100" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="横向灵敏度"/>
+       <Slider x:Name="ScaleY" Minimum="50" Maximum="150" Value="100" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="纵向灵敏度"/>
+       <Button Content="重置校准" Click="CenterScale" Margin="0,6,0,14" FontSize="12" Padding="5"/>
        <CheckBox x:Name="AutoMouse" Content="投屏后自动准备蓝牙鼠标"/>
        <TextBlock Style="{StaticResource Hint}" Text="允许电脑在投屏时广播鼠标服务，等待手机回连。确认手机名称并点「控制鼠标」后才发送输入。" Margin="0,8,0,0"/>
       </StackPanel>
      </Border>
      <TextBlock Style="{StaticResource Hint}" Margin="2,14,2,18" Text="只在小窗处于前台时控制。左键点按或拖动，滚轮滚动。按 Esc 或点右键将鼠标交还电脑。"/>
-     <Border Style="{StaticResource Tile}" Margin="0,0,0,14">
-      <StackPanel>
-       <DockPanel>
-        <Button x:Name="CheckButton" DockPanel.Dock="Right" Padding="9,5" FontSize="12" Click="CheckClick" Content="重新检测"/>
-        <TextBlock Text="电脑蓝牙" FontWeight="SemiBold" VerticalAlignment="Center"/>
-       </DockPanel>
-       <TextBlock x:Name="RadioState" Style="{StaticResource Hint}" Margin="0,7,0,0"/>
-       <Button x:Name="OpenRadio" Margin="0,10,0,0" Content="打开 Windows 蓝牙设置" Click="OpenBluetooth"/>
-      </StackPanel>
-     </Border>
      <Button x:Name="RestartMouse" Content="重新连接蓝牙鼠标" Margin="0,0,0,10" Click="RestartClick"/>
      <Button Content="完成" Background="#6145D7" Foreground="White" MinHeight="44" Click="ToggleOptions"/>
     </StackPanel>

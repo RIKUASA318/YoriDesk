@@ -7,10 +7,12 @@ using Microsoft.Win32.SafeHandles;
 
 namespace YoriPhone;
 
-internal sealed class Receiver
+internal sealed class Receiver(bool sound = false, bool second = false)
 {
     public string Name { get; } = "YoriDesk-" + RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZ", 3);
     public string Code { get; } = RandomNumberGenerator.GetInt32(1000,10000).ToString();
+    readonly string audioName = "YoriAudio-" + Guid.NewGuid().ToString("N");
+    public Action? SoundFailed { get; init; }
     readonly string pipeName = "YoriVideo-" + Guid.NewGuid().ToString("N");
 
     internal ProcessStartInfo StartInfo(string root)
@@ -27,14 +29,15 @@ internal sealed class Receiver
         // Avoid picking up user-wide UxPlay options (e.g. a different sink or credentials).
         File.WriteAllText(Path.Combine(root, "yori.rc"), "");
         string sink = @"videoconvert ! video/x-raw,format=I420 ! y4menc name=iphone_mirror_y4m ! filesink sync=false buffer-mode=unbuffered location=""\\\\.\\pipe\\" + pipeName + "\"";
+        string audio = @"audioconvert ! audio/x-raw,format=S16LE,rate=44100,channels=2 ! filesink sync=false buffer-mode=unbuffered location=""\\\\.\\pipe\\" + audioName + "\"";
         foreach (string arg in new[] {
             "-rc", "yori.rc", "-n", Name, "-nh", "-m", "-pin", Code,
-            "-p", "tcp", "7100,7000,7001", "-p", "udp", "6000,6001,7011",
+            "-p", "tcp", second ? "7102,7002,7003" : "7100,7000,7001", "-p", "udp", second ? "6002,6003,7012" : "6000,6001,7011",
             "-s", "1280x720@30", "-fps", "30",
             "-vp", "h264parse config-interval=-1 disable-passthrough=true",
             "-vd", "avdec_h264 output-corrupt=false discard-corrupted-frames=true",
             "-vc", "videoconvert ! video/x-raw,format=I420", "-vs", sink,
-            "-as", "0", "-vsync", "no", "-nofreeze"
+            "-as", sound ? audio : "0", "-vsync", "no", "-nofreeze"
         }) psi.ArgumentList.Add(arg);
         return psi;
     }
@@ -43,12 +46,17 @@ internal sealed class Receiver
     {
         using var pipe = new NamedPipeServerStream(pipeName, PipeDirection.In, 1,
             PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 1048576, 0);
+        using var audioPipe = sound ? new NamedPipeServerStream(audioName, PipeDirection.In, 1,
+            PipeTransmissionMode.Byte, PipeOptions.Asynchronous | PipeOptions.CurrentUserOnly, 65536, 0) : null;
         using var job = new ReceiverJob();
         using var process = Process.Start(StartInfo(root)) ?? throw new IOException("无法打开投屏组件。");
+        Task audio = Task.CompletedTask;
+        using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         try
         {
             job.Attach(process);
-            using var stop = CancellationTokenSource.CreateLinkedTokenSource(cancel);
+            if (audioPipe != null)
+                audio = AudioOutput.PlayAsync(audioPipe,process.Id,SoundFailed,stop.Token);
             using var close = stop.Token.Register(() =>
             {
                 // A synchronous read on a silent writer also has to be unblocked.
@@ -74,6 +82,9 @@ internal sealed class Receiver
         }
         finally
         {
+            stop.Cancel();
+            audioPipe?.Dispose();
+            await audio;
             try { if (!process.HasExited) process.Kill(true); }
             catch (InvalidOperationException) when (process.HasExited) { }
             await process.WaitForExitAsync();

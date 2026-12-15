@@ -11,7 +11,9 @@ public partial class PhoneWindow
     readonly Recovery recovery = new();
     PhoneMouse? mouse;
     BluetoothLEDevice? peer;
-    LinkSnapshot? selected;
+    LinkSnapshot? selected, confirmed;
+    readonly ScrollFilter scroll = new();
+    readonly System.Windows.Threading.DispatcherTimer smoothWheel = new() { Interval = TimeSpan.FromMilliseconds(22) };
     PhoneMouse? preparing, checking;
     bool recovering, pressed, stalled;
     MousePump? pump;
@@ -42,10 +44,10 @@ public partial class PhoneWindow
 
     async Task PairAsync(bool retry = false)
     {
-        if (mouse != null || !Live) return;
+        if (second || mouse != null || !Live) return;
         if (!retry) recovery.Reset();
         recovering = false;
-        var link = new PhoneMouse();
+        var link = new PhoneMouse(UseKeys.IsChecked == true);
         mouse = preparing = link;
         Display("正在投屏", "正在准备鼠标…", "正在检查电脑蓝牙及外设模式。", false);
         try
@@ -71,7 +73,8 @@ public partial class PhoneWindow
     void ForgetTarget()
     {
         ReleaseMouse();
-        selected = null;
+        if (confirmed != null || Notices.IsChecked == true) ForgetNotices();
+        selected = confirmed = null;
         peer?.Dispose();
         peer = null;
     }
@@ -118,7 +121,7 @@ public partial class PhoneWindow
                     Display("检测到多台设备", "已暂停控制", "请断开其他蓝牙鼠标连接，只保留正在投屏的手机。", false, true);
                     break;
                 case LinkState.Paused:
-                    Display("手机暂停了鼠标", "等待手机恢复", "请检查手机的辅助触控。也可在「鼠标设置」中重新连接。", false, true);
+                    Display("手机暂停了鼠标", "等待手机恢复", "请检查手机的辅助触控。也可在「设置」中重新连接。", false, true);
                     break;
                 case LinkState.Offline:
                     Offline(link);
@@ -175,7 +178,7 @@ public partial class PhoneWindow
         catch (Exception)
         {
             if (mouse == link && HasRecentVideo)
-                Display("正在投屏  ·  仅观看", "等待蓝牙确认", "请检查 Windows 蓝牙配对通知。可在「鼠标设置」中重新连接。", false, true);
+                Display("正在投屏  ·  仅观看", "等待蓝牙确认", "请检查 Windows 蓝牙配对通知。可在「设置」中重新连接。", false, true);
         }
         finally
         {
@@ -192,17 +195,19 @@ public partial class PhoneWindow
     void CapturePhone()
     {
         var link = mouse;
-        if (link == null || !IsActive || Options.IsVisible || !draining.IsCompleted ||
+        if (second || link == null || selected != confirmed || !IsActive || Options.IsVisible || !draining.IsCompleted ||
             !HasRecentVideo || selected is not { } target) return;
         try
         {
             if (target != link.Snapshot() || peer?.ConnectionStatus != BluetoothConnectionStatus.Connected ||
                 !peer.DeviceInformation.Pairing.IsPaired) { ForgetTarget(); return; }
+            Tools.Visibility = Visibility.Collapsed;
             Surface.Focus();
             if (!GetCursorPos(out var point) || !Surface.CaptureMouse()) return;
             restore = point;
             pressed = false;
-            motion = new((int)Speed.Value);
+            motion = new((int)Speed.Value, Precision.IsChecked == true, Accel.IsChecked == true,
+                Reverse.IsChecked == true, (int)ScaleX.Value, (int)ScaleY.Value);
             pump = new(report => link.SendAsync(target, report), () =>
             {
                 if (mouse == link && selected == target)
@@ -212,8 +217,9 @@ public partial class PhoneWindow
                 }
             });
             pump.Prime();
+            StartKeyboard(link, target);
             Surface.Cursor = Cursors.None;
-            Display("正在控制 iPhone", "释放鼠标  ·  Esc", "左键点按或拖动，滚轮滑动。按 Esc 或点右键退出。", true);
+            Display(keyboard == null ? "鼠标控制" : "键鼠控制", "释放  ·  Esc", "左键点按或拖动，滚轮滑动。按 Esc 或点右键退出。", true);
             Center();
         }
         catch (Exception) { ReleaseMouse(); Hint("无法接管鼠标，请检查电脑蓝牙。", true); }
@@ -224,7 +230,11 @@ public partial class PhoneWindow
         var current = pump;
         if (current == null) return;
         pump = null;
-        draining = current.Stop();
+        smoothWheel.Stop();
+        scroll.Reset();
+        held.Clear();
+        draining = Task.WhenAll(current.Stop(), keyboard?.Stop() ?? Task.CompletedTask);
+        keyboard = null;
         pressed = false;
         Surface.Cursor = Cursors.Arrow;
         Surface.ReleaseMouseCapture();
@@ -263,7 +273,12 @@ public partial class PhoneWindow
     {
         if (pump == null) return;
         int steps = motion.Wheel(e.Delta);
-        if (steps != 0) Report(wheel: steps);
+        if (steps != 0 && Smooth.IsChecked == true)
+        {
+            scroll.Add(steps);
+            smoothWheel.Start();
+        }
+        else if (steps != 0) Report(wheel: steps);
         e.Handled = true;
     }
 

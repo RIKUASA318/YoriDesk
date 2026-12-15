@@ -3,14 +3,20 @@ using System.Text.Json;
 
 namespace YoriPhone;
 
-internal sealed record Preferences(bool PrepareMouse = false, int Speed = 100)
+internal sealed record Preferences(bool PrepareMouse = false, int Speed = 100,
+    bool Precision = false, bool Accelerate = false, bool Smooth = true, bool Reverse = false,
+    bool UseKeys = false, bool AutoHide = true, bool Sound = false, int Toggle = 8,
+    WindowBox? Portrait = null, WindowBox? Landscape = null, int ScaleX = 100, int ScaleY = 100,
+    int Size = 300, bool Pin = false)
 {
     public static Preferences Load(string path)
     {
         try
         {
             var p = JsonSerializer.Deserialize<Preferences>(File.ReadAllText(path));
-            if (p != null) return p with { Speed = Math.Clamp(p.Speed, 40, 180) };
+            if (p != null) return p with { Speed = Math.Clamp(p.Speed, 40, 180),
+                ScaleX = Math.Clamp(p.ScaleX, 50,150), ScaleY = Math.Clamp(p.ScaleY,50,150),
+                Toggle = Math.Clamp(p.Toggle, 6,10), Size = Math.Clamp(p.Size,240,430) };
         }
         catch (Exception e) when (e is IOException or UnauthorizedAccessException or JsonException) { }
         return new();
@@ -31,7 +37,7 @@ internal sealed record Preferences(bool PrepareMouse = false, int Speed = 100)
 
 // Carry fractional movement between Windows events instead of losing slow
 // motion or treating each precision-wheel event as a complete wheel step.
-internal sealed class PointerMotion(int percent)
+internal sealed class PointerMotion(int percent, bool precision = false, bool accel = false, bool reverse = false, int scaleX = 100, int scaleY = 100)
 {
     int offsetX, offsetY, wheel;
     static int Take(ref int rest, int amount, int units)
@@ -40,9 +46,15 @@ internal sealed class PointerMotion(int percent)
         rest = value % units;
         return value / units;
     }
-    public (int X, int Y) Move(int x, int y) =>
-        (Take(ref offsetX, x * percent, 100), Take(ref offsetY, y * percent, 100));
-    public int Wheel(int delta) => Take(ref wheel, delta, 120);
+    public (int X, int Y) Move(int x, int y)
+    {
+        var distance = Math.Max(Math.Abs(x),Math.Abs(y));
+        var speed = precision ? percent / 2 : accel ? percent * Math.Clamp(distance + 6, 10, 24) / 10 : percent;
+        int Axis(ref int rest, int value, int scale) =>
+            Take(ref rest, (int)Math.Clamp((long)value * speed * scale,-300000000,300000000),10000);
+        return (Axis(ref offsetX,x,scaleX),Axis(ref offsetY,y,scaleY));
+    }
+    public int Wheel(int delta) => Take(ref wheel, reverse ? -delta : delta, 120);
 }
 
 // One pump per capture. An old asynchronous write can never drain a new

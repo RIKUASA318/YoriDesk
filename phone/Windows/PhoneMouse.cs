@@ -7,12 +7,12 @@ using static Windows.Devices.Bluetooth.GenericAttributeProfile.GattProtectionLev
 
 namespace YoriPhone;
 
-// A mouse-only HID peripheral. This never registers system-wide input hooks.
-internal sealed class PhoneMouse : IDisposable
+// Keyboard is opt-in. No system-wide input hooks.
+internal sealed class PhoneMouse(bool withKeyboard = false) : IDisposable
 {
     static Guid Id(int value) => new($"0000{value:x4}-0000-1000-8000-00805f9b34fb");
     GattServiceProvider? provider;
-    GattLocalCharacteristic? input, control, protocol;
+    GattLocalCharacteristic? input, control, protocol, keys;
     volatile bool suspended, disposed;
     volatile byte mode = 1;
     int epoch;
@@ -64,20 +64,27 @@ internal sealed class PhoneMouse : IDisposable
             return item.Characteristic;
         }
         await Add(0x2a4a, Read, [0x11,1,0,2]);
-        await Add(0x2a4b, Read, Map);
+        await Add(0x2a4b, Read, withKeyboard ? [..Map, ..KeyboardReport.Map] : Map);
         control = await Add(0x2a4c, WriteWithoutResponse);
         control.WriteRequested += OnWrite;
         protocol = await Add(0x2a4e, Read | WriteWithoutResponse);
         protocol.WriteRequested += OnWrite;
         protocol.ReadRequested += OnRead;
-        input = await Add(0x2a4d, Read | Notify);
-        input.ReadRequested += OnRead;
-        input.SubscribedClientsChanged += Changed;
-        var reference = await input.CreateDescriptorAsync(Id(0x2908), new GattLocalDescriptorParameters {
-            ReadProtectionLevel = EncryptionRequired,
-            StaticValue = CryptographicBuffer.CreateFromByteArray([1,1])
-        });
-        if (reference.Error != BluetoothError.Success) throw new InvalidOperationException("蓝牙报告初始化失败。");
+        async Task<GattLocalCharacteristic> Report(byte id)
+        {
+            var c = await Add(0x2a4d, Read | Notify);
+            var reference = await c.CreateDescriptorAsync(Id(0x2908), new GattLocalDescriptorParameters {
+                ReadProtectionLevel = EncryptionRequired,
+                StaticValue = CryptographicBuffer.CreateFromByteArray([id,1])
+            });
+            if (reference.Error != BluetoothError.Success)
+                throw new InvalidOperationException("蓝牙报告初始化失败。");
+            if (id == 2) c.ReadRequested += OnKeysRead; else c.ReadRequested += OnRead;
+            c.SubscribedClientsChanged += Changed;
+            return c;
+        }
+        input = await Report(1);
+        if (withKeyboard) keys = await Report(2);
         if (disposed) return;
         provider.StartAdvertising(new() { IsConnectable = true, IsDiscoverable = true });
         for (int i = 0; i < 40 && !disposed; i++)
@@ -89,14 +96,16 @@ internal sealed class PhoneMouse : IDisposable
         if (!disposed) throw new InvalidOperationException("无法广播鼠标，请检查 Windows 蓝牙后重试。");
     }
 
-    async void OnRead(GattLocalCharacteristic sender, GattReadRequestedEventArgs args)
+    void OnKeysRead(GattLocalCharacteristic sender, GattReadRequestedEventArgs args) => ReadState(sender, args, 8);
+    void OnRead(GattLocalCharacteristic sender, GattReadRequestedEventArgs args) => ReadState(sender, args, 6);
+    async void ReadState(GattLocalCharacteristic sender, GattReadRequestedEventArgs args, int bytes)
     {
         var deferral = args.GetDeferral();
         try
         {
             var read = await args.GetRequestAsync();
             if (read == null) return;
-            byte[] value = sender.Uuid == Id(0x2a4e) ? [mode] : new byte[6];
+            byte[] value = sender.Uuid == Id(0x2a4e) ? [mode] : new byte[bytes];
             if (read.Offset > value.Length) read.RespondWithProtocolError(7);
             else read.RespondWithValue(CryptographicBuffer.CreateFromByteArray(value[(int)read.Offset..]));
         }
@@ -126,7 +135,7 @@ internal sealed class PhoneMouse : IDisposable
     void Changed(GattLocalCharacteristic sender, object args)
     {
         Interlocked.Increment(ref epoch);
-        try { if (sender.SubscribedClients.Count == 0) { suspended = false; mode = 1; } }
+        try { if (input?.SubscribedClients.Count == 0) { suspended = false; mode = 1; } }
         catch (Exception) { /* provider was closed */ }
     }
 
@@ -141,18 +150,26 @@ internal sealed class PhoneMouse : IDisposable
             suspended || mode != 1, id, generation);
     }
 
+    public bool KeyboardReady(LinkSnapshot target)
+    {
+        if (disposed || keys == null || target != Snapshot()) return false;
+        var clients = keys.SubscribedClients;
+        return clients.Count == 1 && clients[0].Session.DeviceId.Id == target.Id &&
+               clients[0].Session.SessionStatus == GattSessionStatus.Active;
+    }
     public async Task<bool> SendAsync(LinkSnapshot target, byte[] report)
     {
         // After a subscription change allow only a neutral report to the old target.
-        if (disposed || input == null || target.State != LinkState.Connected) return false;
-        var clients = input.SubscribedClients;
+        var channel = report.Length switch { 6 => input, 8 => keys, _ => null };
+        if (disposed || channel == null || target.State != LinkState.Connected) return false;
+        var clients = channel.SubscribedClients;
         bool neutral = report.All(b => b == 0);
         if (!neutral && (clients.Count != 1 || target != Snapshot())) return false;
         var client = clients.FirstOrDefault(c => c.Session.DeviceId.Id == target.Id &&
             c.Session.SessionStatus == GattSessionStatus.Active);
         if (client == null || (!neutral && target.Epoch != Volatile.Read(ref epoch))) return false;
         using var timeout = new CancellationTokenSource(TimeSpan.FromMilliseconds(neutral ? 240 : 800));
-        var response = await input.NotifyValueAsync(CryptographicBuffer.CreateFromByteArray(report), client)
+        var response = await channel.NotifyValueAsync(CryptographicBuffer.CreateFromByteArray(report), client)
             .AsTask(timeout.Token);
         return response.Status == GattCommunicationStatus.Success;
     }
@@ -163,12 +180,13 @@ internal sealed class PhoneMouse : IDisposable
         try
         {
             if (input != null) { input.SubscribedClientsChanged -= Changed; input.ReadRequested -= OnRead; }
+            if (keys != null) { keys.SubscribedClientsChanged -= Changed; keys.ReadRequested -= OnKeysRead; }
             if (protocol != null) { protocol.WriteRequested -= OnWrite; protocol.ReadRequested -= OnRead; }
             if (control != null) control.WriteRequested -= OnWrite;
         }
         catch (Exception) { /* Windows may have already closed the GATT service. */ }
         try { provider?.StopAdvertising(); } catch (Exception) { }
-        input = control = protocol = null;
+        input = control = protocol = keys = null;
         provider = null;
     }
 }
