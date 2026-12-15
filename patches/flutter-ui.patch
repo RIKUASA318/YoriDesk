@@ -2113,7 +2113,7 @@ diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/deskto
 +            Icon(Icons.connected_tv_rounded, size: 18, color: theme.colorScheme.primary),
 +            const SizedBox(width: 8),
 +            Expanded(child: Text(translate('Connect to a device'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
-+            const YoriPhoneButton(),
++            YoriPhoneButton(label: translate('Control phone'), openError: translate('Cannot open phone control. Repair YoriDesk with the latest installer.')),
 +          ]),
 +          const SizedBox(height: 14),
 +          _buildRemoteIDTextField(context),

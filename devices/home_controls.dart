@@ -132,7 +132,13 @@ class YoriFileTransferButton extends StatelessWidget {
 }
 
 class YoriPhoneButton extends StatefulWidget {
-  const YoriPhoneButton({super.key});
+  const YoriPhoneButton(
+      {super.key, required this.label, required this.openError});
+
+  // Use the same translations as the adjacent connection heading. Flutter's
+  // platform locale can differ from the language chosen in YoriDesk.
+  final String label;
+  final String openError;
 
   @override
   State<YoriPhoneButton> createState() => _YoriPhoneButtonState();
@@ -145,18 +151,12 @@ class _YoriPhoneButtonState extends State<YoriPhoneButton> {
   @override
   Widget build(BuildContext context) {
     if (kIsWeb || !Platform.isWindows) return const SizedBox.shrink();
-    final lang = Localizations.localeOf(context).languageCode;
-    final label = lang == 'zh'
-        ? '手机反控'
-        : lang == 'ja'
-            ? 'スマホ操作'
-            : 'Control phone';
     return TextButton.icon(
       icon: opening
           ? const SizedBox.square(
               dimension: 17, child: CircularProgressIndicator(strokeWidth: 2))
           : const Icon(Icons.phone_iphone_rounded, size: 17),
-      label: Text(label),
+      label: Text(widget.label),
       onPressed: opening
           ? null
           : () async {
@@ -165,13 +165,8 @@ class _YoriPhoneButtonState extends State<YoriPhoneButton> {
                 await _host.open();
               } catch (_) {
                 if (!mounted) return;
-                final message = lang == 'zh'
-                    ? '无法打开 手机反控，请使用最新版 YoriDesk 安装包修复客户端。'
-                    : lang == 'ja'
-                        ? 'スマホ操作を開けません。最新版のインストーラーで修復してください。'
-                        : 'Cannot open phone control. Repair YoriDesk with the latest installer.';
                 ScaffoldMessenger.maybeOf(context)
-                    ?.showSnackBar(SnackBar(content: Text(message)));
+                    ?.showSnackBar(SnackBar(content: Text(widget.openError)));
               } finally {
                 if (mounted) setState(() => opening = false);
               }
