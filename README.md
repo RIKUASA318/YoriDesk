@@ -10,7 +10,7 @@
 | --- | --- |
 | Windows 10 / 11 x64 | 安装客户端。在「设置 → 关于」检查更新。 |
 | Apple Silicon Mac | [查看系统要求和校验值](https://rikuasa318.github.io/YoriDesk/mac.html)。Mac 版仅做本机签名，未经 Apple 公证，系统可能阻止打开。 |
-| Windows 反控附近的 iPhone | [在 Windows 客户端内打开反控和配对](https://rikuasa318.github.io/YoriDesk/iphone.html)。需要同一 Wi-Fi 和支持外设模式的蓝牙，iPhone 无需开启开发者模式。 |
+| Windows 1.9.0 起可反控附近的 iPhone | [在 Windows 客户端内打开反控和配对](https://rikuasa318.github.io/YoriDesk/iphone.html)。需要同一 Wi-Fi 和支持外设模式的蓝牙，iPhone 无需开启开发者模式。 |
 | 手机、平板或电脑浏览器 | [打开网页控制](https://rikuasa318.github.io/YoriDesk/web-demo/)。手机和平板可[添加到主屏幕](https://rikuasa318.github.io/YoriDesk/web-demo/mobile/#install)，支持触摸、触控板和双指缩放。 |
 
 ## 第一次连接

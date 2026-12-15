@@ -115,7 +115,7 @@ class ReleaseTest(unittest.TestCase):
     def combined(self):
         filename = "YoriDesk-1.8.9-macos-arm64.dmg"
         return dict(tag_name="preview-105", name="YoriDesk 1.8.9", assets=[
-            {"name": "YoriDesk-Setup.exe"}, {"name": filename, "digest": "sha256:" + "3" * 64},
+            {"name": "YoriDesk-Setup.exe"}, {"name": filename, "digest": "sha256:" + "3" * 64, "size": 36987654},
             {"name": filename + ".sha256"}],
             body="""Download table
 <details>
@@ -135,7 +135,7 @@ Source links""")
     def test_release_template_links_to_source_outside_changelog(self):
         template = Template((sync.DOCS_DIR.parent / "ci/release.md.tmpl").read_text(encoding="utf-8"))
         sources = (sync.DOCS_DIR / "source.html").read_text(encoding="utf-8")
-        for version, tag in [("1.8.8", "preview-099"), ("1.8.9", "preview-105")]:
+        for version, tag in [("1.8.8", "preview-099"), ("1.8.9", "preview-105"), ("1.9.0", "preview-114")]:
             body = template.substitute(version=version, tag=tag, windows_notes="Win", mac_notes="Mac")
             self.assertEqual(body.count("<details>"), 2)
             self.assertIn(f"/source.html#v{version}", body.split("## 更新日志")[0])
@@ -179,6 +179,7 @@ Source links""")
             self.assertEqual(updated.count("/download/preview-105/YoriDesk-1.8.9-macos-arm64.dmg"), 2)
             self.assertIn("/tag/preview-105", updated)
             self.assertIn("3" * 64, updated)
+            self.assertIn("DMG · 37.0 MB", updated)
             sync.sync_mac_package([item])
             self.assertEqual(page.read_text(), updated)
 

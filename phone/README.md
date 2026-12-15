@@ -1,6 +1,6 @@
 # YoriDesk · Windows 操作附近的 iPhone
 
-iPhone 反控内置在新版 Windows x64 客户端中，iPhone 无需开启开发者模式。电脑通过本地 Wi-Fi 接收 iPhone 的屏幕镜像，通过蓝牙充当一只鼠标。iPhone 使用系统自带的「辅助触控」，不用安装 App，也不用打开手机网页。正式版 1.8.9（构建 105）尚未包含这个入口。
+iPhone 反控从 1.9.0 起内置在 Windows x64 客户端中，iPhone 无需开启开发者模式。电脑通过本地 Wi-Fi 接收 iPhone 的屏幕镜像，通过蓝牙充当一只鼠标。iPhone 使用系统自带的「辅助触控」，不用安装 App，也不用打开手机网页。
 
 ## 第一次使用
 

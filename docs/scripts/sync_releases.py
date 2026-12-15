@@ -377,6 +377,9 @@ def sync_mac_package(releases: list[dict]) -> None:
         if filename + ".sha256" not in assets or not re.fullmatch(r"sha256:[0-9a-f]{64}", digest):
             raise ValueError(f"Missing Mac image, checksum or SHA-256 for {tag}")
         content = page.read_text(encoding="utf-8")
+        size = assets[filename].get("size")
+        if isinstance(size, int) and size > 0:
+            content = re.sub(r"DMG · [0-9.]+ MB", f"DMG · {size / 1_000_000:.1f} MB", content)
         substitutions = (
             (r'(/releases/(?:tag|download)/)[^/"]+', rf"\g<1>{tag}", 3),
             (r"YoriDesk-\d+\.\d+\.\d+(?:-beta\.\d+)?-macos-arm64\.dmg", filename, 3),

@@ -27,7 +27,7 @@
     <div class="container">
       <div class="breadcrumb"><a href="index.html" data-i18n="brand.name">Yori 远程</a><span>/</span><span data-i18n="nav.releases">更新日志</span></div>
       <h1 data-i18n="rel.h1">更新日志</h1>
-      <p data-release-count="30">共收录 30 个正式版，自动同步自 GitHub Releases。</p>
+      <p data-release-count="31">共收录 31 个正式版，自动同步自 GitHub Releases。</p>
     </div>
   </section>
 
@@ -36,6 +36,7 @@
       <h2 data-i18n="rel.tocTitle">近期版本</h2>
       <div class="release-switch"><a href="#windows" data-channel="windows">Windows</a><a href="#macos" data-channel="macos">Mac</a></div>
       <ul data-list="windows" aria-label="Windows">
+        <li><a href="#preview-114">YoriDesk 1.9.0</a></li>
         <li><a href="#preview-105">YoriDesk 1.8.9</a></li>
         <li><a href="#preview-099">YoriDesk 1.8.8</a></li>
         <li><a href="#preview-96">YoriDesk 1.8.7</a></li>
@@ -43,9 +44,9 @@
         <li><a href="#preview-92">YoriDesk 1.8.5</a></li>
         <li><a href="#preview-91">YoriDesk 1.8.4</a></li>
         <li><a href="#preview-88">YoriDesk 1.8.3</a></li>
-        <li><a href="#preview-83">YoriDesk 1.8.2</a></li>
 </ul>
 <ul data-list="macos" aria-label="Mac">
+        <li><a href="#macos-v1.9.0">YoriDesk 1.9.0</a></li>
         <li><a href="#macos-v1.8.9">YoriDesk 1.8.9</a></li>
         <li><a href="#macos-v1.8.8">YoriDesk 1.8.8</a></li>
 </ul>
@@ -58,11 +59,22 @@
 
     <div class="doc-content">
 <section id="windows" class="release-group" aria-label="Windows">
+      <article class="release-card" id="preview-114">
+        <div class="release-head">
+          <div class="release-title">
+            <h2>YoriDesk for Windows 1.9.0</h2>
+            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>
+          </div>
+          <span class="release-date">2026-12-15</span>
+        </div>
+        <div class="release-body">
+          <ul><li>新增「iPhone 反控」。在「开始协助」页面，点「连接伙伴设备」右侧的「iPhone 反控」，在客户端小窗里查看手机画面，用鼠标点按、拖动和滚动。按 Esc 或鼠标右键即可把鼠标交还电脑。</li><li>电脑与 iPhone 需连接同一可信 Wi-Fi。首次投屏会下载并校验约 71 MiB 的组件。iPhone 用系统的「屏幕镜像」和「辅助触控」配对，无需安装手机 App 或开启开发者模式。<a href="https://rikuasa318.github.io/YoriDesk/iphone.html" target="_blank" rel="noopener">查看配对步骤</a></li><li>反控需要 Windows 10 版本 2004 及以上或 Windows 11，电脑蓝牙需支持低功耗外设模式和 HID 服务。蓝牙不兼容时可仅投屏。暂不支持异地控制、键盘输入和音频，真机配对兼容性仍待验证。</li></ul>
+        </div>
+      </article>
       <article class="release-card" id="preview-105"><span id="preview-103"></span>
         <div class="release-head">
           <div class="release-title">
             <h2>YoriDesk for Windows 1.8.9</h2>
-            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>
           </div>
           <span class="release-date">2026-12-14</span>
         </div>
@@ -438,11 +450,22 @@
       </article>
 </section>
 <section id="macos" class="release-group" aria-label="Mac">
+      <article class="release-card" id="macos-v1.9.0">
+        <div class="release-head">
+          <div class="release-title">
+            <h2>YoriDesk for Mac 1.9.0</h2>
+            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>
+          </div>
+          <span class="release-date">2026-12-15</span>
+        </div>
+        <div class="release-body">
+          <ul><li>调整「本设备」的布局，设备码、验证码和「复制并分享」居中对齐。窗口变窄或文字放大时，操作按钮会自动换行。</li><li>输入对方设备码后，点「连接」旁的文件夹图标即可发起文件传输。设置页选项的悬停和选中效果跟随圆角。</li><li>本次 iPhone 反控仅在 Windows 客户端提供。Mac 版请下载 DMG 手动更新。</li></ul>
+        </div>
+      </article>
       <article class="release-card" id="macos-v1.8.9"><span id="macos-v1.8.9-beta.5"></span>
         <div class="release-head">
           <div class="release-title">
             <h2>YoriDesk for Mac 1.8.9</h2>
-            <span class="tag tag-latest" data-i18n="rel.latestTag">最新正式版</span>
           </div>
           <span class="release-date">2026-12-14</span>
         </div>
