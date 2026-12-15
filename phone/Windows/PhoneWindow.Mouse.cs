@@ -1,0 +1,276 @@
+using System.Runtime.InteropServices;
+using System.Windows;
+using System.Windows.Input;
+using System.Windows.Media;
+using Windows.Devices.Bluetooth;
+
+namespace YoriPhone;
+
+public partial class PhoneWindow
+{
+    readonly Recovery recovery = new();
+    PhoneMouse? mouse;
+    BluetoothLEDevice? peer;
+    LinkSnapshot? selected;
+    PhoneMouse? preparing, checking;
+    bool recovering, pressed, stalled;
+    MousePump? pump;
+    PointerMotion motion = new(100);
+    Task draining = Task.CompletedTask;
+    NativePoint? restore;
+
+    void Display(string status, string action, string hint, bool enabled, bool warning = false)
+    {
+        Dot.Fill = warning ? Brushes.SandyBrown : Brushes.Turquoise;
+        Status.Text = status;
+        MainAction.Content = action;
+        MainAction.IsEnabled = enabled;
+        Hint(hint, warning);
+    }
+
+    async void RestartClick(object sender, RoutedEventArgs e)
+    {
+        ShowOptions(false);
+        if (!Live) return;
+        ForgetTarget();
+        mouse?.Dispose();
+        mouse = null;
+        recovering = false;
+        recovery.Reset();
+        await PairAsync();
+    }
+
+    async Task PairAsync(bool retry = false)
+    {
+        if (mouse != null || !Live) return;
+        if (!retry) recovery.Reset();
+        recovering = false;
+        var link = new PhoneMouse();
+        mouse = preparing = link;
+        Display("正在投屏", "正在准备鼠标…", "正在检查电脑蓝牙及外设模式。", false);
+        try
+        {
+            await link.StartAsync().WaitAsync(TimeSpan.FromSeconds(15));
+            if (!Live || mouse != link) return;
+            preparing = null;
+            Poll(null, EventArgs.Empty);
+        }
+        catch (Exception ex)
+        {
+            link.Dispose();
+            if (link != mouse || !Live) return;
+            mouse = null;
+            recovering = retry && !recovery.Exhausted && ex is not NotSupportedException;
+            var hint = ex is InvalidOperationException or NotSupportedException ?
+                ex.Message : "蓝牙服务不可用。请检查蓝牙开关和驱动，或稍后再试。";
+            Display("正在投屏  ·  仅观看", "重试连接", hint, true, true);
+        }
+        finally { if (preparing == link) preparing = null; }
+    }
+
+    void ForgetTarget()
+    {
+        ReleaseMouse();
+        selected = null;
+        peer?.Dispose();
+        peer = null;
+    }
+
+    void Poll(object? sender, EventArgs e)
+    {
+        if (!streaming)
+        {
+            long left = Math.Max(0, (deadline - Environment.TickCount64 + 999) / 1000);
+            Countdown.Text = $"等待连接  {left / 60}:{left % 60:00}";
+            return;
+        }
+        if (!Live) return;
+        if (!HasRecentVideo)
+        {
+            ForgetTarget();
+            stalled = true;
+            Display("画面暂停", "等待画面恢复", "鼠标已释放。请检查 iPhone 上的屏幕镜像。", false, true);
+            return;
+        }
+        if (stalled && mouse == null)
+            Display("正在投屏  ·  仅观看", "连接鼠标", "画面已恢复，可以连接鼠标。", true);
+        stalled = false;
+        var link = mouse;
+        if (link == null)
+        {
+            if (recovering && recovery.Due(Environment.TickCount64)) _ = PairAsync(true);
+            return;
+        }
+        if (preparing == link) return;
+        try
+        {
+            var snapshot = link.Snapshot();
+            if (snapshot == selected && peer?.ConnectionStatus == BluetoothConnectionStatus.Connected &&
+                peer.DeviceInformation.Pairing.IsPaired)
+            {
+                if (pump == null) MainAction.IsEnabled = draining.IsCompleted;
+                return;
+            }
+            ForgetTarget();
+            switch (snapshot.State)
+            {
+                case LinkState.Multiple:
+                    Display("检测到多台设备", "已暂停控制", "请断开其他蓝牙鼠标连接，只保留正在投屏的手机。", false, true);
+                    break;
+                case LinkState.Paused:
+                    Display("手机暂停了鼠标", "等待手机恢复", "请检查手机的辅助触控。也可在「鼠标设置」中重新连接。", false, true);
+                    break;
+                case LinkState.Offline:
+                    Offline(link);
+                    break;
+                case LinkState.Waiting:
+                    Display("等待蓝牙连接", "等待手机配对",
+                        $"在 iPhone 辅助触控的「设备 → 蓝牙设备」中选择 {Environment.MachineName}，核对配对提示。", false);
+                    break;
+                case LinkState.Connected:
+                    if (checking != link)
+                    {
+                        if (MainAction.IsEnabled) Display("确认蓝牙连接", "正在检查…", "正在核对已配对的手机。", false);
+                        _ = VerifyAsync(link, snapshot);
+                    }
+                    break;
+            }
+        }
+        catch (Exception) { Offline(link); }
+    }
+
+    void Offline(PhoneMouse link)
+    {
+        if (link != mouse) return;
+        ForgetTarget();
+        mouse = null;
+        link.Dispose();
+        recovering = !recovery.Exhausted;
+        Display("蓝牙连接中断", "立即重试", recovering ?
+            "画面仍在投屏，正在尝试恢复蓝牙鼠标。" : "请检查 Windows 蓝牙开关，然后重试。", true, true);
+    }
+
+    async Task VerifyAsync(PhoneMouse link, LinkSnapshot target)
+    {
+        checking = link;
+        BluetoothLEDevice? device = null;
+        try
+        {
+            using var timeout = new CancellationTokenSource(TimeSpan.FromSeconds(5));
+            device = await BluetoothLEDevice.FromIdAsync(target.Id!).AsTask(timeout.Token);
+            if (mouse != link || !HasRecentVideo || link.Snapshot() != target) return;
+            if (device == null || device.ConnectionStatus != BluetoothConnectionStatus.Connected ||
+                !device.DeviceInformation.Pairing.IsPaired)
+            {
+                Display("等待系统确认", "等待配对", "请在 iPhone 和 Windows 上确认配对，并检查辅助触控。", false);
+                return;
+            }
+            var name = string.IsNullOrWhiteSpace(device.Name) ? "已配对的设备" : device.Name;
+            selected = target;
+            peer = device;
+            device = null;
+            recovery.Reset();
+            Display("蓝牙鼠标就绪", "控制鼠标", $"已连接「{name}」。确认是正在投屏的手机后再开始控制。", draining.IsCompleted);
+        }
+        catch (Exception)
+        {
+            if (mouse == link && HasRecentVideo)
+                Display("正在投屏  ·  仅观看", "等待蓝牙确认", "请检查 Windows 蓝牙配对通知。可在「鼠标设置」中重新连接。", false, true);
+        }
+        finally
+        {
+            device?.Dispose();
+            if (checking == link) checking = null;
+        }
+    }
+
+    // Input stays local to this foreground window. Never capture the keyboard.
+    [DllImport("user32.dll")] static extern bool SetCursorPos(int x, int y);
+    [DllImport("user32.dll")] static extern bool GetCursorPos(out NativePoint p);
+    [StructLayout(LayoutKind.Sequential)] struct NativePoint { public int X, Y; }
+
+    void CapturePhone()
+    {
+        var link = mouse;
+        if (link == null || !IsActive || Options.IsVisible || !draining.IsCompleted ||
+            !HasRecentVideo || selected is not { } target) return;
+        try
+        {
+            if (target != link.Snapshot() || peer?.ConnectionStatus != BluetoothConnectionStatus.Connected ||
+                !peer.DeviceInformation.Pairing.IsPaired) { ForgetTarget(); return; }
+            Surface.Focus();
+            if (!GetCursorPos(out var point) || !Surface.CaptureMouse()) return;
+            restore = point;
+            pressed = false;
+            motion = new((int)Speed.Value);
+            pump = new(report => link.SendAsync(target, report), () =>
+            {
+                if (mouse == link && selected == target)
+                {
+                    ForgetTarget();
+                    Display("蓝牙输入中断", "等待重新连接", "鼠标已释放。正在重新检查蓝牙连接。", false, true);
+                }
+            });
+            pump.Prime();
+            Surface.Cursor = Cursors.None;
+            Display("正在控制 iPhone", "释放鼠标  ·  Esc", "左键点按或拖动，滚轮滑动。按 Esc 或点右键退出。", true);
+            Center();
+        }
+        catch (Exception) { ReleaseMouse(); Hint("无法接管鼠标，请检查电脑蓝牙。", true); }
+    }
+
+    void ReleaseMouse()
+    {
+        var current = pump;
+        if (current == null) return;
+        pump = null;
+        draining = current.Stop();
+        pressed = false;
+        Surface.Cursor = Cursors.Arrow;
+        Surface.ReleaseMouseCapture();
+        if (IsActive && WindowState != WindowState.Minimized && restore is { } p) SetCursorPos(p.X, p.Y);
+        restore = null;
+        Display("正在投屏  ·  仅观看", "控制鼠标", "鼠标已交还电脑。点「控制鼠标」继续。", draining.IsCompleted);
+    }
+
+    void CaptureLost(object sender, MouseEventArgs e) => ReleaseMouse();
+    (int x, int y) Center(NativePoint? current = null)
+    {
+        var pos = Surface.PointToScreen(new Point(Surface.ActualWidth / 2, Surface.ActualHeight / 2));
+        int x = (int)Math.Round(pos.X), y = (int)Math.Round(pos.Y);
+        if ((current?.X != x || current?.Y != y) && !SetCursorPos(x, y)) ReleaseMouse();
+        return (x, y);
+    }
+    void MovePointer(object sender, MouseEventArgs e)
+    {
+        if (pump == null) return;
+        if (!IsActive || !GetCursorPos(out var p)) { ReleaseMouse(); return; }
+        var (x,y) = Center(p);
+        var (dx,dy) = motion.Move(p.X - x, p.Y - y);
+        if ((dx | dy) != 0) Report(dx,dy);
+    }
+    void Press(object sender, MouseButtonEventArgs e)
+    {
+        if (pump == null) return;
+        if (e.ChangedButton == MouseButton.Right) { e.Handled = true; ReleaseMouse(); return; }
+        if (e.ChangedButton == MouseButton.Left) { pressed = true; Report(); }
+    }
+    void Lift(object sender, MouseButtonEventArgs e)
+    {
+        if (pump != null && e.ChangedButton == MouseButton.Left) { pressed = false; Report(); }
+    }
+    void Wheel(object sender, MouseWheelEventArgs e)
+    {
+        if (pump == null) return;
+        int steps = motion.Wheel(e.Delta);
+        if (steps != 0) Report(wheel: steps);
+        e.Handled = true;
+    }
+
+    void Report(int dx = 0, int dy = 0, int wheel = 0)
+    {
+        if (pump == null) return;
+        if (!IsActive || !Surface.IsMouseCaptured || !HasRecentVideo ||
+            !pump.Add(pressed, dx, dy, wheel)) ReleaseMouse();
+    }
+}

@@ -2112,8 +2112,8 @@ diff --git a/flutter/lib/desktop/pages/connection_page.dart b/flutter/lib/deskto
 +          Row(children: [
 +            Icon(Icons.connected_tv_rounded, size: 18, color: theme.colorScheme.primary),
 +            const SizedBox(width: 8),
-+            Text(translate('Connect to a device'),
-+                style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700)),
++            Expanded(child: Text(translate('Connect to a device'), style: theme.textTheme.titleMedium?.copyWith(fontWeight: FontWeight.w700))),
++            const YoriPhoneButton(),
 +          ]),
 +          const SizedBox(height: 14),
 +          _buildRemoteIDTextField(context),

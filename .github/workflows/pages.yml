@@ -4,6 +4,7 @@ on:
     branches: [main]
     paths:
       - 'docs/**'
+      - 'phone/**'
       - 'web/**'
       - 'branding/ReachLink.png'
       - 'branding/ReachLink.ico'
@@ -59,6 +60,17 @@ jobs:
           cp -r docs/* _site/
           rm -rf _site/scripts
           cp -r web/dist/* _site/web-demo/
+      - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+        with:
+          global-json-file: phone/global.json
+      - name: Test and package the standalone Windows iPhone companion
+        working-directory: phone
+        run: |
+          dotnet run --project Tests -c Release
+          dotnet publish Windows -c Release -r win-x64 --self-contained true \
+            -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true \
+            -p:EnableCompressionInSingleFile=true -p:DebugType=None -p:DebugSymbols=false -o out
+          python3 package.py ../_site
       - name: Check generated site before upload
         run: python3 security/scan.py files _site
       - uses: actions/configure-pages@v5

@@ -1,0 +1,88 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>iPhone 反控体验版 · YoriDesk</title>
+  <meta name="description" content="在电脑小窗里看手机画面，用鼠标点按、拖动和滚动。iPhone 无需安装 App 或开启开发者模式。">
+  <link rel="canonical" href="https://rikuasa318.github.io/YoriDesk/iphone.html">
+  <link rel="icon" href="assets/favicon.ico">
+  <link rel="stylesheet" href="style.css?v=1.8.9-mac">
+  <link rel="stylesheet" href="mac.css?v=phone02">
+</head>
+<body data-page="iphone">
+  <header class="site-header">
+    <div class="container nav-inner">
+      <a class="brand" href="index.html">
+        <img src="assets/icon.png" alt="Yori 远程">
+        <span data-i18n="brand.name">Yori 远程</span>
+      </a>
+      <nav class="nav-links" aria-label="主导航">
+        <a href="guide.html" data-i18n="nav.guide">连接指南</a>
+        <a href="faq.html" data-i18n="nav.faq">常见问题</a>
+        <a href="releases.html" data-i18n="nav.releases">更新日志</a>
+      </nav>
+    </div>
+  </header>
+
+  <main class="mac-main">
+    <div class="mac-intro">
+      <img src="assets/icon.png" alt="" width="68" height="68">
+      <h1 data-i18n="phone.heading">用 Windows 控制 iPhone</h1>
+      <span class="mac-version" data-i18n="phone.version">独立体验版 0.2</span>
+      <p data-i18n="phone.intro">在电脑小窗里看手机画面，用鼠标点按、拖动和滚动。iPhone 无需安装 App 或开启开发者模式。</p>
+    </div>
+    <section class="mac-package" aria-labelledby="requirements">
+      <div class="mac-alert">
+        <div>
+          <h2 id="requirements" data-i18n="phone.os">Windows 10（2004 及以上）或 Windows 11 · x64</h2>
+          <p id="notice" data-i18n="phone.requires">投屏需要同一可信 Wi-Fi。鼠标控制还需电脑蓝牙支持低功耗外设模式和 HID 服务。此体验版未经代码签名，请先核对下载文件。</p>
+        </div>
+      </div>
+      <div class="mac-actions">
+        <a class="btn btn-web" aria-describedby="notice" href="@PHONE_DOWNLOAD@" download>
+          <svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12m-5-5 5 5 5-5M4 15v4a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2v-4"/></svg>
+          <span data-i18n="phone.download">下载 Windows 反控体验版</span>
+        </a>
+        <a href="#pair" data-i18n="phone.steps">查看配对步骤</a>
+      </div>
+      <details>
+        <summary><span data-i18n="phone.check">校验下载文件</span><span>ZIP · 73 MB</span></summary>
+        <p data-i18n="phone.hash">在下载目录打开 PowerShell，运行下方命令。若 SHA-256 与页面不一致，请勿运行。</p>
+        <code>Get-FileHash .\YoriDesk-iPhone-Windows-x64-v0.2-preview.zip -Algorithm SHA256</code>
+        <code>@PHONE_SHA256@</code>
+      </details>
+    </section>
+    <section class="mac-use" id="pair" style="scroll-margin-top: 80px">
+      <h2 data-i18n="phone.first">首次连接</h2>
+      <h3 data-i18n="phone.downloadStep">1. 在电脑上打开 YoriPhone.exe</h3>
+      <p data-i18n="phone.launch">先解压 ZIP，打开程序，点「鼠标设置」检查蓝牙。开启两端蓝牙后，点「下载组件并开始投屏」。首次会从 GitHub 下载并校验约 71 MiB 的投屏组件。</p>
+      <h3 data-i18n="phone.mirrorStep">2. 在 iPhone 上开始屏幕镜像</h3>
+      <p data-i18n="phone.mirror">打开控制中心的「屏幕镜像」，选择电脑小窗显示的名称，输入四位投屏码。画面出现后，点电脑上的「连接鼠标」。</p>
+      <h3 data-i18n="phone.controlStep">3. 配对蓝牙鼠标</h3>
+      <p data-i18n="phone.pair">在 iPhone 的「设置 → 辅助功能 → 触控 → 辅助触控」中开启辅助触控，再到「设备 → 蓝牙设备」选择电脑。核对手机名称后，在电脑点「控制鼠标」。</p>
+      <p data-i18n="phone.stop">按 Esc 或鼠标右键，把鼠标交还电脑。点「停止」结束投屏和控制。</p>
+      <p class="mac-scope" data-i18n="phone.scope">仅限附近已授权的手机。蓝牙不兼容时仍可投屏。暂不支持异地控制、键盘输入和音频。不同蓝牙驱动和 iPhone 机型的配对兼容性仍待实测。</p>
+      <div class="mac-links">
+        <a href="https://github.com/RIKUASA318/YoriDesk/tree/main/phone" data-i18n="phone.help">连接问题与源码</a>
+        <a href="https://github.com/RIKUASA318/YoriDesk/issues" data-i18n="mac.feedback">反馈问题</a>
+      </div>
+    </section>
+  </main>
+
+  <footer class="site-footer">
+    <div class="container">
+      <div class="footer-bottom" style="padding-top: 0;">
+        <span><span data-i18n="brand.name">Yori 远程</span> · <a href="index.html" data-i18n="common.home">返回首页</a> · <a href="releases.html" data-i18n="nav.releases">更新日志</a> · <a href="faq.html" data-i18n="nav.faq">常见问题</a> · <a href="https://github.com/RIKUASA318/YoriDesk" target="_blank" rel="noopener" data-i18n="common.githubRepo">GitHub 仓库</a></span>
+        <div class="lang-switcher" role="group" aria-label="Language">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg>
+          <button type="button" class="lang-btn" data-set-lang="zh-cn">简体中文</button>
+          <button type="button" class="lang-btn" data-set-lang="ja">日本語</button>
+          <button type="button" class="lang-btn" data-set-lang="en">English</button>
+        </div>
+      </div>
+    </div>
+  </footer>
+  <script src="i18n.js?v=phone02"></script>
+</body>
+</html>

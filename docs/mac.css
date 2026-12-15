@@ -1,4 +1,4 @@
-body[data-page="mac"] {
+body[data-page="mac"], body[data-page="iphone"] {
   background: radial-gradient(ellipse 560px 340px at 50% 105px, #ede9ff, transparent),
               linear-gradient(var(--bg-soft), #fff 80%);
 }

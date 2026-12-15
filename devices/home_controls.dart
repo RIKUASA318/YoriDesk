@@ -1,3 +1,6 @@
+import 'dart:io' show File, Platform, Process, ProcessStartMode;
+
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 
 /// Keep the device number, code and primary action on one center line, even
@@ -122,6 +125,54 @@ class YoriFileTransferButton extends StatelessWidget {
           child: const Icon(Icons.folder_open_rounded, size: 21),
         ),
       ),
+    );
+  }
+}
+
+/// Show the optional companion only when it is installed next to YoriDesk.
+/// Never resolve a program from a peer, the working directory or PATH.
+class YoriPhoneButton extends StatelessWidget {
+  const YoriPhoneButton({super.key});
+
+  static final File? _companion = _findCompanion();
+
+  static File? _findCompanion() {
+    if (kIsWeb || !Platform.isWindows) return null;
+    final root = File(Platform.resolvedExecutable).parent.uri;
+    final file = File.fromUri(root.resolve('phone/YoriPhone.exe'));
+    return file.existsSync() ? file : null;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final file = _companion;
+    if (file == null) return const SizedBox.shrink();
+    final lang = Localizations.localeOf(context).languageCode;
+    final label = lang == 'zh'
+        ? 'iPhone 反控'
+        : lang == 'ja'
+            ? 'iPhone 操作'
+            : 'Control iPhone';
+    return TextButton.icon(
+      icon: const Icon(Icons.phone_iphone_rounded, size: 17),
+      label: Text(label),
+      onPressed: () async {
+        try {
+          await Process.start(file.path, const [],
+              workingDirectory: file.parent.path,
+              mode: ProcessStartMode.detached,
+              runInShell: false);
+        } on Exception {
+          if (!context.mounted) return;
+          final message = lang == 'zh'
+              ? '无法启动 iPhone 反控，请检查组件是否完整。'
+              : lang == 'ja'
+                  ? 'iPhone 操作を起動できません。'
+                  : 'Could not start iPhone control.';
+          ScaffoldMessenger.maybeOf(context)
+              ?.showSnackBar(SnackBar(content: Text(message)));
+        }
+      },
     );
   }
 }
