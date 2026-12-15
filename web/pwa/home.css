@@ -46,7 +46,10 @@ html.app-ready {
     linear-gradient(to bottom, var(--top), var(--bg) 370px);
 }
 /* Keep native scrolling. Pinch zoom belongs to the remote canvas during a session. */
-.app-ready body.lock-home-zoom:not(.in-session):not(:has(dialog[open])) { touch-action: pan-x pan-y; }
+.app-ready body.lock-home-zoom:not(.in-session):not(:has(dialog[open])) {
+  touch-action: pan-x pan-y;
+  --device-row-action: pan-y;
+}
 .app-ready body:has(dialog[open]) { overflow: hidden; }
 .app-ready body:not(.in-session) main {
   padding: 0 var(--edge) calc(106px + var(--bottom));
@@ -689,7 +692,7 @@ html[data-look=dark] .app-sheet #account-status.success { color: #68dcca; }
 .device-row { --reveal: 0px; --tray: 142px; position: relative; overflow: hidden; }
 .app-ready:lang(en) .device-row { --tray: 158px; }
 .device-row .app-device { z-index: 1; position: relative; background: var(--surface); }
-.device-row .app-device, .device-row .app-device button { touch-action: pan-y pinch-zoom; }
+.device-row .app-device, .device-row .app-device button { touch-action: var(--device-row-action, pan-y pinch-zoom); }
 .device-row.revealed { --reveal: var(--tray); }
 .device-row .app-device { width: calc(100% - var(--reveal)); }
 .device-row:is(.revealed,.swiping) .app-device button:last-child { display: none; }

@@ -206,9 +206,10 @@ test('home tabs lift only after a hold, preview continuously and commit only on 
   assert.deepEqual(selected, ['home', 'devices', 'prefs']);
 });
 
-test('the installed home pinch guard releases the gesture handlers for sessions and other tabs', async () => {
+test('installed phone tabs block pinch while preserving scrolling, dialogs, sessions and tablet behavior', async () => {
   const { homePinchGuard } = await import('./pwa/mobile-ui.mjs');
   const doc = new EventTarget();
+  doc.documentElement = { dataset: {} };
   const classes = new Set();
   doc.body = { classList: {
     toggle: (name, on) => on ? classes.add(name) : classes.delete(name),
@@ -223,26 +224,39 @@ test('the installed home pinch guard releases the gesture handlers for sessions 
     doc.dispatchEvent(event);
     return event.defaultPrevented;
   }
-  lock(true);
-  assert.ok(classes.has('lock-home-zoom'));
-  for (const type of ['touchstart', 'touchmove']) {
-    assert.ok(!blocked(type, 1));
-    assert.ok(blocked(type, 2));
+  for (const tab of ['home', 'devices', 'prefs', 'devices']) {
+    lock(tab, false);
+    assert.ok(classes.has('lock-home-zoom'));
+    for (const type of ['touchstart', 'touchmove']) {
+      assert.ok(!blocked(type, 1));
+      assert.ok(blocked(type, 2));
+    }
+    assert.ok(blocked('gesturestart'));
+    assert.ok(blocked('gesturechange'));
   }
-  assert.ok(blocked('gesturestart'));
-  assert.ok(blocked('gesturechange'));
   dialog = true;
   assert.ok(!blocked('touchmove', 2));
   dialog = false;
   classes.add('in-session');
   assert.ok(!blocked('gesturestart'));
   classes.delete('in-session');
-  lock(false);
+  lock('devices', true);
   assert.ok(!classes.has('lock-home-zoom'));
   assert.ok(!blocked('touchmove', 2));
   assert.ok(!blocked('gesturechange'));
-  lock(true);
+  lock('prefs', false);
   assert.ok(blocked('gesturestart'));
+  classes.add('in-session');
+  lock('prefs', false);
+  assert.ok(!classes.has('lock-home-zoom'));
+  classes.delete('in-session');
+  doc.documentElement.dataset.tablet = 'true';
+  lock('home', false);
+  assert.ok(blocked('gesturestart'));
+  lock('devices', false);
+  assert.ok(!blocked('touchmove', 2));
+  lock('prefs', false);
+  assert.ok(!blocked('gesturechange'));
 });
 
 test('landscape rail avoids the right cutout with both screen and legacy iOS rotation events', () => {

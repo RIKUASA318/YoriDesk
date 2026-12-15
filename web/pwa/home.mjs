@@ -1,4 +1,4 @@
-import { mobileWord, feedback, filterDevices, swipeRows, homeTabs, connectingView, homePinchGuard, homeViewport } from './mobile-ui.mjs?v=6';
+import { mobileWord, feedback, filterDevices, swipeRows, homeTabs, connectingView, homePinchGuard, homeViewport } from './mobile-ui.mjs?v=7';
 
 // Mobile view. Account state, code validation and connections stay in control.js.
 const copy = {
@@ -404,7 +404,7 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
       maskCode();
     }
     active = tab;
-    lockHomeZoom?.(tab === 'home');
+    lockHomeZoom?.(active, busy);
     for (const item of nav.querySelectorAll('[data-tab]')) {
       const selected = item.dataset.tab === tab;
       page(item.dataset.tab).hidden = !selected;
@@ -678,7 +678,7 @@ export function mountHome({ t, lang, libraryStore, filesLabel, openFiles, instal
   function status(idle, connecting) {
     const returning = busy && !connecting;
     busy = connecting;
-    lockHomeZoom?.(active === 'home' && !busy && !document.body.classList.contains('in-session'));
+    lockHomeZoom?.(active, busy);
     const waiting = busy && !document.body.classList.contains('in-session');
     progress(waiting, lang, t, field.value);
     controls.hidden = idle || waiting;

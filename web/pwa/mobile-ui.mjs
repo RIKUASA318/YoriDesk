@@ -25,8 +25,8 @@ export function mobileWord(lang, key) {
   return words[key]?.[lang === 'zh-cn' ? 0 : lang === 'ja' ? 2 : 1];
 }
 
-// Scope the WebKit fallback to the installed app's connection page. Remove
-// the non-passive listeners before the remote canvas takes over touch input.
+// Share one WebKit guard across all installed phone tabs. Keep the tablet's
+// connection-only behavior and release the listeners before remote input.
 export function homePinchGuard(doc) {
   let listeners;
   function preventZoom(event) {
@@ -34,7 +34,9 @@ export function homePinchGuard(doc) {
     if (!event.cancelable || doc.body.classList.contains('in-session') || doc.querySelector('dialog[open]')) return;
     event.preventDefault();
   }
-  return enabled => {
+  return (tab, busy) => {
+    const enabled = !busy && !doc.body.classList.contains('in-session') &&
+      (!doc.documentElement.dataset.tablet || tab === 'home');
     if (enabled === !!listeners) return;
     doc.body.classList.toggle('lock-home-zoom', enabled);
     if (!enabled) {

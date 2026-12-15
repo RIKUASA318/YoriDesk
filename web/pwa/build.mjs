@@ -48,10 +48,10 @@ const mobile = nested
       }
     } catch {}
   </script>
-  <link rel="stylesheet" data-theme href="./home.css?v=13">
+  <link rel="stylesheet" data-theme href="./home.css?v=14">
   <link rel="stylesheet" data-handset href="./handset.css?v=6">
   <link rel="stylesheet" media="(min-width: 600px) and (min-height: 561px)" href="./tablet.css?v=2">
-  <link rel="modulepreload" data-home href="./home.mjs?v=13">
+  <link rel="modulepreload" data-home href="./home.mjs?v=14">
   <script type="module"`);
 writeFileSync(dir + '/index.html', mobile);
 writeFileSync(dir + '/app.webmanifest', JSON.stringify({
