@@ -67,6 +67,7 @@ body[data-page="mac"], body[data-page="iphone"] {
   user-select: all;
 }
 .mac-use { padding: 0 clamp(4px, 2vw, 26px); }
+.mac-use + .mac-use { margin-top: 32px; border-top: 1px solid var(--border); padding-top: 26px; }
 .mac-use h2 { font-size: 1.35rem; }
 .mac-use h3 { margin-top: 20px; font-size: 1rem; }
 .mac-use .mac-scope {

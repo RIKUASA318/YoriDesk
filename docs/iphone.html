@@ -3,12 +3,12 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Windows 客户端 · iPhone 反控 · YoriDesk</title>
-  <meta name="description" content="在电脑小窗里看手机画面，用鼠标点按、拖动和滚动。iPhone 无需安装 App 或开启开发者模式。">
+  <title>Windows 客户端 · 手机反控 · YoriDesk</title>
+  <meta name="description" content="在电脑小窗里查看手机画面，用鼠标点击、拖动、滚动。打开「开始协助 → 手机反控」，选择手机和连接方式。">
   <link rel="canonical" href="https://rikuasa318.github.io/YoriDesk/iphone.html">
   <link rel="icon" href="assets/favicon.ico">
   <link rel="stylesheet" href="style.css?v=1.8.9-mac">
-  <link rel="stylesheet" href="mac.css?v=phone02">
+  <link rel="stylesheet" href="mac.css?v=phone03">
 </head>
 <body data-page="iphone">
   <header class="site-header">
@@ -28,26 +28,36 @@
   <main class="mac-main">
     <div class="mac-intro">
       <img src="assets/icon.png" alt="" width="68" height="68">
-      <h1 data-i18n="phone.heading">用 Windows 控制 iPhone</h1>
-      <span class="mac-version" data-i18n="phone.version">Windows 客户端内置 · 1.9.0 起</span>
-      <p data-i18n="phone.intro">在电脑小窗里看手机画面，用鼠标点按、拖动和滚动。iPhone 无需安装 App 或开启开发者模式。</p>
+      <h1 data-i18n="phone.heading">用 Windows 控制手机</h1>
+      <span class="mac-version" data-i18n="phone.version">安卓从 1.9.1 起支持 · iPhone 从 1.9.0 起支持</span>
+      <p data-i18n="phone.intro">在电脑小窗里查看手机画面，用鼠标点击、拖动、滚动。打开「开始协助 → 手机反控」，选择手机和连接方式。</p>
     </div>
     <section class="mac-package" aria-labelledby="requirements">
       <div class="mac-alert">
         <div>
           <h2 id="requirements" data-i18n="phone.os">Windows 10（2004 及以上）或 Windows 11 · x64</h2>
-          <p id="notice" data-i18n="phone.requires">无线投屏需要同一可信局域网。键鼠控制需要电脑蓝牙支持低功耗外设模式和 HID 服务。</p>
+          <p id="notice" data-i18n="phone.requires">安卓用 USB 数据线传送画面和键鼠操作。iPhone 无线投屏需要同一可信局域网，键鼠控制需要电脑蓝牙支持低功耗外设模式和 HID 服务。</p>
         </div>
       </div>
       <div class="mac-actions">
         <a class="btn btn-web" href="https://github.com/RIKUASA318/YoriDesk/releases/latest/download/YoriDesk-Setup.exe" data-i18n="hero.download">Windows 下载</a>
-        <a href="#pair" data-i18n="phone.steps">查看配对步骤</a>
+        <a href="#android" data-i18n="phone.androidLink">安卓 USB 连接</a>
+        <a href="#pair" data-i18n="phone.steps">iPhone 配对</a>
       </div>
     </section>
+    <section class="mac-use" id="android" style="scroll-margin-top: 80px">
+      <h2 data-i18n="phone.androidTitle">安卓 USB 连接</h2>
+      <h3 data-i18n="phone.androidCable">1. 连接一台安卓手机</h3>
+      <p data-i18n="phone.androidPrep">解锁手机，用 USB 数据线连接电脑。在手机「开发者选项」中开启「USB 调试」，无需蓝牙。调试授权的权限比投屏更广，只允许你信任的电脑连接。</p>
+      <h3 data-i18n="phone.androidAuth">2. 选择「安卓 USB」并确认授权</h3>
+      <p data-i18n="phone.androidDetect">点「下载组件并检测手机」。首次会从 GitHub 下载并校验约 11 MiB 的 scrcpy 组件。在手机上确认允许这台电脑调试，核对小窗中的机型和序列号末四位，再点「开始投屏」。</p>
+      <h3 data-i18n="phone.androidStop">3. 操作与断开</h3>
+      <p data-i18n="phone.androidOptions">默认可用键鼠操作。投屏前可选「仅观看」或「播放声音」。声音需要 Android 11 或更新版本。部分机型需单独允许 USB 模拟输入。关闭投屏小窗即可断开。用完后可在手机上关闭 USB 调试并撤销调试授权。</p>
+    </section>
     <section class="mac-use" id="pair" style="scroll-margin-top: 80px">
-      <h2 data-i18n="phone.first">首次连接</h2>
-      <h3 data-i18n="phone.downloadStep">1. 在 YoriDesk 里打开「iPhone 反控」</h3>
-      <p data-i18n="phone.launch">在 Windows 客户端的「开始协助」页，点「连接伙伴设备」右侧的「iPhone 反控」。在小窗里点「设置」检查蓝牙。打开两端蓝牙后，点「下载组件并开始投屏」。首次会从 GitHub 下载并校验约 71 MiB 的投屏组件。</p>
+      <h2 data-i18n="phone.first">iPhone 无线连接</h2>
+      <h3 data-i18n="phone.downloadStep">1. 选择「iPhone 无线」</h3>
+      <p data-i18n="phone.launch">iPhone 无需安装 App 或开启开发者模式。在小窗里点「设置」检查蓝牙。打开两端蓝牙后，点「下载组件并开始投屏」。首次会从 GitHub 下载并校验约 71 MiB 的投屏组件。</p>
       <h3 data-i18n="phone.mirrorStep">2. 在 iPhone 上开始屏幕镜像</h3>
       <p data-i18n="phone.mirror">打开控制中心的「屏幕镜像」，选择电脑小窗显示的名称，输入四位投屏码。画面出现后，点电脑上的「连接鼠标」。</p>
       <h3 data-i18n="phone.controlStep">3. 配对蓝牙鼠标</h3>
@@ -74,6 +84,6 @@
       </div>
     </div>
   </footer>
-  <script src="i18n.js?v=1.9.1"></script>
+  <script src="i18n.js?v=1.9.1-phone"></script>
 </body>
 </html>
