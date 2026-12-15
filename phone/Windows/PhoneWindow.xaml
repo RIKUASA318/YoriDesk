@@ -271,7 +271,7 @@
        <Slider x:Name="ScaleY" Minimum="50" Maximum="150" Value="100" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="纵向灵敏度"/>
        <Button Content="重置校准" Click="CenterScale" Margin="0,6,0,14" FontSize="12" Padding="5"/>
        <CheckBox x:Name="AutoMouse"><TextBlock Text="投屏后准备蓝牙鼠标" TextWrapping="Wrap"/></CheckBox>
-       <TextBlock Style="{StaticResource Hint}" Text="自动等待已配对的手机连接。首次控制要核对手机，之后可点画面确认同一台手机。" Margin="0,8,0,0"/>
+       <TextBlock Style="{StaticResource Hint}" Text="等待已配对的手机回连。仅在本机记住上次确认的手机，开启「移入画面自动控制」后可点画面确认同一台手机。" Margin="0,8,0,0"/>
       </StackPanel>
      </Border>
      <TextBlock Style="{StaticResource Hint}" Margin="2,14,2,18" Text="只在小窗处于前台时控制。左键点按或拖动，滚轮滚动。按 Esc 或点右键将鼠标交还电脑。"/>

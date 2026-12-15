@@ -172,18 +172,29 @@ internal sealed class PointerGlide(double x, double y)
 {
     double lastX = x, lastY = y, restX, restY;
 
+    public static bool AllowsEntry(LinkSnapshot? selected, LinkSnapshot? confirmed,
+        string? previous, bool clicked, bool blocked)
+    {
+        if (selected is not { State: LinkState.Connected, Id.Length: > 0 } target) return false;
+        if (confirmed == target) return clicked || !blocked;
+        return clicked && confirmed == null && PhoneIdentity.Matches(previous, target);
+    }
+
     public static bool Contains(double x, double y, double width, double height,
         int pixelsWide, int pixelsHigh, double header, double footer)
     {
         if (width <= 0 || height <= 0 || pixelsWide <= 0 || pixelsHigh <= 0) return false;
         double scale = Math.Min(width / pixelsWide, height / pixelsHigh);
-        double left = (width - pixelsWide * scale) / 2, top = (height - pixelsHigh * scale) / 2;
+        double left = Math.Max(0, width - pixelsWide * scale) / 2;
+        double top = Math.Max(0, height - pixelsHigh * scale) / 2;
         return x >= left && x < width - left &&
                y >= Math.Max(top, header) && y < height - Math.Max(top, footer);
     }
 
-    public (int X,int Y) Move(double nextX, double nextY)
+    public (int X,int Y)? Move(double nextX, double nextY, bool inside, bool dragging)
     {
+        // A swipe may cross the edge. Hold capture until the button comes up.
+        if (!inside && !dragging) return null;
         restX += nextX - lastX;
         restY += nextY - lastY;
         lastX = nextX;

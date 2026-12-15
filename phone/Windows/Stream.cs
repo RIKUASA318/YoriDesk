@@ -1,5 +1,9 @@
 using System.Globalization;
 using System.IO;
+using System.Runtime.CompilerServices;
+using System.Runtime.InteropServices;
+using System.Runtime.Intrinsics;
+using System.Runtime.Intrinsics.X86;
 using System.Text;
 
 namespace YoriPhone;
@@ -60,6 +64,11 @@ internal sealed class PhoneVideo(Stream source)
         if (planes.Length == 0 || (line != "FRAME" && !line.StartsWith("FRAME ", StringComparison.Ordinal)))
             throw new InvalidDataException("未收到有效画面");
         source.ReadExactly(planes);
+        if (Sse41.IsSupported && Width % 4 == 0)
+        {
+            ConvertBlocks();
+            return;
+        }
         int width = Width, size = width * Height;
         var dst = Pixels;
         for (int y = 0; y < Height; y++)
@@ -81,6 +90,48 @@ internal sealed class PhoneVideo(Stream source)
             }
         }
     }
+
+    // I420 shares chroma across two rows. Convert a 4 x 2 block at a time,
+    // using the same BT.709 coefficients and rounding as the scalar path.
+    void ConvertBlocks()
+    {
+        int size = Width * Height, stride = Width / 4;
+        var y = MemoryMarshal.Cast<byte, uint>(planes.AsSpan(0, size));
+        var u = MemoryMarshal.Cast<byte, ushort>(planes.AsSpan(size, size / 4));
+        var v = MemoryMarshal.Cast<byte, ushort>(planes.AsSpan(size + size / 4));
+        var dst = MemoryMarshal.Cast<byte, Vector128<int>>(Pixels);
+        for (int row = 0, c = 0; row < dst.Length; row += stride * 2)
+        {
+            for (int i = row; i < row + stride; i++, c++)
+            {
+                var cb = Chroma(u[c]);
+                var cr = Chroma(v[c]);
+                var red = cr * 459;
+                var green = cb * -55 - cr * 136;
+                var blue = cb * 541;
+                dst[i] = Bgra(y[i], red, green, blue);
+                dst[i + stride] = Bgra(y[i + stride], red, green, blue);
+            }
+        }
+    }
+
+    static Vector128<int> Chroma(ushort packed)
+    {
+        var pair = Vector128.CreateScalar(packed).AsByte();
+        return Sse41.ConvertToVector128Int32(Sse2.UnpackLow(pair, pair)) - Vector128.Create(128);
+    }
+
+    [MethodImpl(MethodImplOptions.AggressiveInlining)]
+    static Vector128<int> Bgra(uint packed, Vector128<int> red, Vector128<int> green, Vector128<int> blue)
+    {
+        var luma = Sse41.ConvertToVector128Int32(Vector128.CreateScalar(packed).AsByte());
+        var value = (luma - Vector128.Create(16)) * 298 + Vector128.Create(128);
+        static Vector128<int> Channel(Vector128<int> x) =>
+            Vector128.Min(Vector128.Max(x >> 8, Vector128<int>.Zero), Vector128.Create(255));
+        return Vector128.Create(unchecked((int)0xff000000)) | (Channel(value + red) << 16) |
+            (Channel(value + green) << 8) | Channel(value + blue);
+    }
+
     static byte Clip(int color) => (byte)Math.Clamp(color >> 8, 0, 255);
 }
 

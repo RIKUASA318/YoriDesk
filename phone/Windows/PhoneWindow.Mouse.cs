@@ -28,9 +28,10 @@ public partial class PhoneWindow
         point.X, point.Y, Surface.ActualWidth, Surface.ActualHeight, screen.PixelWidth, screen.PixelHeight,
         Header.IsVisible ? Header.ActualHeight : 0, Footer.IsVisible ? Footer.ActualHeight : 0);
 
-    bool CanEnter => !second && !selecting && IsActive && HasRecentVideo &&
+    bool CanEnter(bool clicked) => !second && !selecting && IsActive && HasRecentVideo &&
         !Tools.IsVisible && !Options.IsVisible && Glide.IsChecked == true &&
-        draining.IsCompleted && selected != null && pump == null;
+        draining.IsCompleted && pump == null &&
+        PointerGlide.AllowsEntry(selected, confirmed, prefs.LastPhone, clicked, blockHover);
 
     void LeaveVideo()
     {
@@ -238,9 +239,11 @@ public partial class PhoneWindow
             PeerName.Text = $"蓝牙设备  ·  {name}";
             PeerName.Visibility = Visibility.Visible;
             bool known = PhoneIdentity.Matches(prefs.LastPhone, target);
-            Display("蓝牙鼠标就绪", known ? "控制鼠标" : "确认并控制",
-                known ? "上次确认的手机已连接。核对名称后，点画面即可接管。" :
-                "核对上方手机与投屏一致后再确认。下次会记住这台手机。", draining.IsCompleted);
+            var guide = known
+                ? Glide.IsChecked == true ? "上次确认的手机已连接。核对名称后，点画面即可接管。" :
+                    "上次确认的手机已连接。核对名称后，点「控制鼠标」。"
+                : "核对上方手机与投屏一致后再确认。操作时看手机圆形指针，按 Esc 退出。";
+            Display("蓝牙鼠标就绪", known ? "控制鼠标" : "确认并控制", guide, draining.IsCompleted);
         }
         catch (Exception)
         {
@@ -356,7 +359,7 @@ public partial class PhoneWindow
         Point pos = e.GetPosition(Surface);
         if (pump == null)
         {
-            if (CanEnter && !blockHover && selected == confirmed && InsideVideo(pos) &&
+            if (CanEnter(clicked:false) && InsideVideo(pos) &&
                 e.LeftButton == MouseButtonState.Released && e.RightButton == MouseButtonState.Released &&
                 e.MiddleButton == MouseButtonState.Released && Keyboard.Modifiers == ModifierKeys.None)
                 CapturePhone(enteredAt:pos);
@@ -366,8 +369,9 @@ public partial class PhoneWindow
         int dx,dy;
         if (glide != null)
         {
-            if (!pressed && !InsideVideo(pos)) { LeaveVideo(); return; }
-            (dx,dy) = glide.Move(pos.X,pos.Y);
+            var delta = glide.Move(pos.X, pos.Y, InsideVideo(pos), pressed);
+            if (delta == null) { LeaveVideo(); return; }
+            (dx,dy) = delta.Value;
         }
         else
         {
@@ -395,8 +399,7 @@ public partial class PhoneWindow
             if (e.ChangedButton == MouseButton.Left && HasRecentVideo)
             {
                 ShowBars();
-                if (CanEnter && InsideVideo(pos) && selected is { } target &&
-                    (confirmed == target || PhoneIdentity.Matches(prefs.LastPhone, target)))
+                if (CanEnter(clicked:true) && InsideVideo(pos))
                 {
                     // Consume the confirmation click. Never tap a phone app as a side effect.
                     e.Handled = true;

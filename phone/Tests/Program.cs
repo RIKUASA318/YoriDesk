@@ -46,6 +46,30 @@ Reject<InvalidDataException>("YUV4MPEG2 W2 H2 C444\n"u8.ToArray(), "wrong format
 Reject<InvalidDataException>(new byte[513], "unbounded header");
 Reject<EndOfStreamException>("YUV4MPEG2 W2 H2\nFRAME\nabc"u8.ToArray(), "disconnect in frame");
 
+// Cover both the four-pixel SIMD path and scalar fallback, including saturated colors.
+foreach (int w in new[] { 8, 10 })
+{
+    const int h = 6;
+    using var color = new MemoryStream();
+    color.Write(Encoding.ASCII.GetBytes($"YUV4MPEG2 W{w} H{h} C420jpeg\nFRAME\n"));
+    int size = w*h;
+    var data = new byte[size*3/2];
+    new Random(5472).NextBytes(data);
+    color.Write(data);
+    color.Position = 0;
+    var frame = new PhoneVideo(color);
+    frame.ReadFrame();
+    var expected = new List<byte>();
+    static byte Channel(int n) => (byte)Math.Clamp(n >> 8, 0, 255);
+    for (int i = 0; i < size; i++)
+    {
+        int j = size + (i/w/2)*(w/2) + i%w/2;
+        int y = 298*(data[i]-16)+128, u = data[j]-128, v = data[j+size/4]-128;
+        expected.AddRange([Channel(y+541*u), Channel(y-55*u-136*v), Channel(y+459*v), 255]);
+    }
+    Check(frame.Pixels.SequenceEqual(expected), "BT.709 color and 2x2 chroma sharing");
+}
+
 // Stress the normal decoder with fine horizontal detail in both orientations.
 foreach (var (w,h) in new[] { (1920,1080), (1080,1920) })
 {
@@ -148,9 +172,22 @@ Check(PointerGlide.Contains(151,301,400,600,300,600,40,90) &&
 Check(PointerGlide.Contains(0,50,600,400,600,300,0,0) &&
     !PointerGlide.Contains(590,350,600,400,600,300,0,0) &&
     !PointerGlide.Contains(10,10,0,0,600,300,0,0),"rotated video and teardown");
+Check(!PointerGlide.AllowsEntry(binding, null, null, true, false) &&
+    !PointerGlide.AllowsEntry(binding, null, savedId, false, false) &&
+    PointerGlide.AllowsEntry(binding, null, savedId, true, false), "explicit confirmation on a new session");
+Check(PointerGlide.AllowsEntry(binding, binding, savedId, false, false) &&
+    !PointerGlide.AllowsEntry(binding, binding, savedId, false, true) &&
+    PointerGlide.AllowsEntry(binding, binding, savedId, true, true), "hover, Escape and explicit resume");
+Check(!PointerGlide.AllowsEntry(null, null, savedId, false, false) &&
+    !PointerGlide.AllowsEntry(binding with { Epoch = 4 }, binding, savedId, false, false) &&
+    !PointerGlide.AllowsEntry(binding with { Id = "other" }, null, savedId, true, false) &&
+    !PointerGlide.AllowsEntry(new(LinkState.Multiple), null, savedId, true, false), "no capture on link changes");
 var travel = new PointerGlide(100,250);
-Check(travel.Move(100,250)==(0,0) && travel.Move(100.5,249.5)==(0,0) &&
-    travel.Move(101,249)==(1,-1) && travel.Move(101,90)==(0,-159),"smooth entry and upward movement at fractional DPI");
+Check(travel.Move(100,250,true,false)==(0,0) && travel.Move(100.5,249.5,true,false)==(0,0) &&
+    travel.Move(101,249,true,false)==(1,-1) && travel.Move(101,90,true,false)==(0,-159),"smooth entry and upward movement at fractional DPI");
+Check(travel.Move(101,-10,false,true)==(0,-100) && travel.Move(101,-12,false,false)==null,
+    "swipe past edge until button release");
+Check(new PointerGlide(100,10).Move(100,-10,false,false)==null,"leave without sending more input");
 Check(binding != LinkSnapshot.Inspect(1,true,false,"first",3), "same phone resubscribed");
 Check(binding != LinkSnapshot.Inspect(1,true,false,"second",2), "changed phone");
 Check(LinkSnapshot.Inspect(2,true,false,"first",2).State == LinkState.Multiple, "second subscriber");
