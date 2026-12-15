@@ -327,10 +327,12 @@ public partial class PhoneWindow : Window
         if (!CheckButton.IsEnabled) return;
         CheckButton.IsEnabled = false;
         OpenRadio.Visibility = Visibility.Collapsed;
+        NetworkState.Visibility = Visibility.Collapsed;
         RadioState.Text = "正在检测蓝牙外设模式…";
         try
         {
             NetworkState.Text = await Task.Run(NetworkInfo);
+            NetworkState.Visibility = Visibility.Visible;
             await PhoneMouse.CheckAsync().WaitAsync(TimeSpan.FromSeconds(6));
             RadioState.Text = selected is { } target && mouse != null ?
                 "蓝牙鼠标已配对并订阅。" + (mouse.KeyboardReady(target) ? "键盘已订阅。" : "键盘未订阅。") :

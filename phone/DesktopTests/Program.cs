@@ -84,7 +84,11 @@ static class Program
             Snapshot(window,"05-mini-settings");
             var settings = Get<ScrollViewer>("OptionsScroll");
             var bar = (ScrollBar)settings.Template.FindName("PART_VerticalScrollBar",settings);
-            Check(bar.IsVisible && bar.ActualWidth == 12 && bar.Template.FindName("PART_Track",bar) is Track,
+            var track = (Track)bar.Template.FindName("PART_Track",bar);
+            var grip = (Border)track.Thumb.Template.FindName("Grip",track.Thumb);
+            Check(bar.IsVisible && bar.ActualWidth >= 12 && grip.ActualWidth == 4 &&
+                track.DecreaseRepeatButton.Command == ScrollBar.PageUpCommand &&
+                track.IncreaseRepeatButton.Command == ScrollBar.PageDownCommand,
                 "compact vertical track keeps the thumb and page commands");
             var keys = Get<ListBox>("Hotkey");
             keys.SelectedIndex = 4;

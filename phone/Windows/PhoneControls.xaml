@@ -45,7 +45,7 @@
  <Style TargetType="ScrollBar">
   <Style.Triggers>
    <Trigger Property="Orientation" Value="Vertical">
-    <Setter Property="Width" Value="12"/>
+    <Setter Property="MinWidth" Value="12"/>
     <Setter Property="Template">
      <Setter.Value>
       <ControlTemplate TargetType="ScrollBar">
@@ -58,7 +58,7 @@
           <Thumb.Template>
            <ControlTemplate TargetType="Thumb">
             <Border Background="Transparent">
-             <Border x:Name="Grip" Margin="4,0" CornerRadius="3" Background="#605E7B"/>
+             <Border x:Name="Grip" Width="4" HorizontalAlignment="Center" CornerRadius="3" Background="#605E7B"/>
             </Border>
             <ControlTemplate.Triggers>
              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Grip" Property="Background" Value="#9893BC"/></Trigger>
