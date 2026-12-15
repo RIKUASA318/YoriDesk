@@ -10,7 +10,8 @@
 | --- | --- |
 | Windows 10 / 11 x64 | 安装客户端。在「设置 → 关于」检查更新。 |
 | Apple Silicon Mac | [查看系统要求和校验值](https://rikuasa318.github.io/YoriDesk/mac.html)。Mac 版仅做本机签名，未经 Apple 公证，系统可能阻止打开。 |
-| Windows 1.9.0 起可反控附近的 iPhone | [在 Windows 客户端内打开反控和配对](https://rikuasa318.github.io/YoriDesk/iphone.html)。无线投屏需同一局域网，键鼠需支持外设模式的蓝牙，iPhone 无需开启开发者模式。[1.9.1 小窗与 USB 说明](phone/README.md)。 |
+| Windows 控制附近的安卓手机 | 在「开始协助 → 手机反控」选择「安卓 USB」。用数据线连接，在手机上确认 USB 调试授权。无需蓝牙。[查看步骤](https://rikuasa318.github.io/YoriDesk/iphone.html#android) |
+| Windows 控制附近的 iPhone | 选择「iPhone 无线」或「iPhone USB」。无线投屏需同一局域网，键鼠需支持外设模式的蓝牙。iPhone 无需开启开发者模式。[查看配对步骤](https://rikuasa318.github.io/YoriDesk/iphone.html#pair) |
 | 手机、平板或电脑浏览器 | [打开网页控制](https://rikuasa318.github.io/YoriDesk/web-demo/)。手机和平板可[添加到主屏幕](https://rikuasa318.github.io/YoriDesk/web-demo/mobile/#install)，支持触摸、触控板和双指缩放。 |
 
 ## 第一次连接
@@ -27,4 +28,4 @@
 
 YoriDesk 基于 [RustDesk](https://github.com/rustdesk/rustdesk) 开发，按 [GNU AGPL v3](LICENCE) 发布。仓库保留定制模块和补丁，由构建流程拉取指定的上游版本。
 
-[代码结构与 Windows 构建](ci/README.md) · [Mac 构建与验证](macos/README.md) · [Windows 内置 iPhone 反控](phone/README.md) · [网页控制端](web/README.md) · [安全检查](security/README.md) · [Windows 更新日志](https://rikuasa318.github.io/YoriDesk/releases.html#windows) · [Mac 更新日志](https://rikuasa318.github.io/YoriDesk/releases.html#macos)
+[代码结构与 Windows 构建](ci/README.md) · [Mac 构建与验证](macos/README.md) · [Windows 手机反控](phone/README.md) · [网页控制端](web/README.md) · [安全检查](security/README.md) · [Windows 更新日志](https://rikuasa318.github.io/YoriDesk/releases.html#windows) · [Mac 更新日志](https://rikuasa318.github.io/YoriDesk/releases.html#macos)
