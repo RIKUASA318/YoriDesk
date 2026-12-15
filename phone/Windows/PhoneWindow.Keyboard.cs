@@ -6,6 +6,7 @@ namespace YoriPhone;
 public partial class PhoneWindow
 {
     KeyPump? keyboard;
+    bool typing;
     readonly HashSet<byte> held = new();
     bool CanSend => IsActive && HasRecentVideo && Surface.IsMouseCaptured &&
         Surface.IsKeyboardFocusWithin && pump != null && !Options.IsVisible;
@@ -63,6 +64,7 @@ public partial class PhoneWindow
         if (key is Key.LWin or Key.RWin || mods.HasFlag(ModifierKeys.Windows) ||
             (mods.HasFlag(ModifierKeys.Alt) && key is Key.Tab or Key.F4)) return;
         e.Handled = true;
+        if (typing) return;
         if (e.IsDown && mods == ModifierKeys.Control && (key is >= Key.D1 and <= Key.D3 || key == Key.Space))
         {
             if (!e.IsRepeat && !keyboard.Tap(KeyboardReport.Shortcut(key == Key.Space ? 4 : key-Key.D0)))

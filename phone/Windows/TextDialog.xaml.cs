@@ -25,7 +25,7 @@ public partial class TextDialog : Window
 
     void CopyText(object sender,RoutedEventArgs e)
     {
-        if (Value.Length == 0) return;
+        if (Value.Length == 0) { Note.Text = "请先输入或粘贴文字。"; Editor.Focus(); return; }
         try { Clipboard.SetText(Value); Note.Text = "已复制到 Windows 剪贴板。"; }
         catch (Exception) { Note.Text = "剪贴板暂时不可用。"; }
     }
@@ -42,7 +42,7 @@ public partial class TextDialog : Window
     void MakeCode(object sender,RoutedEventArgs e)
     {
         if (Code.IsVisible) { Edit(); return; }
-        if (Value.Length == 0) return;
+        if (Value.Length == 0) { Note.Text = "请先输入或粘贴文字。"; Editor.Focus(); return; }
         try
         {
             if (System.Text.Encoding.UTF8.GetByteCount(Value) > 1200)
@@ -59,6 +59,7 @@ public partial class TextDialog : Window
             Code.Source = image;
             Editor.Visibility = Visibility.Collapsed;
             Code.Visibility = Visibility.Visible;
+            QrButton.Content = "返回文字";
             Note.Text = "用 iPhone 相机扫码。点二维码返回文字。";
         }
         catch (Exception) { Note.Text = "生成失败，请缩短文字后重试。"; }
@@ -68,6 +69,7 @@ public partial class TextDialog : Window
     {
         Code.Visibility = Visibility.Collapsed;
         Code.Source = null;
+        QrButton.Content = "二维码";
         Editor.Visibility = Visibility.Visible;
         Editor.Focus();
         Note.Text = "二维码仅在本机生成，关闭后清除。";
@@ -97,6 +99,8 @@ public partial class PhoneWindow
             CapturePhone();
             var writer = keyboard;
             if (writer == null) { ReleaseMouse(); Hint("请检查键盘连接。",true); return; }
+            typing = true;
+            Hint("正在输入文字，按 Esc 或点右键停止。");
             foreach (char c in dialog.Value)
             {
                 if (!CanSend || keyboard != writer || session != original || confirmed != target ||

@@ -35,7 +35,12 @@ public partial class PhoneWindow : Window
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 28);
         PcName.Text = Environment.MachineName;
         poll.Tick += Poll;
-        StateChanged += (_, _) => ReleaseMouse();
+        StateChanged += (_, _) =>
+        {
+            ReleaseMouse();
+            if (fitPending && !fullscreen && WindowState == WindowState.Normal)
+                Dispatcher.InvokeAsync(RestoreVideoLayout, DispatcherPriority.Loaded);
+        };
         SizeChanged += (_, _) => ReleaseMouse();
         LocationChanged += (_, _) => ReleaseMouse();
         Reset("");
@@ -43,7 +48,9 @@ public partial class PhoneWindow : Window
 
     void Reset(string reason)
     {
-        stalled = false;
+        stalled = fitPending = false;
+        Status.ToolTip = null;
+        Status.FontSize = 13;
         using var runtime = new Runtime();
         var available = usb ? File.Exists(UsbFiles.Cache) : runtime.Available;
         Header.Visibility = Footer.Visibility = Visibility.Visible;
@@ -98,8 +105,7 @@ public partial class PhoneWindow : Window
         if (!HasRecentVideo) return;
         if (pump != null) { ReleaseMouse(); return; }
         if (mouse == null) { await PairAsync(); return; }
-        confirmed = selected;
-        CapturePhone();
+        CapturePhone(confirmTarget:true);
     }
 
     async Task StartAsync()
@@ -248,7 +254,9 @@ public partial class PhoneWindow : Window
             MinHeight = 210;
             screen = new(frame.Width, frame.Height, 96, 96, PixelFormats.Bgr32, null);
             Video.Source = screen;
-            if (WindowState == WindowState.Normal) FitVideo((double)frame.Width / frame.Height);
+            fitPending = fullscreen || WindowState != WindowState.Normal;
+            if (!fitPending) FitVideo((double)frame.Width / frame.Height);
+            UpdateLiveLayout();
         }
         lastFrame = frame.Received;
         screen.WritePixels(new Int32Rect(0, 0, frame.Width, frame.Height), frame.Pixels, frame.Width * 4, 0);

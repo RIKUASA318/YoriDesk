@@ -13,7 +13,8 @@ public partial class PhoneWindow
     readonly DispatcherTimer hide = new() { Interval = TimeSpan.FromSeconds(2.6) };
     Preferences prefs = new();
     PhoneWindow? extra;
-    bool usb, fullscreen;
+    bool usb, fullscreen, fitPending;
+    string liveStatus = "";
     WindowState beforeFull;
 
     void InitLayout()
@@ -38,6 +39,18 @@ public partial class PhoneWindow
         AutoHide.IsChecked = prefs.AutoHide;
         Hotkey.SelectedIndex = prefs.Toggle - 6;
         Pin.IsChecked = Topmost = prefs.Pin;
+        Layout.SizeChanged += (_,_) => UpdateLiveLayout();
+        Tools.IsVisibleChanged += (_,_) =>
+        {
+            ToolsButton.Content = Tools.IsVisible ? "收起" : "工具";
+            if (Tools.IsVisible) ToolScroll.ScrollToHome();
+            SyncOverlays();
+        };
+        Options.IsVisibleChanged += (_,_) =>
+        {
+            if (Options.IsVisible) OptionsScroll.ScrollToHome();
+            SyncOverlays();
+        };
         hide.Tick += (_,_) =>
         {
             if (Tools.IsVisible || Options.IsVisible || selecting ||
@@ -73,9 +86,53 @@ public partial class PhoneWindow
         Reset("");
     }
 
+    void SyncOverlays()
+    {
+        bool open = Tools.IsVisible || Options.IsVisible;
+        // Keep covered controls out of keyboard navigation as well as mouse hit testing.
+        Footer.IsEnabled = RecordFlag.IsEnabled = !open;
+        Footer.Opacity = RecordFlag.Opacity = open ? 0 : 1;
+        Setup.IsEnabled = !Options.IsVisible;
+    }
+
+    void UpdateLiveLayout()
+    {
+        if (screen == null) return;
+        bool compact = Layout.ActualWidth < 295;
+        Status.Text = compact ? liveStatus switch
+        {
+            "正在投屏  ·  仅观看" => "仅观看",
+            "检测到多台设备" => "多台设备",
+            "手机暂停了鼠标" => "鼠标暂停",
+            "蓝牙鼠标就绪" => "鼠标就绪",
+            _ => liveStatus
+        } : liveStatus;
+        Status.ToolTip = liveStatus;
+        Status.FontSize = compact ? 12 : 13;
+        bool wide = Layout.ActualWidth >= 505;
+        PresetColumn.Width = wide ? new GridLength(158) : new GridLength(1,GridUnitType.Star);
+        Grid.SetColumnSpan(Sizes,wide ? 1 : 2);
+        Grid.SetColumn(Actions,wide ? 1 : 0);
+        Grid.SetColumnSpan(Actions,wide ? 1 : 2);
+        Grid.SetRow(Actions,wide ? 0 : 1);
+        Actions.Margin = wide ? new Thickness(6,0,0,0) : new Thickness(0,8,0,0);
+        SizeGrid.Columns = wide ? 2 : 3;
+        ActionGrid.Columns = wide ? 4 : 2;
+        var media = $"{(usb ? "USB" : "无线")}  ·  {screen.PixelWidth} × {screen.PixelHeight}  ·  F11 全屏";
+        VideoInfo.Text = media + (wide ? "  ·  " : "\n") + "Ctrl + 滚轮缩放，Ctrl + 0 还原";
+    }
+
+    void RestoreVideoLayout()
+    {
+        if (!fitPending || !Live || fullscreen || WindowState != WindowState.Normal || screen == null) return;
+        fitPending = false;
+        UpdateLayout();
+        FitVideo((double)screen.PixelWidth / screen.PixelHeight);
+    }
+
     void RememberLayout()
     {
-        if (!streaming || screen == null || fullscreen || WindowState != WindowState.Normal) return;
+        if (fitPending || !streaming || screen == null || fullscreen || WindowState != WindowState.Normal) return;
         WindowBox box = new(Left,Top,Width,Height);
         if (screen.PixelWidth > screen.PixelHeight) prefs = prefs with { Landscape = box };
         else prefs = prefs with { Portrait = box };
@@ -105,6 +162,8 @@ public partial class PhoneWindow
         ReleaseMouse();
         if (fullscreen) FullScreen();
         WindowState = WindowState.Normal;
+        fitPending = false;
+        UpdateLayout();
         prefs = prefs with { Size = Math.Clamp(size,240,430) };
         FitVideo((double)screen.PixelWidth/screen.PixelHeight, prefs.Size);
         RememberLayout();
@@ -119,6 +178,7 @@ public partial class PhoneWindow
         {
             RememberLayout();
             beforeFull = WindowState;
+            fullscreen = true;
             WindowState = WindowState.Normal;
             WindowStyle = WindowStyle.None;
             ResizeMode = ResizeMode.NoResize;
@@ -130,8 +190,9 @@ public partial class PhoneWindow
             ResizeMode = ResizeMode.CanResize;
             WindowStyle = WindowStyle.SingleBorderWindow;
             WindowState = beforeFull;
+            fullscreen = false;
+            RestoreVideoLayout();
         }
-        fullscreen = !fullscreen;
         Full.Content = fullscreen ? "退出全屏" : "全屏";
         ShowBars();
     }
@@ -152,14 +213,17 @@ public partial class PhoneWindow
         if (Live && Keyboard.Modifiers == ModifierKeys.Control && !Options.IsVisible && !selecting)
         {
             e.Handled = true;
-            SetSize(prefs.Size + 20*Math.Sign(e.Delta));
+            double shortEdge = Math.Min(Video.ActualWidth,Video.ActualHeight);
+            int current = WindowState == WindowState.Normal && shortEdge > 0 ?
+                (int)Math.Round(shortEdge) : prefs.Size;
+            SetSize(current + 20*Math.Sign(e.Delta));
         }
     }
     void ToggleTools(object sender,RoutedEventArgs e)
     {
         ReleaseMouse();
         ShowOptions(false);
-        VideoInfo.Text = $"{(usb ? "USB" : "无线")}  ·  {screen?.PixelWidth} × {screen?.PixelHeight}  ·  F11 全屏\nCtrl + 滚轮缩放，Ctrl + 0 还原";
+        UpdateLiveLayout();
         Tools.Visibility = Tools.IsVisible ? Visibility.Collapsed : Visibility.Visible;
         ShowBars();
     }

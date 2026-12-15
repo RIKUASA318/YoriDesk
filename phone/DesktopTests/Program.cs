@@ -78,8 +78,13 @@ static class Program
             window.UpdateLayout();
             Check(!Get<Border>("Tools").IsVisible && window.Width<350,"mini view");
             Snapshot(window,"05-mini");
+            Check(Get<TextBlock>("Status").Text=="仅观看" && Get<TextBlock>("Status").ActualWidth >= 36,"compact status fits");
+            Click("OptionsButton");
+            Snapshot(window,"05-mini-settings");
+            Click("OptionsButton");
             Click("ToolsButton");
             Snapshot(window,"06-mini-tools");
+            Check(!Get<Border>("Footer").IsEnabled,"tool overlay prevents click-through");
             Click("ToolsButton");
             Call("SelectText",window,new RoutedEventArgs());
             Check(Get<Canvas>("Selection").IsVisible,"selection appears");
@@ -88,11 +93,27 @@ static class Program
             Snapshot(window,"07-landscape");
             Click("ToolsButton");
             Snapshot(window,"08-landscape-tools");
+            var menu = Get<ScrollViewer>("ToolScroll");
+            Check(menu.ScrollableHeight < 1,"landscape presets and actions fit without scrolling");
             Click("ToolsButton");
             Call("FullScreen");
             Check(window.WindowStyle==WindowStyle.None,"full screen");
+            Frame(360,780);
             Call("FullScreen");
-            Check(window.WindowStyle!=WindowStyle.None,"leave full screen");
+            window.UpdateLayout();
+            Check(window.WindowStyle!=WindowStyle.None && window.Width < window.Height,"restore portrait after fullscreen rotation");
+            var recording = type.GetField("recording",Private)!;
+            var clip = Path.Combine(temp.FullName,"interrupted.avi");
+            recording.SetValue(window,Activator.CreateInstance(recording.FieldType,clip,360,780,Environment.TickCount64));
+            Frame(360,780);
+            type.GetField("lastFrame",Private)!.SetValue(window,Environment.TickCount64-9000);
+            Call("Poll",window,EventArgs.Empty);
+            Check(recording.GetValue(window)==null && new FileInfo(clip).Length>256 &&
+                !Get<Button>("MainAction").IsEnabled && Get<TextBlock>("Status").Text=="画面暂停",
+                "stalled video finalizes recording and suspends input");
+            Frame(360,780);
+            Call("Poll",window,EventArgs.Empty);
+            Check(Get<Button>("MainAction").IsEnabled && Get<Border>("Footer").IsEnabled,"resume video");
             Call("Another",window,new RoutedEventArgs());
             var other = (PhoneWindow)type.GetField("extra",Private)!.GetValue(window)!;
             Check(!((CheckBox)other.FindName("UseKeys")).IsEnabled &&
@@ -105,6 +126,10 @@ static class Program
             typeof(TextDialog).GetMethod("MakeCode",Private)!.Invoke(dialog,new object[]{dialog,new RoutedEventArgs()});
             Check(((Image)dialog.FindName("Code")).Source!=null,"offline Unicode QR code");
             Snapshot(dialog,"10-text");
+            ((Button)dialog.FindName("QrButton")).RaiseEvent(new RoutedEventArgs(Button.ClickEvent));
+            Check(((Image)dialog.FindName("Code")).Source==null &&
+                ((TextBox)dialog.FindName("Editor")).Text=="你好 YoriDesk","QR returns to original text");
+            Snapshot(dialog,"11-editor");
             dialog.Close();
         }
         finally
