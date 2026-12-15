@@ -228,7 +228,15 @@ html.app-ready {
 .handset .qpanel .qstats { font-size: 13px; }
 .app-ready .handset .phone-sheet .side-drawer { height: auto; max-height: none; }
 .app-ready .handset .phone-sheet .drawer-pane textarea { height: 98px; flex: auto; }
-.app-ready .handset .phone-head { padding-block: 0 6px; }
+.app-ready .handset .phone-head { padding-block: 0 6px; font-size: 17px; }
+.app-ready .handset .phone-head strong { margin-left: 0; }
+.app-ready .handset .phone-head .phone-icon { border-radius: 12px; }
+.app-ready .handset .phone-head #phone-dismiss { margin-right: -8px; }
+.app-ready .handset .phone-head .phone-icon svg { width: 20px; height: 20px; }
+.app-ready .handset .phone-main .phone-peer-details { padding-left: 0; }
+.app-ready .handset .phone-content { scrollbar-width: thin; scrollbar-color: #676380 transparent; }
+.app-ready .handset .phone-sheet button:focus-visible { outline: 2px solid #c4b1ff; outline-offset: -2px; }
+.app-ready .handset .phone-head .phone-icon:active { background-color: #493990; }
 .app-ready .handset .session-bar .phone-actions .phone-icon { height: 52px; width: 54px; font-size: 11px; }
 .handset .session-bar .phone-actions .phone-icon svg { width: 23px; height: 23px; }
 .app-ready .handset .session-bar.floating {
@@ -273,5 +281,7 @@ html.app-ready {
   .handset .phone-type[data-tab="0"] { padding: 6px 12px 10px; }
 }
 @media (any-hover: hover) {
+  .app-ready .handset .phone-head .phone-icon:hover,
+  .app-ready .handset .phone-main .tb-btn:not(.active,:disabled):hover,
   .handset .phone-actions button:hover, .handset .phone-peer-details:hover { background: #ffffff12; border-radius: 12px; }
 }

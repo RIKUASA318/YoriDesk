@@ -3,6 +3,21 @@ import assert from 'node:assert/strict';
 import { beginLogin, queryLogin, endLogin, needsPublicLogin } from './account.mjs';
 import { connectionError } from './connection-errors.mjs';
 import { formatDeviceId, pastedDeviceId } from './device.mjs';
+import { fitDesktopMenu } from './session-bars.mjs';
+
+test('desktop menus clear wrapped toolbar rows and stay reachable in a short window', () => {
+  const props = {};
+  const menu = {
+    parentElement: { getBoundingClientRect: () => ({ left: 710, bottom: 42 }) },
+    closest: () => ({ getBoundingClientRect: () => ({ bottom: 104 }) }),
+    offsetWidth: 412,
+    style: { setProperty: (name, value) => { props[name] = value; } },
+  };
+  fitDesktopMenu(menu, { innerWidth: 820, innerHeight: 386 });
+  assert.deepEqual(props, { '--menu-left': '-310px', '--menu-gap': '70px', '--menu-height': '266px' });
+  fitDesktopMenu(menu, { innerWidth: 1200, innerHeight: 180 });
+  assert.deepEqual(props, { '--menu-left': '0px', '--menu-gap': '26px', '--menu-height': '104px' });
+});
 
 test('IDs match the native client, including older 10-digit machines', () => {
   assert.equal(formatDeviceId('123456789'), '123 456 789');

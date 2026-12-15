@@ -6,7 +6,7 @@ import {
   connectWs,
 } from 'ferry-core';
 import { connectRouted } from './rtc-route.mjs';
-import { actionsText } from './handset-labels.mjs';
+import { sessionText, icon } from './session-ui.mjs';
 import {
   childPath,
   downloadBuffer,
@@ -29,6 +29,7 @@ const translations = {
     cancel: '取消',
     up: '上一级',
     refresh: '刷新',
+    oversize: '超出上限',
     limit: '单个文件下载上限 64 MB',
     exists: '已存在同名文件，请先重命名。',
     failed: '传输失败，请重试。',
@@ -51,6 +52,7 @@ const translations = {
     cancel: 'キャンセル',
     up: '上へ',
     refresh: '更新',
+    oversize: '上限超過',
     limit: 'ダウンロードは 1 件 64 MB まで',
     exists: '同名のファイルがあります。名前を変更してください。',
     failed: '転送できませんでした。',
@@ -73,6 +75,7 @@ const translations = {
     cancel: 'Cancel',
     up: 'Up',
     refresh: 'Refresh',
+    oversize: 'Over limit',
     limit: 'Download limit of 64 MB per file',
     exists: 'Name already in use. Rename the file first.',
     failed: 'Transfer failed. Try again.',
@@ -106,11 +109,12 @@ export function openTransfer({
   peerId, lang, t, formatDeviceId, resolveConnection, formatErrorMessage, access, myId, loadCode, publicRoute, relayOnly,
 }) {
   const text = translations[lang] || translations.en;
-  const labels = actionsText[lang] || actionsText.en;
+  const labels = sessionText(lang);
   const dialog = element('dialog', '', 'handset-files');
   dialog.setAttribute('aria-label', labels.files);
   const head = element('header');
-  const exit = button('×', close);
+  const exit = button('', close);
+  exit.innerHTML = icon('close');
   exit.setAttribute('aria-label', text.close);
   head.append(element('strong', labels.files), element('small', formatDeviceId(peerId)), exit);
   const login = element('form');
@@ -130,7 +134,9 @@ export function openTransfer({
   const picker = element('input');
   picker.type = 'file';
   picker.hidden = true;
-  const up = button('↑', () => browse(path.slice(0, -1)));
+  const up = button('', () => browse(path.slice(0, -1)));
+  up.innerHTML = icon('parent');
+  up.title = text.up;
   up.setAttribute('aria-label', text.up);
   const upload = button(text.upload, () => picker.click(), 'primary');
   tools.append(
@@ -143,6 +149,7 @@ export function openTransfer({
   browser.append(locationLabel, tools, list);
   browser.hidden = true;
   const progress = element('progress');
+  progress.setAttribute('aria-label', labels.files);
   progress.hidden = true;
   const cancel = button(text.cancel, () => {
     cancel.disabled = true;
@@ -324,10 +331,20 @@ export function openTransfer({
         const folder = entry.entryType === FileType.Dir;
         const target = childPath(dir.path, entry.name);
         const row = button('', () => (folder ? browse([...path, target]) : download(entry, target)));
-        row.append(
-          element('span', entry.name),
-          element('small', folder ? '›' : bytes(Number(entry.size)) + ' ↓'),
-        );
+        // Only trusted glyphs are markup. A remote filename is always text.
+        row.insertAdjacentHTML('afterbegin', icon(folder ? 'folder' : 'document'));
+        const name = element('span', entry.name);
+        name.dir = 'auto';
+        row.append(name);
+        const size = Number(entry.size);
+        if (!folder) row.append(element('small', bytes(size)));
+        if (!folder && size > downloadLimit) {
+          row.disabled = true;
+          row.title = text.limit;
+          row.append(element('small', text.oversize, 'transfer-limit'));
+        } else {
+          row.insertAdjacentHTML('beforeend', icon(folder ? 'next' : 'download'));
+        }
         list.append(row);
       }
       list.scrollTop = 0;

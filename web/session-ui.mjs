@@ -41,6 +41,10 @@ const paths = {
 
   desktop: 'M4 4h16q2 0 2 2v10H2V6q0-2 2-2ZM8 20h8m-4-4v4',
   tasks: 'M3 4h13v11H3zM8 18v2h13V9h-2',
+  folder: 'M3 7q0-2 2-2h5l2 2h7q2 0 2 2v8q0 2-2 2H5q-2 0-2-2zM3 10h18',
+  document: 'M6 3h8l5 5v13H5V3h1zm8 0v6h5M9 13h6m-6 4h4',
+  download: 'M12 3v12m-5-5 5 5 5-5M4 16v4h16v-4',
+  parent: 'M6 10l6-6 6 6M12 4v16',
   files: 'M3 6h7l2 2h9v12H3ZM7 13h10m-3-3 3 3-3 3',
   view: 'M2 12q10-16 20 0-10 16-20 0ZM15 12a3 3 0 1 1-6 0 3 3 0 1 1 6 0',
   power: 'M12 2v10M6 5a9 9 0 1 0 12 0',

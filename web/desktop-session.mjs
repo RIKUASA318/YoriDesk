@@ -26,13 +26,16 @@ function button(cls, label, glyph) {
 export function mountDesktopSession(run, { lang, t, setDrawer, openFiles, toast, send, applyQuality, setColor }) {
   const stage = get('session-stage');
   const screen = get('screen');
+  const drawerClose = get('drawer-close');
+  const originalClose = drawerClose.textContent;
+  drawerClose.innerHTML = icon('close');
   const bar = stage.querySelector('.session-bar');
   const peer = bar.querySelector('.session-left');
   const text = sessionText(lang);
   const lifetime = new AbortController();
   const { signal } = lifetime;
   const on = (node, type, fn) => node.addEventListener(type, fn, { signal });
-  const restore = [];
+  const restore = [() => { drawerClose.textContent = originalClose; }];
   const panels = new Map();
   const focusScreen = () => run.canvas.focus({ preventScroll: true });
   stage.classList.add('desktop-session');
@@ -139,6 +142,7 @@ export function mountDesktopSession(run, { lang, t, setDrawer, openFiles, toast,
     if (view === 'quality') quality.show(true);
     if (menu === toolsMenu) {
       title.textContent = titles[view];
+      menu.setAttribute('aria-label', title.textContent);
       back.hidden = view === 'tools';
       modes.hidden = grid.hidden = view !== 'tools';
       actions.show(view);

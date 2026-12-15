@@ -1,10 +1,16 @@
 // Measure against the actual toolbar row. The button can wrap after a resize,
 // a language change or a longer latency reading.
-export function fitDesktopMenu(menu) {
+export function fitDesktopMenu(menu, viewport = window) {
   const anchor = menu.parentElement.getBoundingClientRect();
-  const shift = Math.min(0, window.innerWidth - 8 - anchor.left - menu.offsetWidth);
-  menu.style.setProperty('--menu-left', Math.max(8 - anchor.left, shift) + 'px');
-  menu.style.setProperty('--menu-height', Math.max(0, window.innerHeight - anchor.bottom - 14) + 'px');
+  const gap = 8;
+  const bar = menu.closest('.session-bar').getBoundingClientRect();
+  // Clear all rows when possible. Reserve room for the heading and one control.
+  const minPanel = 104;
+  const top = Math.min(bar.bottom + gap, Math.max(anchor.bottom, viewport.innerHeight - gap - minPanel));
+  const shift = Math.min(0, viewport.innerWidth - gap - anchor.left - menu.offsetWidth);
+  menu.style.setProperty('--menu-left', Math.max(gap - anchor.left, shift) + 'px');
+  menu.style.setProperty('--menu-gap', top - anchor.bottom + 'px');
+  menu.style.setProperty('--menu-height', Math.max(0, viewport.innerHeight - top - gap) + 'px');
 }
 
 export function desktopBar(stage) {

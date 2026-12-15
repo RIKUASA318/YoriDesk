@@ -11,23 +11,36 @@
 .phone-options button span { flex: 1; }
 .phone-options button small { display: block; margin-top: 3px; font-size: 12px; color: #bdbcd1; }
 .phone-options p { color: #c9c8df; margin: 1px 6px 6px; font-size: 13px; line-height: 1.55; }
-.phone-options [role=switch] i { width: 43px; height: 26px; padding: 3px; background: #56556b; border-radius: 14px; }
+.phone-options [role=switch] i { flex: none; width: 43px; height: 26px; padding: 3px; background: #56556b; border-radius: 14px; }
 .phone-options [role=switch] i::before { content: ''; display: block; width: 20px; height: 20px; background: white; border-radius: 50%; }
 .phone-options [aria-checked=true] i { background: #6850db; }
 .phone-options [aria-checked=true] i::before { transform: translateX(17px); }
+.desktop-session :is(.drawer-pane,textarea), .handset-files, .transfer-list {
+  scrollbar-width: thin; scrollbar-color: #676380 transparent;
+}
+@media (prefers-reduced-motion: no-preference) {
+  .phone-options [role=switch] i::before { transition: transform 140ms ease-out; }
+  .phone-options [role=switch] i, .desktop-session .menu-icon, .desktop-session .tool-tile,
+  .handset-files button { transition: background-color 120ms ease-out, color 120ms ease-out; }
+}
 /* One transfer dialog for device details and an ongoing desktop session. */
 .handset-files {
   color-scheme: dark; margin: auto; border: 1px solid #ffffff1c; border-radius: 22px;
   color: #f4f3ff; background: #201f33; box-shadow: 0 12px 45px #0005;
-  padding: 12px 18px 18px; width: min(440px, 100% - 28px);
+  padding: 0 18px 16px; width: min(440px, 100% - 28px);
   top: var(--visible-top,0px);
   bottom: calc(100dvh - var(--visible-height,100dvh) - var(--visible-top,0px));
   max-height: calc(var(--visible-height,100dvh) - env(safe-area-inset-top,0px) - env(safe-area-inset-bottom,0px) - 20px);
-  overflow: auto; overscroll-behavior: contain;
+  overflow: auto; overscroll-behavior: contain; scroll-padding-top: 64px;
 }
 .handset-files::backdrop { background: #0807199e; }
-.handset-files :is(header,.transfer-tools,.transfer-list button) { display: flex; gap: 10px; align-items: center; }
-.handset-files header { margin-bottom: 10px; }
+.handset-files :where(header,.transfer-tools) { display: flex; gap: 10px; align-items: center; }
+.handset-files header {
+  position: sticky; top: 0; z-index: 1; padding: 8px 0;
+  background: #201f33; border-bottom: 1px solid #ffffff14; margin-bottom: 12px;
+}
+.handset-files header small { font-variant-numeric: tabular-nums; }
+.handset-files svg { width: 18px; height: 18px; flex: none; }
 .handset-files header strong { font-size: 18px; margin-right: auto; }
 .handset-files small, .handset-files p { font-size: 13px; color: #c6c4dd; overflow-wrap: anywhere; }
 .handset-files p { line-height: 1.55; margin: 10px 0; }
@@ -37,19 +50,43 @@
   font: inherit; cursor: pointer; color: inherit; background: #ffffff0d;
   border: 0; border-radius: 12px; padding: 0 12px; min-height: 44px;
 }
-.handset-files header button { font-size: 22px; background: transparent; width: 44px; margin-right: -8px; }
+.handset-files header button { color: #c5c1db; background: transparent; width: 44px; flex: none; padding: 0; margin-right: -10px; }
 .handset-files :is(input,form button,progress) { width: 100%; }
-.handset-files input { font-size: 16px; margin-bottom: 14px; background: #12111f; }
+.handset-files input { cursor: text; font-size: 16px; margin-bottom: 14px; background: #12111f; }
 .handset-files .primary { background: #6046ce; color: #fff; }
-.handset-files :disabled { opacity: .45; }
+.handset-files :disabled { opacity: .45; cursor: default; }
+.handset-files :is(button,a,input):focus-visible { outline: 2px solid #c4b1ff; outline-offset: -2px; }
+.handset-files > p[role=status] { margin-bottom: 0; }
+.handset-files > :is(a,button) { margin-top: 10px; }
+.handset-files progress { display: block; accent-color: #a28bff; margin: 10px 0; }
 .transfer-tools { margin-block: 12px; font-size: 14px; }
 .transfer-tools button { min-width: 44px; }
 .transfer-tools .primary { flex: 1; }
 .transfer-list { max-height: 40dvh; overflow: auto; border-radius: 14px; }
-.transfer-list button { width: 100%; justify-content: space-between; text-align: left; border-radius: 0; border-bottom: 1px solid #ffffff0e; }
+.handset-files .transfer-list button {
+  display: grid; grid-template-columns: 18px minmax(0,1fr) auto auto; gap: 10px; width: 100%; padding-block: 8px;
+  text-align: start; line-height: 1.4; border-radius: 0; border-bottom: 1px solid #ffffff0e;
+}
+.transfer-list button:last-child { border-bottom: none; }
+.transfer-list button > svg:first-child { color: #b8a9ff; }
+.transfer-list button > :last-child { grid-column: 4; color: #c9c2eb; }
 .transfer-list span { overflow-wrap: anywhere; font-size: 14px; }
-.transfer-list small { flex: none; }
-.handset-files :is(button, a):active { background: #493990; }
+.handset-files .transfer-list small { font-size: 12px; font-variant-numeric: tabular-nums; }
+.handset-files .transfer-list button:disabled { color: #c2bfd6; opacity: 1; }
+.handset-files .transfer-list .transfer-limit { font-size: 12px; color: #ffcb93; }
+.handset-files :is(button,a):active:not(:disabled) { background-color: #493990; }
+@media (max-width: 420px) {
+  .handset-files { padding-inline: 14px; }
+  .handset-files header { gap: 6px; }
+  .handset-files header strong { font-size: 16px; }
+  .handset-files .transfer-tools { gap: 6px; }
+  .handset-files .transfer-tools button { padding-inline: 8px; }
+  .handset-files .transfer-list button { grid-template-columns: 18px minmax(0,1fr) auto; row-gap: 2px; }
+  .transfer-list button > svg:first-child { grid-row: 1 / span 2; }
+  .transfer-list button > :last-child { grid-column: 3; grid-row: 1 / span 2; }
+  .transfer-list button > small:not(:last-child) { grid-row: 2; grid-column: 2; }
+  .transfer-list span:nth-last-child(2) { grid-row: 1 / span 2; }
+}
 
 /* Stream quality. Keep equal hit areas and the same panel height when
    toggling between target presets and the slider. */
@@ -108,10 +145,11 @@
 @media (any-hover: hover) {
   .qpanel button:not([aria-pressed=true],[aria-disabled=true],:disabled):hover,
   .phone-options button:not(:disabled):hover,
-  .handset-files button:not(:disabled):hover { background-color: #ffffff17; }
+  .handset-files button:not(.primary,:disabled):hover { background-color: #ffffff17; }
+  .handset-files .primary:not(:disabled):hover { background-color: #755cdf; }
 }
 @media (min-width: 600px) {
-  .handset-files { width: min(560px, 100% - 40px); padding: 16px 22px 22px; }
+  .handset-files { width: min(560px, 100% - 40px); padding: 0 20px 18px; }
   .handset-files .transfer-list { max-height: min(52dvh, 520px); }
-  .handset-files .transfer-list button { justify-content: space-between; gap: 20px; }
+  .handset-files .transfer-list button { column-gap: 12px; }
 }
