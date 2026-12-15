@@ -135,7 +135,8 @@ Source links""")
     def test_release_template_links_to_source_outside_changelog(self):
         template = Template((sync.DOCS_DIR.parent / "ci/release.md.tmpl").read_text(encoding="utf-8"))
         sources = (sync.DOCS_DIR / "source.html").read_text(encoding="utf-8")
-        for version, tag in [("1.8.8", "preview-099"), ("1.8.9", "preview-105"), ("1.9.0", "preview-114")]:
+        for version, tag in [("1.8.8", "preview-099"), ("1.8.9", "preview-105"), ("1.9.0", "preview-114"),
+                             ("1.9.1", "preview-118")]:
             body = template.substitute(version=version, tag=tag, windows_notes="Win", mac_notes="Mac")
             self.assertEqual(body.count("<details>"), 2)
             self.assertIn(f"/source.html#v{version}", body.split("## 更新日志")[0])
