@@ -12,8 +12,12 @@ internal readonly record struct Preparation(string Text, int Percent = -1);
 internal sealed class Runtime : IDisposable
 {
     public const string Archive = "Mirract-UxPlay-v1.8.5-win-x64.zip";
-    const string Digest = "046be28e504fc431f38b45bfd4906e3962beafb24e5da53e0cc0f7b9fc90dd2f";
-    const long Length = 74118439;
+    const string UxDigest = "046be28e504fc431f38b45bfd4906e3962beafb24e5da53e0cc0f7b9fc90dd2f";
+    internal const string AndroidFolder = "scrcpy-win64-v5.1";
+    internal const string AndroidArchive = AndroidFolder + ".zip";
+    const string AndroidDigest = "c605b06a5875f54dcceecc499dcee0eca0e3102ecfacf738660c12dbcbdc78d4";
+    readonly long length;
+    readonly string digest, url, fileName;
     const string Url = "https://github.com/RayrenSX/iPhoneMirror/releases/download/v1.8.5/" + Archive;
     public static readonly string Storage = Path.Combine(Environment.GetFolderPath(
         Environment.SpecialFolder.LocalApplicationData), "YoriDesk", "Phone");
@@ -22,14 +26,19 @@ internal sealed class Runtime : IDisposable
     bool ownsRoot;
 
     public Runtime(bool second = false) : this(Storage, AppContext.BaseDirectory,second) { }
-    internal Runtime(string storage, string offline, bool second = false)
+    internal Runtime(string storage, string offline, bool second = false, bool android = false)
     {
+        fileName = android ? AndroidArchive : Archive;
+        length = android ? 11573911 : 74118439;
+        digest = android ? AndroidDigest : UxDigest;
+        url = android ? "https://github.com/Genymobile/scrcpy/releases/download/v5.1/" + AndroidArchive : Url;
         this.storage = storage;
-        local = Path.Combine(offline, Archive);
-        cache = Path.Combine(storage, Archive);
-        root = Path.Combine(storage, second ? "receiver-1.8.5.extra" : "receiver-1.8.5.run");
-        leasePath = Path.Combine(storage, second ? "receiver.extra.lock" : "receiver.lock");
+        local = Path.Combine(offline, fileName);
+        cache = Path.Combine(storage, fileName);
+        root = Path.Combine(storage, android ? AndroidFolder + ".run" : second ? "receiver-1.8.5.extra" : "receiver-1.8.5.run");
+        leasePath = Path.Combine(storage, android ? "android.lock" : second ? "receiver.extra.lock" : "receiver.lock");
     }
+    public static Runtime Android() => new(Storage, AppContext.BaseDirectory, android: true);
     public bool Available => File.Exists(cache) || File.Exists(local);
 
     public async Task<string> PrepareAsync(bool mayDownload, CancellationToken cancel,
@@ -61,12 +70,12 @@ internal sealed class Runtime : IDisposable
             progress?.Report(new("正在校验投屏组件…"));
             using (var zip = File.OpenRead(path))
             {
-                if (zip.Length != Length || !Digest.Equals(Convert.ToHexString(
+                if (zip.Length != length || !digest.Equals(Convert.ToHexString(
                     await SHA256.HashDataAsync(zip, cancel)), StringComparison.OrdinalIgnoreCase))
                 {
                     if (download) throw new InvalidDataException("下载文件不完整，请重试。");
                     if (path == local) throw new InvalidDataException(
-                        $"客户端组件目录中的 {Archive} 校验失败。请移走这个 ZIP 后重试。");
+                        $"客户端组件目录中的 {fileName} 校验失败。请移走这个 ZIP 后重试。");
                     zip.Dispose();
                     File.Delete(cache);
                     throw new InvalidDataException("本机的组件缓存已损坏，已清除。请重新下载。");
@@ -80,7 +89,7 @@ internal sealed class Runtime : IDisposable
                     Directory.Delete(root, true);
                 }
                 Directory.CreateDirectory(root);
-                File.WriteAllText(Path.Combine(root, ".yoriphone"), Digest);
+                File.WriteAllText(Path.Combine(root, ".yoriphone"), digest);
                 ownsRoot = true;
                 zip.Position = 0;
                 using var files = new ZipArchive(zip, ZipArchiveMode.Read, leaveOpen: true);
@@ -109,21 +118,21 @@ internal sealed class Runtime : IDisposable
         finally { if (File.Exists(temp)) File.Delete(temp); }
     }
 
-    static async Task DownloadAsync(string temp, CancellationToken cancel, IProgress<Preparation>? progress)
+    async Task DownloadAsync(string temp, CancellationToken cancel, IProgress<Preparation>? progress)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(cancel);
         timeout.CancelAfter(TimeSpan.FromMinutes(4));
         using var client = new HttpClient();
         client.DefaultRequestHeaders.UserAgent.ParseAdd("YoriPhone/0.2");
-        await using var input = await client.GetStreamAsync(Url, timeout.Token);
+        await using var input = await client.GetStreamAsync(url, timeout.Token);
         await using var output = new FileStream(temp, FileMode.CreateNew, FileAccess.Write, FileShare.None);
         var buf = new byte[81920];
         int n, last = -1;
         while ((n = await input.ReadAsync(buf, timeout.Token)) > 0)
         {
-            if (output.Length + n > Length) throw new InvalidDataException("下载文件大小异常，已停止。");
+            if (output.Length + n > length) throw new InvalidDataException("下载文件大小异常，已停止。");
             await output.WriteAsync(buf.AsMemory(0, n), timeout.Token);
-            int percent = (int)(output.Length * 100 / Length);
+            int percent = (int)(output.Length * 100 / length);
             if (percent != last) progress?.Report(new("正在下载投屏组件", percent));
             last = percent;
         }

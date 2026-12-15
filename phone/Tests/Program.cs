@@ -271,6 +271,61 @@ try
 
     var local = Directory.CreateDirectory(Path.Combine(scratch.FullName, "offline")).FullName;
     var storage = Directory.CreateDirectory(Path.Combine(scratch.FullName, "data")).FullName;
+    const string androidList = "List of devices attached\r\nADB12345\tdevice product:test model:Pixel_8 transport_id:2\r\n";
+    var android = AndroidDevice.Read(androidList, out _)!;
+    Check(android == new AndroidDevice("ADB12345","Pixel 8  ·  2345"),"Android device name and serial suffix");
+    Check(AndroidDevice.Read("ABC\tunauthorized transport_id:3",out var auth) == null &&
+        auth.Contains("允许"),"Android authorization required");
+    Check(AndroidDevice.Read("ABC\toffline",out _) == null,"offline phone not selected");
+    Check(AndroidDevice.Read("192.168.1.1:5555 device\nemulator-5554 device\nadb-123._adb-tls-connect._tcp device\n--tcpip device",out _) == null,
+        "ignore wireless devices, emulators and invalid serials");
+    try { AndroidDevice.Read(androidList+"DEF unauthorized",out _); throw new Exception("ambiguous Android"); }
+    catch (InvalidDataException) { Check(true,"ask for one phone if two are connected"); }
+    var view = AndroidUsb.Mirror(storage,31452,android,true,false,true,360);
+    Check(view.ArgumentList.Contains("--no-control") && view.ArgumentList.Contains("--no-audio") &&
+        view.ArgumentList.Contains("--always-on-top") && view.ArgumentList.Contains("--no-clipboard-autosync") &&
+        view.ArgumentList.Contains("--serial=ADB12345") && !view.UseShellExecute,"Android isolated viewing");
+    var control = AndroidUsb.Mirror(storage,31452,android,false,true,false,360);
+    Check(!control.ArgumentList.Contains("--no-control") && !control.ArgumentList.Contains("--no-audio") &&
+        control.Environment["ADB_SERVER_SOCKET"]=="tcp:127.0.0.1:31452" && control.ArgumentList.Contains("--window-width=360") &&
+        control.Environment["ADB"]==Path.Combine(storage,"adb.exe"),"Android local mouse and keyboard session");
+    var androidZip = Path.Combine(storage,Runtime.AndroidArchive);
+    File.WriteAllText(androidZip,"invalid");
+    using (var invalid = new Runtime(storage,local,android:true))
+    {
+        try { await invalid.PrepareAsync(false,CancellationToken.None); throw new Exception("bad Android package"); }
+        catch (InvalidDataException) { Check(!File.Exists(androidZip),"reject damaged Android archive"); }
+    }
+    if (args.Contains("--check-android"))
+    {
+        File.Copy(args[Array.IndexOf(args,"--check-android")+1],androidZip);
+        using var verified = new Runtime(storage,local,android:true);
+        var root = await verified.PrepareAsync(false,CancellationToken.None);
+        var bin = Path.Combine(root,Runtime.AndroidFolder);
+        Check(new[]{"adb.exe","scrcpy.exe","scrcpy-server","LICENSE.txt"}.All(f=>File.Exists(Path.Combine(bin,f))),
+            "pinned Android package includes both programs, server and license");
+        if (OperatingSystem.IsWindows() && args.Contains("--isolated-runner"))
+        {
+            // No phone on the disposable Windows runner. Exercise the real private daemon, client and CLI.
+            using var usbProbe = new AndroidUsb(root);
+            var indicator = new TaskCompletionSource<string>(TaskCreationOptions.RunContinuationsAsynchronously);
+            using var cancelProbe = new CancellationTokenSource(TimeSpan.FromSeconds(24));
+            var detect = usbProbe.DetectAsync(s=>indicator.TrySetResult(s),cancelProbe.Token);
+            if (await Task.WhenAny(detect,indicator.Task) == detect) throw new Exception("Unexpected device: " + (await detect).Name);
+            Check((await indicator.Task).Contains("数据线"),"Android USB discovery with the verified adb executable");
+            cancelProbe.Cancel();
+            try { await detect; throw new Exception("Detection should cancel"); }
+            catch (OperationCanceledException) { Check(true,"cancel Android USB discovery"); }
+            var info = AndroidUsb.Mirror(bin,usbProbe.Port,android,true,false,true,360);
+            info.RedirectStandardError = info.RedirectStandardOutput = true;
+            using var process = System.Diagnostics.Process.Start(info)!;
+            var stderr = process.StandardError.ReadToEndAsync();
+            var stdout = process.StandardOutput.ReadToEndAsync();
+            await process.WaitForExitAsync().WaitAsync(TimeSpan.FromSeconds(20));
+            string diagnostic = await stderr + await stdout;
+            Check(process.ExitCode!=0 && diagnostic.Contains("Could not find any ADB device"),"scrcpy accepted the flags and found no authorized phone: "+diagnostic);
+        }
+    }
     var cache = Path.Combine(storage, Runtime.Archive);
     var offline = Path.Combine(local, Runtime.Archive);
     async Task RejectRuntime(string name)

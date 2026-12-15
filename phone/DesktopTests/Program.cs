@@ -66,7 +66,14 @@ static class Program
             Click("Cable");
             Snapshot(window,"02-usb");
             Check(Get<TextBlock>("Intro").Text.Contains("USB"),"USB instructions");
+            Click("AndroidTab");
+            Snapshot(window,"02-android");
+            Check(Get<TextBlock>("Heading").Text.Contains("安卓") && !Get<Button>("OptionsButton").IsVisible &&
+                Get<CheckBox>("AndroidViewOnly").IsVisible && Get<Button>("MainAction").Content.ToString()!.Contains("检测"),
+                "Android USB access and mode controls");
             Click("Wireless");
+            Check(Get<Button>("OptionsButton").IsVisible && !Get<CheckBox>("AndroidViewOnly").IsVisible,
+                "restore iPhone options after Android");
             Check(!Get<TextBlock>("Intro").Text.Contains("USB"),"Wi-Fi instructions");
             type.GetField("session",Private)!.SetValue(window,session);
             Frame(360,780);

@@ -147,10 +147,10 @@ class _YoriPhoneButtonState extends State<YoriPhoneButton> {
     if (kIsWeb || !Platform.isWindows) return const SizedBox.shrink();
     final lang = Localizations.localeOf(context).languageCode;
     final label = lang == 'zh'
-        ? 'iPhone 反控'
+        ? '手机反控'
         : lang == 'ja'
-            ? 'iPhone 操作'
-            : 'Control iPhone';
+            ? 'スマホ操作'
+            : 'Control phone';
     return TextButton.icon(
       icon: opening
           ? const SizedBox.square(
@@ -166,10 +166,10 @@ class _YoriPhoneButtonState extends State<YoriPhoneButton> {
               } catch (_) {
                 if (!mounted) return;
                 final message = lang == 'zh'
-                    ? '无法打开 iPhone 反控，请使用最新版 YoriDesk 安装包修复客户端。'
+                    ? '无法打开 手机反控，请使用最新版 YoriDesk 安装包修复客户端。'
                     : lang == 'ja'
-                        ? 'iPhone 操作を開けません。最新版のインストーラーで修復してください。'
-                        : 'Cannot open iPhone control. Repair YoriDesk with the latest installer.';
+                        ? 'スマホ操作を開けません。最新版のインストーラーで修復してください。'
+                        : 'Cannot open phone control. Repair YoriDesk with the latest installer.';
                 ScaffoldMessenger.maybeOf(context)
                     ?.showSnackBar(SnackBar(content: Text(message)));
               } finally {

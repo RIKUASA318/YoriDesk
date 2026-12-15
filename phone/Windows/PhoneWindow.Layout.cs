@@ -89,6 +89,7 @@ public partial class PhoneWindow
     void SourceClick(object sender, RoutedEventArgs e)
     {
         if (second || session != null) return;
+        android = sender == AndroidTab;
         usb = sender == Cable;
         Reset("");
     }

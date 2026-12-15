@@ -57,7 +57,11 @@ public partial class PhoneWindow : Window
         ToolsButton.Visibility = Tools.Visibility = Visibility.Collapsed;
         SourceTabs.Visibility = second ? Visibility.Collapsed : Visibility.Visible;
         Sound.IsEnabled = true;
-        Wireless.Background = usb ? Brushes.Transparent : Brushes.SlateBlue;
+        AndroidSteps.Visibility = android ? Visibility.Visible : Visibility.Collapsed;
+        MouseSteps.Visibility = android || second ? Visibility.Collapsed : Visibility.Visible;
+        OptionsButton.Visibility = android ? Visibility.Collapsed : Visibility.Visible;
+        AndroidTab.Background = android ? Brushes.SlateBlue : Brushes.Transparent;
+        Wireless.Background = usb || android ? Brushes.Transparent : Brushes.SlateBlue;
         Cable.Background = usb ? Brushes.SlateBlue : Brushes.Transparent;
         StepOne.Text = usb ? "01    连接数据线" : "01    无线投屏";
         StepDetail.Text = usb ? "连接一台已解锁的 iPhone，确认信任这台电脑。需要 Apple 移动设备支持和兼容的 USB 采集驱动。不会自动安装驱动。" :
@@ -83,6 +87,7 @@ public partial class PhoneWindow : Window
         Stop.Visibility = Surface.Visibility = Visibility.Collapsed;
         Setup.Visibility = MainAction.Visibility = Visibility.Visible;
         MainAction.Content = available ? "开始投屏" : "下载组件并开始投屏";
+        if (android) SetupAndroid();
         Stop.IsEnabled = MainAction.IsEnabled = true;
         Dot.Fill = Brushes.MediumPurple;
         Setup.ScrollToHome();
@@ -100,6 +105,12 @@ public partial class PhoneWindow : Window
 
     async void MainClick(object sender, RoutedEventArgs e)
     {
+        if (android)
+        {
+            if (session == null) await StartAndroidAsync();
+            else androidConfirm?.TrySetResult(true);
+            return;
+        }
         if (session == null) { await StartAsync(); return; }
         if (second) return;
         if (!HasRecentVideo) return;

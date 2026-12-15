@@ -14,6 +14,7 @@
     <Compile Include="../Windows/Audio.cs" Link="Audio.cs"/>
     <Compile Include="../Windows/Recording.cs" Link="Recording.cs"/>
     <Compile Include="../Windows/Receiver.cs" Link="Receiver.cs"/>
+    <Compile Include="../Windows/AndroidUsb.cs" Link="AndroidUsb.cs"/>
     <Compile Include="../Windows/Runtime.cs" Link="Runtime.cs"/>
   </ItemGroup>
 </Project>

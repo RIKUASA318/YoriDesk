@@ -45,16 +45,16 @@ if lang == "zh-cn" and module.exists():
     from test_settings_ui import activate, find_label
     client = phone_dir.parent / "YoriDesk.exe"
     subprocess.Popen([str(client)])
-    home = find_label("iPhone", embedded=True).top_level_parent()
-    activate("iPhone")
-    phone = Desktop(backend="win32").window(title_re=r"^YoriDesk\s*·\s*iPhone 反控$", process=home.process_id())
+    home = find_label("手机反控", embedded=True).top_level_parent()
+    activate("手机反控")
+    phone = Desktop(backend="win32").window(title_re=r"^YoriDesk\s*·\s*手机反控$", process=home.process_id())
     phone.wait("visible", timeout=40)
     assert phone.wrapper_object().process_id() == home.process_id()
     phone.wrapper_object().capture_as_image().save("reach-uninstall-before-iphone.png")
     phone.wrapper_object().close()
     phone.wait_not("exists", timeout=15)
     # Leave the loaded DLL in the running client for the uninstall check.
-    assert find_label("iPhone", embedded=True).top_level_parent().process_id() == home.process_id()
+    assert find_label("手机反控", embedded=True).top_level_parent().process_id() == home.process_id()
 
 question, repair = {
     "en": ("Uninstall YoriDesk from this computer?", "Repair"),

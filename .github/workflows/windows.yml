@@ -57,7 +57,15 @@ jobs:
         env:
           YORI_REVIEW_UI: '1'
         run: dotnet run --project DesktopTests -c Release
-      - name: Save synthetic iPhone window review images
+      - name: Check the pinned Android component on a disposable runner
+        if: github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        working-directory: phone
+        run: |
+          $zip = Join-Path $env:RUNNER_TEMP 'scrcpy-win64-v5.1.zip'
+          curl.exe -fsSL --retry 3 https://github.com/Genymobile/scrcpy/releases/download/v5.1/scrcpy-win64-v5.1.zip -o $zip
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          dotnet run --project Tests -c Release -- --check-android $zip --isolated-runner
+      - name: Save synthetic phone window review images
         if: always() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
         uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:

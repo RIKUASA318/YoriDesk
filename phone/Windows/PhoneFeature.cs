@@ -75,6 +75,7 @@ public static class PhoneFeature
             next.Show();
             window = next;
         }
+        if (!window.IsVisible) window.Show();
         if (window.WindowState == WindowState.Minimized) window.WindowState = WindowState.Normal;
         window.Activate();
         return new WindowInteropHelper(window).Handle;
