@@ -67,10 +67,19 @@ const DARK: usize = 1 << 7;
 const LAST: usize = 1 << 6;
 const INDEX: usize = 0x3f;
 const SEPARATOR: usize = 5;
-const ROW_HEIGHT: i32 = 28;
-const MIN_CONTENT_WIDTH: i32 = 112;
-const EDGE_PAD: i32 = 4;
-const CAPTION_SIZE: i32 = 13;
+const ROW_HEIGHT: i32 = 26;
+const MIN_CONTENT_WIDTH: i32 = 102;
+const EDGE_PAD: i32 = 3;
+const CAPTION_SIZE: i32 = 12;
+const ICON_SIZE: i32 = 16;
+const SIDE_PAD: i32 = 9;
+const ICON_GAP: i32 = 6;
+
+// Measure and draw with the same individually rounded offsets. At fractional
+// monitor scales the sum can differ from a single rounded total by a pixel.
+fn text_start(dpi: i32) -> i32 {
+    px(SIDE_PAD, dpi) + px(ICON_SIZE, dpi) + px(ICON_GAP, dpi)
+}
 
 fn px(n: i32, dpi: i32) -> i32 {
     (n * dpi + 48) / 96
@@ -131,12 +140,12 @@ unsafe extern "system" fn menu_proc(
                 let dpi = ((item.itemData >> 8) as i32).clamp(96, 768);
                 let index = item.itemData & INDEX;
                 let height = match index {
-                    SEPARATOR => 7,
-                    _ if index == 0 || item.itemData & LAST != 0 => ROW_HEIGHT + EDGE_PAD,
-                    _ => ROW_HEIGHT,
+                    SEPARATOR => px(7, dpi),
+                    _ if index == 0 || item.itemData & LAST != 0 => px(ROW_HEIGHT, dpi) + px(EDGE_PAD, dpi),
+                    _ => px(ROW_HEIGHT, dpi),
                 };
                 item.itemWidth = row_width(index, dpi) as u32;
-                item.itemHeight = px(height, dpi) as u32;
+                item.itemHeight = height as u32;
                 return 1;
             }
         }
@@ -199,7 +208,7 @@ unsafe fn row_width(index: usize, dpi: i32) -> i32 {
     let width = draw_label(dc, std::mem::zeroed(), &caption, caption_face(&caption),
         px(CAPTION_SIZE, dpi), 0, DT_CALCRECT);
     ReleaseDC(null_mut(), dc);
-    base.max(width + px(43, dpi))
+    base.max(width + text_start(dpi) + px(SIDE_PAD, dpi))
 }
 
 // GDI rounds to whole pixels. Blend just the one-pixel arc of each corner
@@ -239,7 +248,7 @@ unsafe fn paint_row(item: &DRAWITEMSTRUCT) {
     FillRect(dc, &r, brush);
     if index == SEPARATOR {
         let y = (r.top + r.bottom) / 2;
-        let line = RECT { left: r.left + px(10), right: r.right - px(10), top: y, bottom: y + 1 };
+        let line = RECT { left: r.left + px(SIDE_PAD), right: r.right - px(SIDE_PAD), top: y, bottom: y + 1 };
         SetDCBrushColor(dc, if dark { RGB(69, 68, 84) } else { RGB(226, 226, 234) });
         FillRect(dc, &line, brush);
     } else if let Some(&label) = ROWS.get(index) {
@@ -271,16 +280,16 @@ unsafe fn paint_row(item: &DRAWITEMSTRUCT) {
             smooth_corners(dc, hover, px(5), surface, color);
             color
         } else { surface };
-        let size = px(17);
+        let size = px(ICON_SIZE);
         if let Some(icon) = menu_icons::icon(index, size as u32, ink, fill) {
-            let x = r.left + px(10);
+            let x = r.left + px(SIDE_PAD);
             let y = (r.top + r.bottom - size) / 2;
             StretchDIBits(dc, x, y, size, size, 0, 0, size, size,
                 icon.data().as_ptr() as _, &bitmap_info(size, size), DIB_RGB_COLORS, SRCCOPY);
         }
         SetBkMode(dc, TRANSPARENT as i32);
-        r.left += px(33);
-        r.right -= px(10);
+        r.left += text_start(dpi);
+        r.right -= px(SIDE_PAD);
         let caption = translate(label.into());
         draw_label(dc, r, &caption, caption_face(&caption), px(CAPTION_SIZE), ink, DT_LEFT);
     }

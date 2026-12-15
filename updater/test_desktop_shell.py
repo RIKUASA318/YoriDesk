@@ -51,7 +51,7 @@ def check_menu_shape(popup, image):
     user.GetDpiForWindow.argtypes = [wintypes.HWND]
     scale = (user.GetDpiForWindow(popup) or 96) / 96
     width, height = image.size
-    assert 120 <= width / scale <= 143 and 150 <= height / scale <= 170, (width, height, scale)
+    assert 112 <= width / scale <= 130 and 141 <= height / scale <= 155, (width, height, scale)
     assert win32gui.GetWindowLong(popup, win32con.GWL_EXSTYLE) & win32con.WS_EX_LAYERED
     # One physical pixel inside the transparent frame the outline must
     # turn inwards at all four corners, including on a white background.
@@ -141,18 +141,22 @@ try:
     # Use the pointer and both arrow keys, just like a native popup menu.
     # Wait for the newly selected row instead of sampling a fixed frame.
     def row_y(row):
-        return 3 + round((18 + 28 * row) * scale)
+        # The exit command follows a native separator. Windows scales and
+        # rounds individual rows, not the absolute distance to their centres.
+        pitch = int(26 * scale + .5)
+        return 3 + int(3 * scale + .5) + row * pitch + pitch // 2 + (int(7 * scale + .5) if row == 4 else 0)
 
     def expect_highlight(row, name):
+        expected = (255, 239, 241) if row == 4 else (239, 236, 255)
         deadline = time.monotonic() + 3
         while True:
             time.sleep(.1)
             frame = ImageGrab.grab(bbox=bounds, include_layered_windows=True).convert("RGB")
             color = frame.getpixel((w - round(15 * scale), row_y(row)))
-            if color == (239, 236, 255) or time.monotonic() >= deadline:
+            if color == expected or time.monotonic() >= deadline:
                 break
         frame.save(f"ui-review/tray-{name}.png")
-        assert color == (239, 236, 255), (name, color)
+        assert color == expected, (name, color)
         check_menu_shape(popup, frame)
 
     win32api.SetCursorPos((bounds[0] + w // 2, bounds[1] + row_y(0)))
@@ -161,6 +165,12 @@ try:
     expect_highlight(1, "next")
     send_keys("{UP}")
     expect_highlight(0, "top")
+    send_keys("{UP}")
+    expect_highlight(4, "exit")
+    send_keys("{UP}")
+    expect_highlight(3, "update")
+    send_keys("{UP}")
+    expect_highlight(2, "help")
 finally:
     send_keys("{ESC}")
 

@@ -54,7 +54,16 @@ jobs:
           global-json-file: phone/global.json
       - name: Exercise the in-client iPhone window with synthetic video
         working-directory: phone
+        env:
+          YORI_REVIEW_UI: '1'
         run: dotnet run --project DesktopTests -c Release
+      - name: Save synthetic iPhone window review images
+        if: always() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main'
+        uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+        with:
+          name: iPhone-window-review
+          path: phone/ui-review/*.png
+          retention-days: 5
   policy:
     runs-on: ubuntu-24.04
     steps:
@@ -493,3 +502,10 @@ jobs:
         python reach-source/updater/test_desktop_shell.py
         if ($LASTEXITCODE) { exit $LASTEXITCODE }
         python reach-source/updater/test_account_ui.py
+    - name: Save tray captures from the disposable desktop
+      if: always() && github.event_name == 'workflow_dispatch' && github.ref != 'refs/heads/main' && !inputs.check_mode
+      uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
+      with:
+        name: Desktop-layout-review
+        path: ui-review/tray*.png
+        retention-days: 5

@@ -2,6 +2,8 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Media;
+using System.Windows.Media.Imaging;
 using YoriPhone;
 
 // Smoke test compiled WPF resources and the actual video view without
@@ -13,6 +15,22 @@ static class Program
     {
         if (!value) throw new Exception(message);
         Console.WriteLine(message);
+    }
+
+    // Only render this synthetic UI. Do not capture the Windows desktop.
+    static void Snapshot(Window window, string name)
+    {
+        if (Environment.GetEnvironmentVariable("YORI_REVIEW_UI") != "1") return;
+        window.UpdateLayout();
+        var content = (FrameworkElement)window.Content;
+        var image = new RenderTargetBitmap((int)Math.Ceiling(content.ActualWidth),
+            (int)Math.Ceiling(content.ActualHeight),96,96,PixelFormats.Pbgra32);
+        image.Render(content);
+        var png = new PngBitmapEncoder();
+        png.Frames.Add(BitmapFrame.Create(image));
+        Directory.CreateDirectory("ui-review");
+        using var file = File.Create(Path.Combine("ui-review",name+".png"));
+        png.Save(file);
     }
 
     [STAThread]
@@ -43,22 +61,34 @@ static class Program
         {
             window.Show();
             window.UpdateLayout();
+            Snapshot(window,"01-wireless");
             Click("Cable");
+            Snapshot(window,"02-usb");
             Check(Get<TextBlock>("Intro").Text.Contains("USB"),"USB instructions");
             Click("Wireless");
             Check(!Get<TextBlock>("Intro").Text.Contains("USB"),"Wi-Fi instructions");
             type.GetField("session",Private)!.SetValue(window,session);
             Frame(360,780);
             Check(Get<Border>("Surface").IsVisible && Get<Button>("ToolsButton").IsVisible,"portrait video");
+            Snapshot(window,"03-portrait");
             Click("ToolsButton");
+            Snapshot(window,"04-tools");
             Check(Get<Border>("Tools").IsVisible && Get<Button>("Record").ActualWidth > 0,"tool menu");
             Call("SetSize",240);
             window.UpdateLayout();
             Check(!Get<Border>("Tools").IsVisible && window.Width<350,"mini view");
+            Snapshot(window,"05-mini");
+            Click("ToolsButton");
+            Snapshot(window,"06-mini-tools");
+            Click("ToolsButton");
             Call("SelectText",window,new RoutedEventArgs());
             Check(Get<Canvas>("Selection").IsVisible,"selection appears");
             Frame(780,360);
             Check(!Get<Canvas>("Selection").IsVisible && window.Width>window.Height,"rotation and crop cancellation");
+            Snapshot(window,"07-landscape");
+            Click("ToolsButton");
+            Snapshot(window,"08-landscape-tools");
+            Click("ToolsButton");
             Call("FullScreen");
             Check(window.WindowStyle==WindowStyle.None,"full screen");
             Call("FullScreen");
@@ -67,12 +97,14 @@ static class Program
             var other = (PhoneWindow)type.GetField("extra",Private)!.GetValue(window)!;
             Check(!((CheckBox)other.FindName("UseKeys")).IsEnabled &&
                 !((CheckBox)other.FindName("AutoMouse")).IsEnabled,"second display has no input");
+            Snapshot(other,"09-viewer");
             other.Close();
             var dialog = (Window)Activator.CreateInstance(typeof(TextDialog),Private,null,new object[]{"你好 YoriDesk",false},null)!;
             dialog.Show();
             dialog.UpdateLayout();
             typeof(TextDialog).GetMethod("MakeCode",Private)!.Invoke(dialog,new object[]{dialog,new RoutedEventArgs()});
             Check(((Image)dialog.FindName("Code")).Source!=null,"offline Unicode QR code");
+            Snapshot(dialog,"10-text");
             dialog.Close();
         }
         finally
