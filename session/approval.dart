@@ -88,7 +88,9 @@ class ReachSessionIdentity extends StatelessWidget {
     ];
     return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
       Container(
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
+        padding: badge == null
+            ? const EdgeInsets.symmetric(horizontal: 10, vertical: 7)
+            : const EdgeInsets.fromLTRB(4, 6, 4, 10),
         decoration: BoxDecoration(
           color: badge == null
               ? (dark ? const Color(0xff29263c) : const Color(0xfff6f5fc))
@@ -96,14 +98,17 @@ class ReachSessionIdentity extends StatelessWidget {
           borderRadius: BorderRadius.circular(10),
         ),
         child: Row(children: [
-          Image.asset('assets/icon.png', width: 22, height: 22),
+          if (badge == null)
+            Image.asset('assets/icon.png', width: 22, height: 22)
+          else
+            Icon(Icons.devices_rounded, size: 21, color: accent),
           const SizedBox(width: 8),
           Expanded(
             child: Semantics(
               liveRegion: true,
               child: Text(
                 state,
-                maxLines: 1,
+                maxLines: badge == null ? 1 : 2,
                 overflow: TextOverflow.ellipsis,
                 style: theme.textTheme.titleSmall?.copyWith(
                   fontWeight: FontWeight.w700,
@@ -158,21 +163,16 @@ class ReachSessionIdentity extends StatelessWidget {
         ]),
       ),
       Padding(
-        padding: const EdgeInsets.fromLTRB(6, 6, 6, 12),
+        padding: const EdgeInsets.fromLTRB(4, 4, 4, 12),
         child: Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
           if (name.isNotEmpty)
             Row(children: [
-              if (badge != null) ...[
-                Icon(Icons.desktop_windows_rounded,
-                    size: 21, color: _brandPurple(context)),
-                const SizedBox(width: 9),
-              ],
               Expanded(
                   child: Tooltip(
                 message: name,
                 child: Text(
                   name,
-                  maxLines: 1,
+                  maxLines: badge == null ? 1 : 2,
                   overflow: TextOverflow.ellipsis,
                   style: theme.textTheme.titleLarge?.copyWith(
                     fontSize: 20,
@@ -220,6 +220,44 @@ class ReachSessionIdentity extends StatelessWidget {
         ]),
       ),
     ]);
+  }
+}
+
+/// Share each row equally, including the final row. The parent scrolls the
+/// identity and permissions together and keeps the decisions in view.
+class ReachPermissionGrid extends StatelessWidget {
+  const ReachPermissionGrid({super.key, required this.children});
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    const gap = 8.0;
+    final minWidth = MediaQuery.textScalerOf(context).scale(60) + 32;
+    return LayoutBuilder(builder: (_, bounds) {
+      final count = ((bounds.maxWidth + gap) / (minWidth + gap))
+          .floor()
+          .clamp(1, 4)
+          .toInt();
+      return Column(children: [
+        for (var i = 0; i < children.length; i += count) ...[
+          if (i > 0) const SizedBox(height: gap),
+          IntrinsicHeight(
+            child:
+                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+              for (var j = i; j < i + count && j < children.length; j++) ...[
+                if (j > i) const SizedBox(width: gap),
+                Expanded(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(minHeight: 38),
+                    child: children[j],
+                  ),
+                ),
+              ],
+            ]),
+          ),
+        ],
+      ]);
+    });
   }
 }
 
@@ -286,7 +324,8 @@ class ReachPermissionTile extends StatelessWidget {
                     Flexible(
                       child: Text(
                         label,
-                        maxLines: 1,
+                        maxLines: 2,
+                        textAlign: TextAlign.center,
                         overflow: TextOverflow.ellipsis,
                         style: theme.textTheme.labelSmall?.copyWith(
                           color: fg,
@@ -351,13 +390,17 @@ class ReachApprovalActions extends StatelessWidget {
                           color: theme.colorScheme.onSurface, fontSize: 13))),
             ]),
           ),
-        Row(children: [
+        IntrinsicHeight(
+            child:
+                Row(crossAxisAlignment: CrossAxisAlignment.stretch, children: [
           Expanded(
             flex: 2,
-            child: SizedBox(
-              height: 44,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 44),
               child: OutlinedButton(
                 style: OutlinedButton.styleFrom(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                   backgroundColor:
                       dark ? const Color(0xFF2B2A40) : const Color(0xFFF3F4FA),
                   foregroundColor:
@@ -372,7 +415,8 @@ class ReachApprovalActions extends StatelessWidget {
                 onPressed: onReject,
                 child: Text(
                   rejectLabel,
-                  maxLines: 1,
+                  textAlign: TextAlign.center,
+                  maxLines: 2,
                   overflow: TextOverflow.ellipsis,
                   style: const TextStyle(fontWeight: FontWeight.w600),
                 ),
@@ -383,10 +427,12 @@ class ReachApprovalActions extends StatelessWidget {
             const SizedBox(width: 10),
             Expanded(
               flex: 3,
-              child: SizedBox(
-                height: 44,
+              child: ConstrainedBox(
+                constraints: const BoxConstraints(minHeight: 44),
                 child: FilledButton(
                   style: FilledButton.styleFrom(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 8, vertical: 10),
                     backgroundColor: allowBg,
                     foregroundColor: Colors.white,
                     shape: RoundedRectangleBorder(
@@ -395,9 +441,8 @@ class ReachApprovalActions extends StatelessWidget {
                   onPressed: confirming ? null : onAllow,
                   child: Text(
                     allowLabel,
-                    maxLines: 1,
+                    maxLines: 2,
                     overflow: TextOverflow.ellipsis,
-                    softWrap: false,
                     textAlign: TextAlign.center,
                     style: const TextStyle(fontWeight: FontWeight.w600),
                   ),
@@ -405,7 +450,7 @@ class ReachApprovalActions extends StatelessWidget {
               ),
             ),
           ],
-        ]),
+        ])),
       ]),
     );
   }

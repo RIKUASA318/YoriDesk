@@ -245,7 +245,7 @@
        <TextBlock Style="{StaticResource Hint}" Text="纵向灵敏度" Margin="0,6,0,0"/>
        <Slider x:Name="ScaleY" Minimum="50" Maximum="150" Value="100" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="纵向灵敏度"/>
        <Button Content="重置校准" Click="CenterScale" Margin="0,6,0,14" FontSize="12" Padding="5"/>
-       <CheckBox x:Name="AutoMouse"><TextBlock Text="投屏后自动准备蓝牙鼠标" TextWrapping="Wrap"/></CheckBox>
+       <CheckBox x:Name="AutoMouse"><TextBlock Text="投屏后准备蓝牙鼠标" TextWrapping="Wrap"/></CheckBox>
        <TextBlock Style="{StaticResource Hint}" Text="允许电脑在投屏时广播鼠标服务，等待手机回连。确认手机名称并点「控制鼠标」后才发送输入。" Margin="0,8,0,0"/>
       </StackPanel>
      </Border>

@@ -227,7 +227,7 @@ internal static partial class ReachUpdate {
             var statusLabel = new TextBlock {
                 Text = Language.Text("正在下载安装包…", "Downloading installer…", "インストーラーをダウンロード中…") +
                     (string.IsNullOrEmpty(versionPill) ? "" : ("  (" + versionPill + ")")),
-                FontSize = 13.5,
+                TextWrapping = TextWrapping.Wrap, FontSize = 13.5,
                 FontWeight = FontWeights.SemiBold,
                 Foreground = BrushHex("#1A1A2E"),
                 Margin = new Thickness(0, 0, 0, 12)

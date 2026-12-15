@@ -35,7 +35,7 @@ internal static partial class ReachUpdate {
         border.Name = "bd";
         border.SetValue(Border.BackgroundProperty, bg);
         border.SetValue(Border.BorderBrushProperty, borderBrush);
-        border.SetValue(Border.BorderThicknessProperty, new Thickness(borderBrush == Brushes.Transparent ? 0 : 1));
+        border.SetValue(Border.BorderThicknessProperty, new Thickness(1));
         border.SetValue(Border.CornerRadiusProperty, new CornerRadius(radius));
         border.SetValue(Border.PaddingProperty, new TemplateBindingExtension(Control.PaddingProperty));
         var presenter = new FrameworkElementFactory(typeof(ContentPresenter));
@@ -47,6 +47,16 @@ internal static partial class ReachUpdate {
         var hover = new Trigger { Property = UIElement.IsMouseOverProperty, Value = true };
         hover.Setters.Add(new Setter(Border.BackgroundProperty, hoverBg, "bd"));
         template.Triggers.Add(hover);
+
+        // A focus ring must not change the content inset when tabbing.
+        var focus = new Trigger { Property = UIElement.IsKeyboardFocusedProperty, Value = true };
+        focus.Setters.Add(new Setter(Border.BorderBrushProperty, BrushHex("#957FF0"), "bd"));
+        focus.Setters.Add(new Setter(Border.BorderThicknessProperty, new Thickness(1), "bd"));
+        template.Triggers.Add(focus);
+
+        var pressed = new Trigger { Property = Button.IsPressedProperty, Value = true };
+        pressed.Setters.Add(new Setter(UIElement.OpacityProperty, 0.8, "bd"));
+        template.Triggers.Add(pressed);
 
         var disabled = new Trigger { Property = UIElement.IsEnabledProperty, Value = false };
         disabled.Setters.Add(new Setter(UIElement.OpacityProperty, 0.5, "bd"));
@@ -61,8 +71,8 @@ internal static partial class ReachUpdate {
             FontSize = 13.5,
             FontWeight = primary ? FontWeights.SemiBold : FontWeights.Medium,
             Foreground = primary ? Brushes.White : BrushHex("#2D2B42"),
-            Padding = new Thickness(18, 9, 18, 9),
-            MinWidth = 92,
+            Padding = new Thickness(18, 8, 18, 8),
+            MinWidth = 92, MinHeight = 38,
             Cursor = System.Windows.Input.Cursors.Hand,
             Template = primary
                 ? RoundedButtonTemplate(BrushHex("#5B3FD1"), BrushHex("#4A30B8"), Brushes.Transparent, 9)
@@ -87,20 +97,25 @@ internal static partial class ReachUpdate {
             Foreground = BrushHex("#191829")
         };
         var frame = new Border {
-            Background = Brushes.White, BorderBrush = BrushHex("#E4E2F2"),
-            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(18),
-            Padding = new Thickness(22, 18, 22, 20), Margin = new Thickness(16),
+            Background = Brushes.White, BorderBrush = BrushHex("#D6D3E7"),
+            BorderThickness = new Thickness(1), CornerRadius = new CornerRadius(16),
+            Padding = new Thickness(20, 16, 20, 18), Margin = new Thickness(7),
             Effect = new System.Windows.Media.Effects.DropShadowEffect {
-                Color = Color.FromRgb(29, 24, 70), ShadowDepth = 3, BlurRadius = 15, Opacity = 0.16
+                Color = Color.FromRgb(29, 24, 70), ShadowDepth = 1, BlurRadius = 7, Opacity = 0.20
             }
         };
         var root = new StackPanel { Width = BodyWidth };
-        var header = new DockPanel { Background = Brushes.Transparent, Margin = new Thickness(0, 0, 0, 18) };
+        var header = new DockPanel { Background = Brushes.Transparent };
         header.MouseLeftButtonDown += (s, e) => {
             if (e.LeftButton == System.Windows.Input.MouseButtonState.Pressed) win.DragMove();
         };
         var close = new Button {
-            Width = 30, Height = 30, Content = "×", FontSize = 20,
+            Width = 30, Height = 30, Padding = new Thickness(0),
+            Content = new System.Windows.Shapes.Path {
+                Data = Geometry.Parse("M1,1 L11,11 M11,1 L1,11"),
+                Stroke = BrushHex("#5C5874"), StrokeThickness = 1.6,
+                StrokeStartLineCap = PenLineCap.Round, StrokeEndLineCap = PenLineCap.Round
+            },
             Foreground = BrushHex("#686482"), Cursor = System.Windows.Input.Cursors.Hand,
             ToolTip = Language.Text("关闭", "Close", "閉じる"),
             Template = RoundedButtonTemplate(BrushHex("#F6F5FC"), BrushHex("#EBE8FC"), Brushes.Transparent, 9)
@@ -124,7 +139,11 @@ internal static partial class ReachUpdate {
             Text = "YoriDesk  ·  v" + ClientVersion, FontSize = 12, Foreground = BrushHex("#76718D")
         });
         header.Children.Add(heading);
-        root.Children.Add(header);
+        root.Children.Add(new Border {
+            Child = header, BorderBrush = BrushHex("#EAE8F5"),
+            BorderThickness = new Thickness(0, 0, 0, 1),
+            Padding = new Thickness(0, 0, 0, 14), Margin = new Thickness(0, 0, 0, 14)
+        });
         if (!string.IsNullOrEmpty(status)) {
             var title = new TextBlock {
                 Text = status, FontSize = 15, FontWeight = FontWeights.SemiBold,
@@ -169,13 +188,19 @@ internal static partial class ReachUpdate {
             content.Children.Add(verCard);
         }
 
-        content.Children.Add(new TextBlock {
+        // Keep actions reachable even if the OS supplies a long localized error.
+        var messageBlock = new TextBlock {
             Text = message,
             TextWrapping = TextWrapping.Wrap,
             FontSize = 13.5,
             LineHeight = 22,
             Foreground = BrushHex("#2D2B42"),
-            Margin = new Thickness(0, 0, 0, 20)
+        };
+        content.Children.Add(new ScrollViewer {
+            Content = messageBlock, MaxHeight = Math.Max(66, SystemParameters.WorkArea.Height - 320),
+            VerticalScrollBarVisibility = ScrollBarVisibility.Auto,
+            HorizontalScrollBarVisibility = ScrollBarVisibility.Disabled,
+            Margin = new Thickness(0, 0, 0, 18), Focusable = false
         });
 
         var actions = new StackPanel {

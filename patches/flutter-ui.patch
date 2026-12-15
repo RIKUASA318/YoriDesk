@@ -6374,7 +6374,7 @@ index eeb51b6..f41468c 100644
  class _PrivilegeBoard extends StatefulWidget {
    final Client client;
  
-@@ -623,81 +492,32 @@ class _PrivilegeBoard extends StatefulWidget {
+@@ -623,81 +492,27 @@ class _PrivilegeBoard extends StatefulWidget {
  }
  
  class _PrivilegeBoardState extends State<_PrivilegeBoard> {
@@ -6464,17 +6464,12 @@ index eeb51b6..f41468c 100644
 +        bind.mainGetBuildinOption(key: kOptionEnablePermChangeInAcceptWindow) != 'N';
 +    return Padding(
 +      padding: const EdgeInsets.fromLTRB(4, 2, 4, 10),
-+      child: GridView(
-+        shrinkWrap: true,
-+        physics: const NeverScrollableScrollPhysics(),
-+        gridDelegate: const SliverGridDelegateWithFixedCrossAxisCount(
-+            crossAxisCount: 4, mainAxisExtent: 38, mainAxisSpacing: 8, crossAxisSpacing: 8),
-+        padding: EdgeInsets.zero,
++      child: ReachPermissionGrid(
 +        children: client.type_() == ClientType.camera
                    ? [
                        buildPermissionIcon(
                          client.audio,
-@@ -711,22 +531,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -711,22 +526,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.audio = enabled;
                            });
                          },
@@ -6498,7 +6493,7 @@ index eeb51b6..f41468c 100644
                          canModify: canModifyPermission,
                        ),
                      ]
-@@ -743,7 +548,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -743,7 +543,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.keyboard = enabled;
                            });
                          },
@@ -6507,7 +6502,7 @@ index eeb51b6..f41468c 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -758,7 +563,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -758,7 +558,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.clipboard = enabled;
                            });
                          },
@@ -6516,7 +6511,7 @@ index eeb51b6..f41468c 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -773,7 +578,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -773,7 +573,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.audio = enabled;
                            });
                          },
@@ -6525,7 +6520,7 @@ index eeb51b6..f41468c 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -788,7 +593,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -788,7 +588,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.file = enabled;
                            });
                          },
@@ -6534,7 +6529,7 @@ index eeb51b6..f41468c 100644
                          canModify: canModifyPermission,
                        ),
                        buildPermissionIcon(
-@@ -803,22 +608,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -803,22 +603,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                              client.restart = enabled;
                            });
                          },
@@ -6558,7 +6553,7 @@ index eeb51b6..f41468c 100644
                          canModify: canModifyPermission,
                        ),
                        // only windows support block input
-@@ -835,7 +625,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -835,7 +620,7 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                                client.blockInput = enabled;
                              });
                            },
@@ -6567,7 +6562,7 @@ index eeb51b6..f41468c 100644
                            canModify: canModifyPermission,
                          ),
                        if (bind.mainSupportedPrivacyModeImpls() != '[]')
-@@ -851,13 +641,10 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -851,13 +636,10 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
                                client.privacyMode = enabled;
                              });
                            },
@@ -6582,7 +6577,7 @@ index eeb51b6..f41468c 100644
        ),
      );
    }
-@@ -865,18 +652,29 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
+@@ -865,18 +647,29 @@ class _PrivilegeBoardState extends State<_PrivilegeBoard> {
  
  const double buttonBottomMargin = 8;
  
@@ -6619,7 +6614,7 @@ index eeb51b6..f41468c 100644
    }
  
    buildAuthorized(BuildContext context) {
-@@ -886,6 +684,7 @@ class _CmControlPanel extends StatelessWidget {
+@@ -886,6 +679,7 @@ class _CmControlPanel extends StatelessWidget {
          model.showElevation &&
          client.type_() == ClientType.remote;
      return Column(
@@ -6627,7 +6622,7 @@ index eeb51b6..f41468c 100644
        mainAxisAlignment: MainAxisAlignment.end,
        children: [
          Offstage(
-@@ -1038,13 +837,13 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1038,13 +832,13 @@ class _CmControlPanel extends StatelessWidget {
            children: [
              Expanded(
                child: buildButton(context,
@@ -6643,7 +6638,7 @@ index eeb51b6..f41468c 100644
                    ),
                    textColor: Colors.white),
              ),
-@@ -1069,68 +868,23 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1069,68 +863,23 @@ class _CmControlPanel extends StatelessWidget {
    }
  
    buildUnAuthorized(BuildContext context) {
@@ -6727,7 +6722,7 @@ index eeb51b6..f41468c 100644
    }
  
    Widget buildButton(BuildContext context,
-@@ -1147,21 +901,21 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1147,21 +896,21 @@ class _CmControlPanel extends StatelessWidget {
      if (icon != null) {
        textWidget = Text(
          translate(text),
@@ -6753,7 +6748,7 @@ index eeb51b6..f41468c 100644
        decoration: BoxDecoration(
            color: color, borderRadius: borderRadius, border: border),
        child: InkWell(
-@@ -1179,7 +933,7 @@ class _CmControlPanel extends StatelessWidget {
+@@ -1179,7 +928,7 @@ class _CmControlPanel extends StatelessWidget {
          child: Row(
            mainAxisAlignment: MainAxisAlignment.center,
            children: [

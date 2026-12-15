@@ -55,6 +55,38 @@ void main() {
     }
   });
 
+  testWidgets('permission rows fill the card and adapt to larger text',
+      (tester) async {
+    for (final scale in [1.0, 1.5]) {
+      await tester.pumpWidget(MaterialApp(
+        home: MediaQuery(
+          data: MediaQueryData(textScaler: TextScaler.linear(scale)),
+          child: Scaffold(
+            body: SizedBox(
+              width: 400,
+              child: ReachPermissionGrid(children: [
+                for (var i = 0; i < 7; i++)
+                  ReachPermissionTile(
+                    icon: Icons.check,
+                    label: 'P$i',
+                    hint: 'Permission $i',
+                    enabled: i.isEven,
+                    onTap: null,
+                  ),
+              ]),
+            ),
+          ),
+        ),
+      ));
+      Rect tile(int index) => tester.getRect(find.byType(ReachPermissionTile).at(index));
+      expect(tile(0).left, 0);
+      expect(tile(6).right, closeTo(400, 0.1));
+      expect(tile(0).height, greaterThanOrEqualTo(38));
+      expect(tile(3).top == tile(0).top, scale == 1);
+      expect(tester.takeException(), isNull);
+    }
+  });
+
   testWidgets('approval retains the requested peer and fingerprint with reduced motion',
       (tester) async {
     await tester.pumpWidget(const MaterialApp(home: MediaQuery(
