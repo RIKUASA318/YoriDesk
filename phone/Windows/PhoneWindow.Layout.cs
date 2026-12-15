@@ -28,6 +28,9 @@ public partial class PhoneWindow
                 button.Visibility = Visibility.Collapsed;
             AutoMouse.IsEnabled = UseKeys.IsEnabled = Notices.IsEnabled = false;
         }
+        Glide.IsChecked = prefs.Glide;
+        Glide.IsEnabled = !second;
+        ReduceResolution.IsChecked = prefs.ReduceResolution;
         Precision.IsChecked = prefs.Precision;
         Accel.IsChecked = prefs.Accelerate;
         Smooth.IsChecked = prefs.Smooth;
@@ -39,6 +42,7 @@ public partial class PhoneWindow
         AutoHide.IsChecked = prefs.AutoHide;
         Hotkey.SelectedIndex = prefs.Toggle - 6;
         Pin.IsChecked = Topmost = prefs.Pin;
+        Layout.MouseLeave += (_,_) => { if (pump == null) blockHover = false; };
         Layout.SizeChanged += (_,_) => UpdateLiveLayout();
         Tools.IsVisibleChanged += (_,_) =>
         {
@@ -53,7 +57,7 @@ public partial class PhoneWindow
         };
         hide.Tick += (_,_) =>
         {
-            if (Tools.IsVisible || Options.IsVisible || selecting ||
+            if (Tools.IsVisible || Options.IsVisible || selecting || AwaitingMouse ||
                 pump == null && (Header.IsMouseOver || Footer.IsMouseOver)) return;
             hide.Stop();
             if (AutoHide.IsChecked == true && Live && !stalled)
@@ -81,7 +85,8 @@ public partial class PhoneWindow
             Accel.IsChecked == true, Smooth.IsChecked == true, Reverse.IsChecked == true,
             UseKeys.IsChecked == true, AutoHide.IsChecked == true, Sound.IsChecked == true,
             Hotkey.SelectedIndex + 6, prefs.Portrait, prefs.Landscape,
-            (int)ScaleX.Value, (int)ScaleY.Value, prefs.Size, Topmost);
+            (int)ScaleX.Value, (int)ScaleY.Value, prefs.Size, Topmost, Glide.IsChecked == true,
+            ReduceResolution.IsChecked == true, prefs.LastPhone);
         try { prefs.Save(settingsFile); }
         catch (Exception) { Hint("本次设置已生效，但未能保存到本机。", true); }
     }
@@ -107,12 +112,15 @@ public partial class PhoneWindow
     {
         if (screen == null) return;
         bool compact = Layout.ActualWidth < 295;
+        MainAction.FontSize = compact ? 12 : 14;
+        MainAction.Padding = new Thickness(compact ? 3 : 10,9,compact ? 3 : 10,9);
         Status.Text = compact ? liveStatus switch
         {
             "正在投屏  ·  仅观看" => "仅观看",
             "检测到多台设备" => "多台设备",
             "手机暂停了鼠标" => "鼠标暂停",
             "蓝牙鼠标就绪" => "鼠标就绪",
+            "用 iPhone 找电脑" => "手机配对",
             _ => liveStatus
         } : liveStatus;
         Status.ToolTip = liveStatus;

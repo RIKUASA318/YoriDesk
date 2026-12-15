@@ -46,6 +46,22 @@ Reject<InvalidDataException>("YUV4MPEG2 W2 H2 C444\n"u8.ToArray(), "wrong format
 Reject<InvalidDataException>(new byte[513], "unbounded header");
 Reject<EndOfStreamException>("YUV4MPEG2 W2 H2\nFRAME\nabc"u8.ToArray(), "disconnect in frame");
 
+// Stress the normal decoder with fine horizontal detail in both orientations.
+foreach (var (w,h) in new[] { (1920,1080), (1080,1920) })
+{
+    using var hd = new MemoryStream();
+    hd.Write(Encoding.ASCII.GetBytes($"YUV4MPEG2 W{w} H{h} F30:1 C420jpeg\nFRAME\n"));
+    var row = new byte[w];
+    for (int i=0; i<w; i++) row[i] = (byte)(i % 2 == 0 ? 16 : 235);
+    for (int i=0; i<h; i++) hd.Write(row);
+    hd.Write(Enumerable.Repeat((byte)128,w*h/2).ToArray());
+    hd.Position=0;
+    var stream = new PhoneVideo(hd);
+    stream.ReadFrame();
+    Check(stream.Width == w && stream.Height == h && stream.Pixels.Length == w*h*4 &&
+        stream.Pixels[0] == 0 && stream.Pixels[4] == 255 && stream.Pixels[^8] == 0 && stream.Pixels[^4] == 255,
+        "full HD single-pixel detail");
+}
 var q = new PointerQueue();
 void Report(params byte[] bytes) => Check(q.Next()?.SequenceEqual(bytes) == true, "HID sequence");
 q.Add(false, 300, -2, 0);
@@ -77,6 +93,9 @@ try
     var receiver = new Receiver();
     var info = receiver.StartInfo(work.FullName);
     var options = info.ArgumentList;
+    Check(options[options.IndexOf("-s")+1] == "1920x1080@30", "request full HD from iPhone");
+    Check(new Receiver(reduceResolution:true).StartInfo(work.FullName).ArgumentList.Contains("1280x720@30"),
+        "low bandwidth fallback");
     Check(!info.UseShellExecute && Path.IsPathFullyQualified(info.FileName), "fixed receiver");
     Check(options[options.IndexOf("-pin")+1] == receiver.Code && receiver.Code.Length == 4, "session PIN");
     Check(options[options.IndexOf("-n")+1] == receiver.Name, "mirroring name");
@@ -115,6 +134,23 @@ Check(motion.Wheel(-360) == -3 && motion.Wheel(240) == 2, "fast wheel");
 Check(new PointerMotion(180).Move(10,-5) == (18,-9), "fast pointer");
 var binding = LinkSnapshot.Inspect(1, true, false, "first", 2);
 Check(binding.State == LinkState.Connected, "single subscriber");
+var savedId = PhoneIdentity.Fingerprint(binding);
+Check(savedId is { Length:64 } && !savedId.Contains("first") &&
+    PhoneIdentity.Matches(savedId, LinkSnapshot.Inspect(1,true,false,"first",6)), "recognize only the last paired phone");
+Check(!PhoneIdentity.Matches(null,binding) && !PhoneIdentity.Matches(savedId,new(LinkState.Waiting)) &&
+    !PhoneIdentity.Matches(savedId,LinkSnapshot.Inspect(1,true,false,"second",2)) &&
+    !PhoneIdentity.Matches(savedId,LinkSnapshot.Inspect(2,true,false,"first",2)), "no shortcut for an unverified target");
+Check(PointerGlide.Contains(151,301,400,600,300,600,40,90) &&
+    !PointerGlide.Contains(49,300,400,600,300,600,40,90) &&
+    !PointerGlide.Contains(350,300,400,600,300,600,40,90) &&
+    !PointerGlide.Contains(151,35,400,600,300,600,40,90) &&
+    !PointerGlide.Contains(151,510,400,600,300,600,40,90),"reject letterboxing, controls and edges");
+Check(PointerGlide.Contains(0,50,600,400,600,300,0,0) &&
+    !PointerGlide.Contains(590,350,600,400,600,300,0,0) &&
+    !PointerGlide.Contains(10,10,0,0,600,300,0,0),"rotated video and teardown");
+var travel = new PointerGlide(100,250);
+Check(travel.Move(100,250)==(0,0) && travel.Move(100.5,249.5)==(0,0) &&
+    travel.Move(101,249)==(1,-1) && travel.Move(101,90)==(0,-159),"smooth entry and upward movement at fractional DPI");
 Check(binding != LinkSnapshot.Inspect(1,true,false,"first",3), "same phone resubscribed");
 Check(binding != LinkSnapshot.Inspect(1,true,false,"second",2), "changed phone");
 Check(LinkSnapshot.Inspect(2,true,false,"first",2).State == LinkState.Multiple, "second subscriber");
@@ -188,7 +224,9 @@ var scratch = Directory.CreateTempSubdirectory("yori-runtime-");
 try
 {
     var prefs = Path.Combine(scratch.FullName, "preferences.json");
-    Check(Preferences.Load(prefs) == new Preferences(false,100), "opt in only");
+    Check(Preferences.Load(prefs) == new Preferences(true,100), "default prepare Bluetooth without taking control");
+    File.WriteAllText(prefs,"{\"Speed\":100,\"PrepareMouse\":false}");
+    Check(Preferences.Load(prefs) == new Preferences(false,100), "respect a previous view-only preference");
     new Preferences(true,70).Save(prefs);
     Check(Preferences.Load(prefs) == new Preferences(true,70), "persist choice");
     File.WriteAllText(prefs,"{");
@@ -228,7 +266,7 @@ try
     Check(wide.Width == 919 && wide.Height == 468 && wide.X + wide.Width <= 0,"landscape fits work area");
     var bounded = WindowBox.Fit(new(0,0,1280,720),compact,0.45,430,16,38);
     Check(bounded.Height <= 720 && bounded.X >= 0 && bounded.Y >= 0,"clamp after monitor change");
-    var custom = new Preferences(UseKeys:true,Toggle:9,Portrait:compact,Landscape:wide,Size:430,ScaleY:135,Pin:true);
+    var custom = new Preferences(UseKeys:true,Toggle:9,Portrait:compact,Landscape:wide,Size:430,ScaleY:135,Pin:true,Glide:false,ReduceResolution:true,LastPhone:savedId);
     custom.Save(prefs);
     Check(Preferences.Load(prefs)==custom,"remember both layouts");
     File.WriteAllText(prefs,"{\"Speed\":70,\"PrepareMouse\":true}");
@@ -243,7 +281,7 @@ try
     Check(scroll.Take()==0,"clear wheel backlog");
 
     var args2 = new Receiver(sound:true,second:true).StartInfo(scratch.FullName).ArgumentList;
-    Check(args2.Contains("7102,7002,7003") && args2.Contains("6002,6003,7012") &&
+    Check(args2.Contains("1280x720@30") && args2.Contains("7102,7002,7003") && args2.Contains("6002,6003,7012") &&
         args2[args2.IndexOf("-as")+1].Contains("YoriAudio-"), "separate ports and PCM pipe");
     var args1 = new Receiver().StartInfo(scratch.FullName).ArgumentList;
     Check(args1[args1.IndexOf("-as")+1]=="0","audio off by default");

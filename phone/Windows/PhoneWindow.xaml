@@ -99,8 +99,10 @@
       </StackPanel>
       <StackPanel x:Name="MouseSteps">
       <Border Height="1" Background="#373650" Margin="0,14"/>
-      <TextBlock FontWeight="SemiBold" Foreground="#66DFCA" Text="02    连接蓝牙鼠标"/>
-      <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,4" Text="有画面后点「连接鼠标」。在 iPhone 的「设置 → 辅助功能 → 触控 → 辅助触控」中开启辅助触控，进入「设备 → 蓝牙设备」选择电脑。"/>
+      <CheckBox x:Name="PrepareOnStart" Content="投屏后自动准备鼠标" FontWeight="SemiBold"
+        IsChecked="{Binding IsChecked, ElementName=AutoMouse, Mode=TwoWay}"/>
+      <TextBlock x:Name="PairGuide" Style="{StaticResource Hint}" Margin="0,6,0,4"
+        Text="首次连接时，用 iPhone 找电脑。打开「设置 → 辅助功能 → 触控 → 辅助触控」，开启后在「设备 → 蓝牙设备」中选择下方电脑。"/>
       <TextBlock x:Name="PcName" Foreground="#D9D5F9" FontWeight="SemiBold" TextWrapping="Wrap"/>
       </StackPanel>
      </StackPanel>
@@ -110,7 +112,7 @@
   </ScrollViewer>
   <Border x:Name="Surface" Grid.Row="0" Grid.RowSpan="3" InputMethod.IsInputMethodEnabled="False" Background="Black" Visibility="Collapsed" Focusable="True"
     MouseMove="MovePointer" MouseDown="Press" MouseUp="Lift" MouseWheel="Wheel" LostMouseCapture="CaptureLost" LostKeyboardFocus="InputFocusLost">
-   <Image x:Name="Video" Stretch="Uniform" RenderOptions.BitmapScalingMode="LowQuality"/>
+   <Image x:Name="Video" Stretch="Uniform" SnapsToDevicePixels="True" RenderOptions.BitmapScalingMode="HighQuality"/>
   </Border>
   <Border x:Name="Footer" Panel.ZIndex="5" Grid.Row="2" Background="#E8171625" Padding="12,8,12,12">
    <StackPanel>
@@ -120,6 +122,7 @@
    <ProgressBar x:Name="Progress" Height="4" Foreground="#9786FF" Background="#302E47" BorderThickness="0" Visibility="Collapsed" Margin="2,0,2,12"/>
    <DockPanel>
     <Button x:Name="Stop" DockPanel.Dock="Right" Background="#402634" Foreground="#FFC2C9" MinWidth="64" Content="停止" Margin="8,0,0,0" Visibility="Collapsed" Click="StopClick"/>
+    <Button x:Name="WatchOnly" DockPanel.Dock="Right" Padding="8,6" Margin="6,0,0,0" Visibility="Collapsed" Content="仅观看" Click="WatchOnlyClick" ToolTip="停止准备鼠标，继续投屏"/>
     <Button x:Name="MainAction" FontWeight="SemiBold" Background="#6145D7" Foreground="White" MinHeight="44" Click="MainClick"/>
    </DockPanel>
   </StackPanel>
@@ -194,6 +197,10 @@
      <Border Style="{StaticResource Tile}" Margin="0,0,0,12">
       <StackPanel>
        <CheckBox x:Name="AutoHide" Content="自动隐藏控制栏"/>
+       <StackPanel x:Name="QualityOptions" Margin="0,12,0,0">
+        <CheckBox x:Name="ReduceResolution" Content="无线投屏省流量模式"/>
+        <TextBlock Style="{StaticResource Hint}" Margin="0,5,0,0" Text="默认请求 1080p。卡顿时可改用 720p，重新投屏后生效。实际分辨率见「工具」。"/>
+       </StackPanel>
        <CheckBox x:Name="Sound" Content="在电脑播放手机声音" Margin="0,12,0,0"/>
        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="声音在开始投屏前设置，部分应用不传输声音。"/>
        <CheckBox x:Name="Notices" Content="通知摘要（实验性）" Click="NoticeClick" Margin="0,12,0,0"/>
@@ -252,6 +259,8 @@
         <TextBlock Text="快" Style="{StaticResource Hint}" HorizontalAlignment="Right"/>
        </DockPanel>
       <Border Height="1" Background="#373650" Margin="0,14"/>
+       <CheckBox x:Name="Glide" Content="移入画面自动控制" Margin="0,0,0,6"/>
+       <TextBlock Style="{StaticResource Hint}" Text="确认手机后，鼠标移入前台画面即可控制，移出回到电脑。关闭后用 Esc 或右键退出。" Margin="0,0,0,12"/>
        <CheckBox x:Name="Precision" Content="精准移动" Margin="0,0,0,10"/>
        <CheckBox x:Name="Accel" Content="指针加速" Margin="0,0,0,10"/>
        <CheckBox x:Name="Smooth" Content="平滑滚动" Margin="0,0,0,10"/>
@@ -262,10 +271,11 @@
        <Slider x:Name="ScaleY" Minimum="50" Maximum="150" Value="100" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="纵向灵敏度"/>
        <Button Content="重置校准" Click="CenterScale" Margin="0,6,0,14" FontSize="12" Padding="5"/>
        <CheckBox x:Name="AutoMouse"><TextBlock Text="投屏后准备蓝牙鼠标" TextWrapping="Wrap"/></CheckBox>
-       <TextBlock Style="{StaticResource Hint}" Text="允许电脑在投屏时广播鼠标服务，等待手机回连。确认手机名称并点「控制鼠标」后才发送输入。" Margin="0,8,0,0"/>
+       <TextBlock Style="{StaticResource Hint}" Text="自动等待已配对的手机连接。首次控制要核对手机，之后可点画面确认同一台手机。" Margin="0,8,0,0"/>
       </StackPanel>
      </Border>
      <TextBlock Style="{StaticResource Hint}" Margin="2,14,2,18" Text="只在小窗处于前台时控制。左键点按或拖动，滚轮滚动。按 Esc 或点右键将鼠标交还电脑。"/>
+     <Button x:Name="ForgetMouse" Content="忘记上次确认的手机" Visibility="Collapsed" Click="ForgetMouseClick" Margin="0,0,0,10"/>
      <Button x:Name="RestartMouse" Content="重新连接蓝牙鼠标" Margin="0,0,0,10" Click="RestartClick"/>
      <Button Content="完成" Background="#6145D7" Foreground="White" MinHeight="44" Click="ToggleOptions"/>
     </StackPanel>

@@ -33,7 +33,7 @@ public partial class PhoneWindow : Window
         Speed.Value = prefs.Speed;
         AutoMouse.IsChecked = prefs.PrepareMouse;
         Height = Math.Min(Height, SystemParameters.WorkArea.Height - 28);
-        PcName.Text = Environment.MachineName;
+        PcName.Text = "蓝牙设备名  ·  " + Environment.MachineName;
         poll.Tick += Poll;
         StateChanged += (_, _) =>
         {
@@ -51,12 +51,16 @@ public partial class PhoneWindow : Window
         stalled = fitPending = false;
         Status.ToolTip = null;
         Status.FontSize = 13;
+        MainAction.ClearValue(FontSizeProperty);
+        MainAction.ClearValue(System.Windows.Controls.Control.PaddingProperty);
         using var runtime = new Runtime();
         var available = usb ? File.Exists(UsbFiles.Cache) : runtime.Available;
         Header.Visibility = Footer.Visibility = Visibility.Visible;
         ToolsButton.Visibility = Tools.Visibility = Visibility.Collapsed;
         SourceTabs.Visibility = second ? Visibility.Collapsed : Visibility.Visible;
         Sound.IsEnabled = true;
+        QualityOptions.Visibility = usb || second || android ? Visibility.Collapsed : Visibility.Visible;
+        WatchOnly.Visibility = Visibility.Collapsed;
         AndroidSteps.Visibility = android ? Visibility.Visible : Visibility.Collapsed;
         MouseSteps.Visibility = android || second ? Visibility.Collapsed : Visibility.Visible;
         OptionsButton.Visibility = android ? Visibility.Collapsed : Visibility.Visible;
@@ -116,6 +120,7 @@ public partial class PhoneWindow : Window
         if (!HasRecentVideo) return;
         if (pump != null) { ReleaseMouse(); return; }
         if (mouse == null) { await PairAsync(); return; }
+        if (selected == null) { RestartClick(sender, e); return; }
         CapturePhone(confirmTarget:true);
     }
 
@@ -127,7 +132,7 @@ public partial class PhoneWindow : Window
         bool sound = Sound.IsChecked == true;
         SourceTabs.Visibility = Visibility.Collapsed;
         Sound.IsEnabled = false;
-        var receiver = new Receiver(sound, second) {
+        var receiver = new Receiver(sound, second, ReduceResolution.IsChecked == true) {
             SoundFailed = () => Dispatcher.InvokeAsync(() => {
                 if (session == lifetime && !token.IsCancellationRequested)
                     Hint("声音播放中断，画面仍可使用。请检查音频输出设备。",true);
@@ -282,7 +287,7 @@ public partial class PhoneWindow : Window
         ShowOptions(false);
         Setup.Visibility = Visibility.Collapsed;
         Surface.Visibility = MainAction.Visibility = Visibility.Visible;
-        Display("正在投屏  ·  仅观看", "连接鼠标", "开启 iPhone 辅助触控，然后点「连接鼠标」。", true);
+        Display("正在投屏  ·  仅观看", "连接鼠标", "点「连接鼠标」，再用 iPhone 的辅助触控搜索电脑。", true);
         if (second)
         {
             MainAction.Visibility = Visibility.Collapsed;
@@ -322,6 +327,7 @@ public partial class PhoneWindow : Window
             ReleaseMouse();
             Tools.Visibility = Visibility.Collapsed;
             RestartMouse.Visibility = Live && !second ? Visibility.Visible : Visibility.Collapsed;
+            ForgetMouse.Visibility = !second && prefs.LastPhone != null ? Visibility.Visible : Visibility.Collapsed;
             _ = CheckRadioAsync();
         }
         else if (Options.Visibility == Visibility.Visible)

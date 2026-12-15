@@ -7,7 +7,7 @@ using Microsoft.Win32.SafeHandles;
 
 namespace YoriPhone;
 
-internal sealed class Receiver(bool sound = false, bool second = false)
+internal sealed class Receiver(bool sound = false, bool second = false, bool reduceResolution = false)
 {
     public string Name { get; } = "YoriDesk-" + RandomNumberGenerator.GetString("ABCDEFGHJKLMNPQRSTUVWXYZ", 3);
     public string Code { get; } = RandomNumberGenerator.GetInt32(1000,10000).ToString();
@@ -33,7 +33,9 @@ internal sealed class Receiver(bool sound = false, bool second = false)
         foreach (string arg in new[] {
             "-rc", "yori.rc", "-n", Name, "-nh", "-m", "-pin", Code,
             "-p", "tcp", second ? "7102,7002,7003" : "7100,7000,7001", "-p", "udp", second ? "6002,6003,7012" : "6000,6001,7011",
-            "-s", "1280x720@30", "-fps", "30",
+            // AirPlay negotiates the actual frame size. Keep the viewing-only
+            // auxiliary stream small when two decoders are active.
+            "-s", second || reduceResolution ? "1280x720@30" : "1920x1080@30", "-fps", "30",
             "-vp", "h264parse config-interval=-1 disable-passthrough=true",
             "-vd", "avdec_h264 output-corrupt=false discard-corrupted-frames=true",
             "-vc", "videoconvert ! video/x-raw,format=I420", "-vs", sink,

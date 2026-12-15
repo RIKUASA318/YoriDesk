@@ -20,12 +20,57 @@ public partial class PhoneWindow
     PointerMotion motion = new(100);
     Task draining = Task.CompletedTask;
     NativePoint? restore;
+    PointerGlide? glide;
+    bool blockHover;
+    long waitingSince;
+
+    bool InsideVideo(Point point) => screen != null && PointerGlide.Contains(
+        point.X, point.Y, Surface.ActualWidth, Surface.ActualHeight, screen.PixelWidth, screen.PixelHeight,
+        Header.IsVisible ? Header.ActualHeight : 0, Footer.IsVisible ? Footer.ActualHeight : 0);
+
+    bool CanEnter => !second && !selecting && IsActive && HasRecentVideo &&
+        !Tools.IsVisible && !Options.IsVisible && Glide.IsChecked == true &&
+        draining.IsCompleted && selected != null && pump == null;
+
+    void LeaveVideo()
+    {
+        ReleaseMouse();
+        blockHover = false;
+    }
+
+    bool AwaitingMouse => Live && mouse != null && confirmed == null && !stalled;
+
+    void WatchOnlyClick(object sender, RoutedEventArgs e)
+    {
+        StopMouse();
+        Display("正在投屏  ·  仅观看", "连接鼠标", "鼠标已关闭，投屏仍在继续。", true);
+    }
+
+    void ForgetMouseClick(object sender, RoutedEventArgs e)
+    {
+        prefs = prefs with { LastPhone = null };
+        ForgetMouse.Visibility = Visibility.Collapsed;
+        SavePrefs();
+        if (Live) WatchOnlyClick(sender,e);
+        RadioState.Text = "已清除本机记录。系统蓝牙配对仍保留。";
+    }
+
+    void StopMouse()
+    {
+        ForgetTarget();
+        var previous = mouse;
+        mouse = preparing = checking = null;
+        previous?.Dispose();
+        recovering = false;
+        recovery.Reset();
+    }
 
     void Display(string status, string action, string hint, bool enabled, bool warning = false)
     {
         Dot.Fill = warning ? Brushes.SandyBrown : Brushes.Turquoise;
         liveStatus = status;
         UpdateLiveLayout();
+        WatchOnly.Visibility = AwaitingMouse ? Visibility.Visible : Visibility.Collapsed;
         MainAction.Content = action;
         MainAction.IsEnabled = enabled;
         Hint(hint, warning);
@@ -35,11 +80,7 @@ public partial class PhoneWindow
     {
         ShowOptions(false);
         if (!Live) return;
-        ForgetTarget();
-        mouse?.Dispose();
-        mouse = null;
-        recovering = false;
-        recovery.Reset();
+        StopMouse();
         await PairAsync();
     }
 
@@ -56,6 +97,7 @@ public partial class PhoneWindow
             await link.StartAsync().WaitAsync(TimeSpan.FromSeconds(15));
             if (!Live || mouse != link) return;
             preparing = null;
+            waitingSince = Environment.TickCount64;
             Poll(null, EventArgs.Empty);
         }
         catch (Exception ex)
@@ -124,6 +166,7 @@ public partial class PhoneWindow
                 if (pump == null) MainAction.IsEnabled = draining.IsCompleted;
                 return;
             }
+            if (selected != null) waitingSince = Environment.TickCount64;
             ForgetTarget();
             switch (snapshot.State)
             {
@@ -137,19 +180,28 @@ public partial class PhoneWindow
                     Offline(link);
                     break;
                 case LinkState.Waiting:
-                    Display("等待蓝牙连接", "等待手机配对",
-                        $"在 iPhone 辅助触控的「设备 → 蓝牙设备」中选择 {Environment.MachineName}，核对配对提示。", false);
+                    ShowPairing(Environment.TickCount64 - waitingSince >= 20000);
                     break;
                 case LinkState.Connected:
                     if (checking != link)
                     {
-                        if (MainAction.IsEnabled) Display("确认蓝牙连接", "正在检查…", "正在核对已配对的手机。", false);
+                        if (MainAction.IsEnabled && liveStatus != "等待系统确认")
+                            Display("确认蓝牙连接", "正在检查…", "正在核对已配对的手机。", false);
                         _ = VerifyAsync(link, snapshot);
                     }
                     break;
             }
         }
         catch (Exception) { Offline(link); }
+    }
+
+    void ShowPairing(bool delayed)
+    {
+        PeerName.Text = "蓝牙设备名  ·  " + Environment.MachineName;
+        PeerName.Visibility = Visibility.Visible;
+        Display("用 iPhone 找电脑", delayed ? "重试连接" : "等待配对",
+            delayed ? "没搜到？检查两端蓝牙，重试后在 iPhone 上重新打开「辅助触控 → 设备 → 蓝牙设备」。" :
+            "在 iPhone 上开启「设置 → 辅助功能 → 触控 → 辅助触控」，在「设备 → 蓝牙设备」选择上方电脑。", delayed, delayed);
     }
 
     void Offline(PhoneMouse link)
@@ -175,7 +227,7 @@ public partial class PhoneWindow
             if (device == null || device.ConnectionStatus != BluetoothConnectionStatus.Connected ||
                 !device.DeviceInformation.Pairing.IsPaired)
             {
-                Display("等待系统确认", "等待配对", "请在 iPhone 和 Windows 上确认配对，并检查辅助触控。", false);
+                Display("等待系统确认", "重试连接", "请在两端确认配对，保持 iPhone 辅助触控开启。", true);
                 return;
             }
             var name = string.IsNullOrWhiteSpace(device.Name) ? "已配对的设备" : device.Name;
@@ -185,12 +237,15 @@ public partial class PhoneWindow
             recovery.Reset();
             PeerName.Text = $"蓝牙设备  ·  {name}";
             PeerName.Visibility = Visibility.Visible;
-            Display("蓝牙鼠标就绪", "控制鼠标", "请确认蓝牙设备就是正在投屏的手机。", draining.IsCompleted);
+            bool known = PhoneIdentity.Matches(prefs.LastPhone, target);
+            Display("蓝牙鼠标就绪", known ? "控制鼠标" : "确认并控制",
+                known ? "上次确认的手机已连接。核对名称后，点画面即可接管。" :
+                "核对上方手机与投屏一致后再确认。下次会记住这台手机。", draining.IsCompleted);
         }
         catch (Exception)
         {
             if (mouse == link && HasRecentVideo)
-                Display("正在投屏  ·  仅观看", "等待蓝牙确认", "请检查 Windows 蓝牙配对通知。可在「设置」中重新连接。", false, true);
+                Display("等待系统确认", "重试连接", "请检查 Windows 的配对通知，并在手机上确认电脑名称。", true, true);
         }
         finally
         {
@@ -204,10 +259,10 @@ public partial class PhoneWindow
     [DllImport("user32.dll")] static extern bool GetCursorPos(out NativePoint p);
     [StructLayout(LayoutKind.Sequential)] struct NativePoint { public int X, Y; }
 
-    void CapturePhone(bool confirmTarget = false)
+    void CapturePhone(bool confirmTarget = false, Point? enteredAt = null)
     {
         var link = mouse;
-        if (second || link == null || (!confirmTarget && selected != confirmed) || !IsActive || Options.IsVisible || !draining.IsCompleted ||
+        if (second || selecting || pump != null || link == null || (!confirmTarget && selected != confirmed) || !IsActive || Options.IsVisible || !draining.IsCompleted ||
             !HasRecentVideo || selected is not { } target) return;
         try
         {
@@ -221,7 +276,14 @@ public partial class PhoneWindow
             }
             confirmed = target;
             PeerName.Visibility = Visibility.Collapsed;
-            restore = point;
+            if (confirmTarget && !PhoneIdentity.Matches(prefs.LastPhone, target))
+            {
+                prefs = prefs with { LastPhone = PhoneIdentity.Fingerprint(target) };
+                SavePrefs();
+            }
+            blockHover = false;
+            var free = Glide.IsChecked == true;
+            restore = free ? null : point;
             pressed = false;
             motion = new((int)Speed.Value, Precision.IsChecked == true, Accel.IsChecked == true,
                 Reverse.IsChecked == true, (int)ScaleX.Value, (int)ScaleY.Value);
@@ -236,8 +298,23 @@ public partial class PhoneWindow
             pump.Prime();
             StartKeyboard(link, target);
             Surface.Cursor = Cursors.None;
-            Display(keyboard == null ? "鼠标控制" : "键鼠控制", "释放  ·  Esc", "左键点按或拖动，滚轮滑动。按 Esc 或点右键退出。", true);
-            Center();
+            Display(keyboard == null ? "鼠标控制" : "键鼠控制", "释放  ·  Esc",
+                free ? "看手机圆形指针。按住左键上拖或滚轮滑动，移出画面或按 Esc 退出。" :
+                    "左键点按或拖动，滚轮滑动。按 Esc 或点右键退出。", true);
+            if (free)
+            {
+                if (AutoHide.IsChecked == true)
+                {
+                    hide.Stop();
+                    Header.Visibility = Footer.Visibility = Visibility.Collapsed;
+                }
+                // Manual activation starts in the middle once. On hover, preserve
+                // the real desktop position so crossing either edge is continuous.
+                Point start = enteredAt ?? new Point(Surface.ActualWidth / 2, Surface.ActualHeight / 2);
+                glide = new(start.X, start.Y);
+                if (enteredAt == null) Center();
+            }
+            else Center();
         }
         catch (Exception) { ReleaseMouse(); Hint("无法接管鼠标，请检查电脑蓝牙。", true); }
     }
@@ -247,6 +324,8 @@ public partial class PhoneWindow
         var current = pump;
         if (current == null) return;
         pump = null;
+        blockHover = true;
+        glide = null;
         smoothWheel.Stop();
         scroll.Reset();
         held.Clear();
@@ -258,7 +337,9 @@ public partial class PhoneWindow
         Surface.ReleaseMouseCapture();
         if (IsActive && WindowState != WindowState.Minimized && restore is { } p) SetCursorPos(p.X, p.Y);
         restore = null;
-        Display("正在投屏  ·  仅观看", "控制鼠标", "鼠标已交还电脑。点「控制鼠标」继续。", draining.IsCompleted);
+        Display("正在投屏  ·  仅观看", "控制鼠标", Glide.IsChecked == true ?
+            "鼠标已回到电脑。移出小窗再移入，或点画面继续控制。" : "鼠标已交还电脑。点「控制鼠标」继续。", draining.IsCompleted);
+        ShowBars();
     }
 
     void InputFocusLost(object sender, KeyboardFocusChangedEventArgs e) => ReleaseMouse();
@@ -272,11 +353,31 @@ public partial class PhoneWindow
     }
     void MovePointer(object sender, MouseEventArgs e)
     {
-        if (pump == null) return;
-        if (!IsActive || !GetCursorPos(out var p)) { ReleaseMouse(); return; }
-        var (x,y) = Center(p);
+        Point pos = e.GetPosition(Surface);
+        if (pump == null)
+        {
+            if (CanEnter && !blockHover && selected == confirmed && InsideVideo(pos) &&
+                e.LeftButton == MouseButtonState.Released && e.RightButton == MouseButtonState.Released &&
+                e.MiddleButton == MouseButtonState.Released && Keyboard.Modifiers == ModifierKeys.None)
+                CapturePhone(enteredAt:pos);
+            return;
+        }
+        if (!IsActive || !HasRecentVideo) { ReleaseMouse(); return; }
+        int dx,dy;
+        if (glide != null)
+        {
+            if (!pressed && !InsideVideo(pos)) { LeaveVideo(); return; }
+            (dx,dy) = glide.Move(pos.X,pos.Y);
+        }
+        else
+        {
+            if (!GetCursorPos(out var p)) { ReleaseMouse(); return; }
+            var (x,y) = Center(p);
+            dx = p.X - x;
+            dy = p.Y - y;
+        }
         if (typing) return;
-        var (dx,dy) = motion.Move(p.X - x, p.Y - y);
+        (dx,dy) = motion.Move(dx,dy);
         if ((dx | dy) != 0) Report(dx,dy);
     }
     void Press(object sender, MouseButtonEventArgs e)
@@ -288,18 +389,38 @@ public partial class PhoneWindow
             e.Handled = true;
             return;
         }
-        if (pump == null) return;
+        var pos = e.GetPosition(Surface);
+        if (pump == null)
+        {
+            if (e.ChangedButton == MouseButton.Left && HasRecentVideo)
+            {
+                ShowBars();
+                if (CanEnter && InsideVideo(pos) && selected is { } target &&
+                    (confirmed == target || PhoneIdentity.Matches(prefs.LastPhone, target)))
+                {
+                    // Consume the confirmation click. Never tap a phone app as a side effect.
+                    e.Handled = true;
+                    CapturePhone(confirmTarget:true, enteredAt:pos);
+                }
+            }
+            return;
+        }
+        if (glide != null && !pressed && !InsideVideo(pos)) { LeaveVideo(); return; }
         if (e.ChangedButton == MouseButton.Right) { e.Handled = true; ReleaseMouse(); return; }
         if (typing) { e.Handled = true; return; }
         if (e.ChangedButton == MouseButton.Left) { pressed = true; Report(); }
     }
     void Lift(object sender, MouseButtonEventArgs e)
     {
-        if (pump != null && !typing && e.ChangedButton == MouseButton.Left) { pressed = false; Report(); }
+        if (pump == null || typing || !pressed || e.ChangedButton != MouseButton.Left) return;
+        pressed = false;
+        Report();
+        if (glide != null && !InsideVideo(e.GetPosition(Surface))) LeaveVideo();
     }
     void Wheel(object sender, MouseWheelEventArgs e)
     {
         if (pump == null) return;
+        if (glide != null && !pressed && !InsideVideo(e.GetPosition(Surface))) { LeaveVideo(); return; }
         if (typing) { e.Handled = true; return; }
         int steps = motion.Wheel(e.Delta);
         if (steps != 0 && Smooth.IsChecked == true)

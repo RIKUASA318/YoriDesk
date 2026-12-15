@@ -63,7 +63,14 @@ static class Program
             window.Show();
             window.UpdateLayout();
             Snapshot(window,"01-wireless");
+            Check(Get<CheckBox>("PrepareOnStart").IsChecked == true && Get<CheckBox>("Glide").IsChecked == true &&
+                Get<StackPanel>("QualityOptions").Visibility == Visibility.Visible, "wireless mouse and quality defaults");
+            // These UI checks never publish Bluetooth services on the runner.
+            Get<CheckBox>("PrepareOnStart").SetCurrentValue(ToggleButton.IsCheckedProperty,false);
+            window.UpdateLayout();
+            Check(Get<CheckBox>("AutoMouse").IsChecked == false, "view only selection reaches preferences");
             Click("Cable");
+            Check(Get<StackPanel>("QualityOptions").Visibility == Visibility.Collapsed, "wireless quality hidden on USB");
             Snapshot(window,"02-usb");
             Check(Get<TextBlock>("Intro").Text.Contains("USB"),"USB instructions");
             Click("AndroidTab");
@@ -79,6 +86,30 @@ static class Program
             Frame(360,780);
             Check(Get<Border>("Surface").IsVisible && Get<Button>("ToolsButton").IsVisible,"portrait video");
             Snapshot(window,"03-portrait");
+            Check(RenderOptions.GetBitmapScalingMode(Get<Image>("Video"))==BitmapScalingMode.HighQuality,
+                "high quality downscaling");
+            var mouse = type.GetField("mouse",Private)!;
+            // A dormant provider is sufficient to render waiting/only-view states.
+            // No radio is opened, and no paired device is queried.
+            mouse.SetValue(window,Activator.CreateInstance(mouse.FieldType,new object[]{false}));
+            Call("ShowPairing",false);
+            Snapshot(window,"03-pair");
+            window.UpdateLayout();
+            Check(Get<TextBlock>("PeerName").Text.Contains(Environment.MachineName) &&
+                Get<TextBlock>("Help").Text.Contains("辅助触控") && !Get<Button>("MainAction").IsEnabled,
+                "show the computer name and iPhone pairing instructions");
+            Call("SetSize",240);
+            window.UpdateLayout();
+            Call("ShowPairing",true);
+            Snapshot(window,"03-pair-small");
+            Check(Get<Button>("WatchOnly").IsVisible && Get<Button>("MainAction").ActualWidth>=70,
+                "pairing actions fit the compact window");
+            Check(Get<Button>("MainAction").IsEnabled && Get<Button>("MainAction").Content.ToString()!.Contains("重试"),
+                "retry stays available without stopping the video");
+            Call("WatchOnlyClick",window,new RoutedEventArgs());
+            Check(Get<Button>("MainAction").Content.ToString()=="连接鼠标" && Get<Border>("Surface").IsVisible,
+                "stop mouse without stopping the video");
+            Call("SetSize",300);
             Click("ToolsButton");
             Snapshot(window,"04-tools");
             Check(Get<Border>("Tools").IsVisible && Get<Button>("Record").ActualWidth > 0,"tool menu");

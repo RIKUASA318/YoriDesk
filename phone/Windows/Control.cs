@@ -3,11 +3,12 @@ using System.Text.Json;
 
 namespace YoriPhone;
 
-internal sealed record Preferences(bool PrepareMouse = false, int Speed = 100,
+internal sealed record Preferences(bool PrepareMouse = true, int Speed = 100,
     bool Precision = false, bool Accelerate = false, bool Smooth = true, bool Reverse = false,
     bool UseKeys = false, bool AutoHide = true, bool Sound = false, int Toggle = 8,
     WindowBox? Portrait = null, WindowBox? Landscape = null, int ScaleX = 100, int ScaleY = 100,
-    int Size = 300, bool Pin = false)
+    int Size = 300, bool Pin = false, bool Glide = true, bool ReduceResolution = false,
+    string? LastPhone = null)
 {
     public static Preferences Load(string path)
     {
@@ -149,4 +150,47 @@ internal sealed class Recovery
         return true;
     }
     public void Reset() { next = attempts = 0; }
+}
+
+// Windows pairing is still required. This local hint only permits confirming
+// the last phone with a click. A new session never gains input from hover alone.
+internal static class PhoneIdentity
+{
+    internal static string? Fingerprint(LinkSnapshot target) =>
+        target.State == LinkState.Connected && !string.IsNullOrEmpty(target.Id)
+            ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+                System.Text.Encoding.UTF8.GetBytes(target.Id)))
+            : null;
+
+    internal static bool Matches(string? previous, LinkSnapshot target) =>
+        previous != null && previous == Fingerprint(target);
+}
+
+// Track movement in the displayed image, excluding black bars. HID is relative:
+// retain fractional movement and never send a jump on the first sample.
+internal sealed class PointerGlide(double x, double y)
+{
+    double lastX = x, lastY = y, restX, restY;
+
+    public static bool Contains(double x, double y, double width, double height,
+        int pixelsWide, int pixelsHigh, double header, double footer)
+    {
+        if (width <= 0 || height <= 0 || pixelsWide <= 0 || pixelsHigh <= 0) return false;
+        double scale = Math.Min(width / pixelsWide, height / pixelsHigh);
+        double left = (width - pixelsWide * scale) / 2, top = (height - pixelsHigh * scale) / 2;
+        return x >= left && x < width - left &&
+               y >= Math.Max(top, header) && y < height - Math.Max(top, footer);
+    }
+
+    public (int X,int Y) Move(double nextX, double nextY)
+    {
+        restX += nextX - lastX;
+        restY += nextY - lastY;
+        lastX = nextX;
+        lastY = nextY;
+        int dx = (int)restX, dy = (int)restY;
+        restX -= dx;
+        restY -= dy;
+        return (dx,dy);
+    }
 }
