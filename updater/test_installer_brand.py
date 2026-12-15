@@ -45,12 +45,25 @@ if lang == "zh-cn" and module.exists():
     from test_settings_ui import activate, find_label
     client = phone_dir.parent / "YoriDesk.exe"
     subprocess.Popen([str(client)])
-    home = find_label("手机反控", embedded=True).top_level_parent()
+    home = find_label("连接伙伴设备", embedded=True).top_level_parent()
+    # The entry follows YoriDesk's language even on the English Windows runner.
+    assert find_label("手机反控", embedded=True).top_level_parent().process_id() == home.process_id()
     activate("手机反控")
     phone = Desktop(backend="win32").window(title_re=r"^YoriDesk\s*·\s*手机反控$", process=home.process_id())
     phone.wait("visible", timeout=40)
     assert phone.wrapper_object().process_id() == home.process_id()
     phone.wrapper_object().capture_as_image().save("reach-uninstall-before-iphone.png")
+    # Switch the installed panel without requesting a download or device access.
+    panel = Desktop(backend="uia").window(handle=phone.wrapper_object().handle)
+    android = panel.child_window(auto_id="AndroidTab", control_type="Button")
+    android.wait("exists enabled", timeout=15)
+    android.wrapper_object().invoke()
+    detect = panel.child_window(auto_id="MainAction", control_type="Button")
+    wait_until(10, .2, lambda: "检测" in detect.window_text())
+    for option in ("AndroidViewOnly", "AndroidSound"):
+        panel.child_window(auto_id=option, control_type="CheckBox").wait("exists enabled", timeout=10)
+    phone.wrapper_object().capture_as_image().save("reach-uninstall-android.png")
+    print("Verified the Android USB tab, mode controls and device detection entry inside the installed client.")
     phone.wrapper_object().close()
     phone.wait_not("exists", timeout=15)
     # Leave the loaded DLL in the running client for the uninstall check.
