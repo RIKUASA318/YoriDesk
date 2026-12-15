@@ -68,7 +68,7 @@ internal sealed class AndroidUsb : IDisposable
         env.Remove("ANDROID_ADB_SERVER_ADDRESS");
         env["ADB_MDNS_AUTO_CONNECT"] = "0";
         env["ANDROID_ADB_SERVER_PORT"] = port.ToString();
-        env["ADB_SERVER_SOCKET"] = "tcp:127.0.0.1:" + port;
+        env["ADB_SERVER_SOCKET"] = "tcp:" + port;
         return info;
     }
 
@@ -123,9 +123,20 @@ internal sealed class AndroidUsb : IDisposable
     {
         // Keep adb in the foreground so it cannot outlive the local job.
         var info = Command(bin,Port,"adb.exe");
+        info.ArgumentList.Add("-L");
+        info.ArgumentList.Add("tcp:" + Port);
         info.ArgumentList.Add("nodaemon");
         info.ArgumentList.Add("server");
+        token.ThrowIfCancellationRequested();
         using var server = Start(info);
+        var startup = Environment.TickCount64 + 15000;
+        var network = System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties();
+        while (!network.GetActiveTcpListeners().Any(e => e.Port == Port && IPAddress.IsLoopback(e.Address)))
+        {
+            if (server.HasExited || Environment.TickCount64 >= startup)
+                throw new InvalidDataException("安卓 USB 服务未能在本机启动，请检查是否有其他连接工具占用。");
+            await Task.Delay(200, token);
+        }
         var end = Environment.TickCount64 + 90000;
         string message = "请检查 USB 连接。";
         while (Environment.TickCount64 < end)

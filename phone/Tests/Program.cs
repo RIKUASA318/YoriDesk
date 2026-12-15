@@ -287,7 +287,7 @@ try
         view.ArgumentList.Contains("--serial=ADB12345") && !view.UseShellExecute,"Android isolated viewing");
     var control = AndroidUsb.Mirror(storage,31452,android,false,true,false,360);
     Check(!control.ArgumentList.Contains("--no-control") && !control.ArgumentList.Contains("--no-audio") &&
-        control.Environment["ADB_SERVER_SOCKET"]=="tcp:127.0.0.1:31452" && control.ArgumentList.Contains("--window-width=360") &&
+        control.Environment["ADB_SERVER_SOCKET"]=="tcp:31452" && control.ArgumentList.Contains("--window-width=360") &&
         control.Environment["ADB"]==Path.Combine(storage,"adb.exe"),"Android local mouse and keyboard session");
     var androidZip = Path.Combine(storage,Runtime.AndroidArchive);
     File.WriteAllText(androidZip,"invalid");
@@ -313,6 +313,8 @@ try
             var detect = usbProbe.DetectAsync(s=>indicator.TrySetResult(s),cancelProbe.Token);
             if (await Task.WhenAny(detect,indicator.Task) == detect) throw new Exception("Unexpected device: " + (await detect).Name);
             Check((await indicator.Task).Contains("数据线"),"Android USB discovery with the verified adb executable");
+            Check(System.Net.NetworkInformation.IPGlobalProperties.GetIPGlobalProperties().GetActiveTcpListeners()
+                .Any(e=>e.Port==usbProbe.Port && System.Net.IPAddress.IsLoopback(e.Address)), "private adb loopback port");
             cancelProbe.Cancel();
             try { await detect; throw new Exception("Detection should cancel"); }
             catch (OperationCanceledException) { Check(true,"cancel Android USB discovery"); }
