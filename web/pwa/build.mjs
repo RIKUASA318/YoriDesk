@@ -48,7 +48,7 @@ const mobile = nested
       }
     } catch {}
   </script>
-  <link rel="stylesheet" data-theme href="./home.css?v=15">
+  <link rel="stylesheet" data-theme href="./home.css?v=16">
   <link rel="stylesheet" data-handset href="./handset.css?v=6">
   <link rel="stylesheet" media="(min-width: 600px) and (min-height: 561px)" href="./tablet.css?v=2">
   <link rel="modulepreload" data-home href="./home.mjs?v=14">
