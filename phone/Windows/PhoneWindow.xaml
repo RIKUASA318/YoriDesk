@@ -8,34 +8,10 @@
  PreviewMouseMove="Reveal" PreviewMouseWheel="Zoom"
  Deactivated="DeactivatedHandler" Closing="ClosingHandler">
  <Window.Resources>
-  <SolidColorBrush x:Key="Accent" Color="#B4A4FF"/>
-  <Style x:Key="PhoneButton" TargetType="Button">
-   <Setter Property="Foreground" Value="#E9E8FF"/>
-   <Setter Property="Background" Value="#2A293F"/>
-   <Setter Property="Padding" Value="13,9"/>
-   <Setter Property="Cursor" Value="Hand"/>
-   <Setter Property="Template">
-    <Setter.Value>
-     <ControlTemplate TargetType="Button">
-      <Border x:Name="Shape" CornerRadius="10" Background="{TemplateBinding Background}" Padding="{TemplateBinding Padding}">
-       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Shape" Property="Opacity" Value="0.86"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Shape" Property="Opacity" Value="0.66"/></Trigger>
-       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Shape" Property="Opacity" Value="0.55"/></Trigger>
-      </ControlTemplate.Triggers>
-     </ControlTemplate>
-    </Setter.Value>
-   </Setter>
-  </Style>
-  <Style TargetType="Button" BasedOn="{StaticResource PhoneButton}"/>
-  <Style TargetType="CheckBox">
-   <Setter Property="Cursor" Value="Hand"/>
-   <Setter Property="Foreground" Value="#E0DEF7"/>
-   <Setter Property="VerticalContentAlignment" Value="Center"/>
-   <Setter Property="VerticalAlignment" Value="Center"/>
-  </Style>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="PhoneControls.xaml"/>
+   </ResourceDictionary.MergedDictionaries>
   <Style x:Key="Hint" TargetType="TextBlock">
    <Setter Property="Foreground" Value="#BCBAD3"/>
    <Setter Property="TextWrapping" Value="Wrap"/>
@@ -49,6 +25,7 @@
    <Setter Property="CornerRadius" Value="15"/>
    <Setter Property="Padding" Value="16"/>
   </Style>
+  </ResourceDictionary>
  </Window.Resources>
  <Grid x:Name="Layout" Background="#12121F">
   <Grid.RowDefinitions><RowDefinition Height="Auto"/><RowDefinition/><RowDefinition Height="Auto"/></Grid.RowDefinitions>
@@ -58,7 +35,7 @@
      FontSize="12" Click="ToggleTools" ToolTip="画面、键盘和录制" Content="工具" Visibility="Collapsed"/>
    <Button x:Name="OptionsButton" DockPanel.Dock="Right" Padding="7,5" Margin="5,0,0,0"
      FontSize="12" Click="ToggleOptions" ToolTip="连接诊断、键盘和鼠标" Content="设置"/>
-   <CheckBox x:Name="Pin" Content="置顶" DockPanel.Dock="Right" Click="PinWindow" FontSize="13"/>
+   <CheckBox x:Name="Pin" Margin="0,0,3,0" Content="置顶" DockPanel.Dock="Right" Click="PinWindow" FontSize="13"/>
    <Ellipse x:Name="Dot" Width="8" Height="8" Fill="#9A8AF8" Margin="0,0,6,0"/>
    <TextBlock x:Name="Status" VerticalAlignment="Center" FontWeight="SemiBold" FontSize="13" TextTrimming="CharacterEllipsis"/>
    </DockPanel>
@@ -86,7 +63,7 @@
     <Border x:Name="PairCard" Style="{StaticResource Tile}" Background="#25203F" BorderBrush="#48406E" Margin="0,0,0,12">
      <StackPanel>
       <TextBlock Text="在「屏幕镜像」中选择" Style="{StaticResource Hint}"/>
-      <TextBlock x:Name="ReceiverName" Foreground="#CCBFFF" FontWeight="SemiBold" FontSize="20" Margin="0,3,0,12"/>
+      <TextBlock x:Name="ReceiverName" TextWrapping="Wrap" Foreground="#CCBFFF" FontWeight="SemiBold" FontSize="20" Margin="0,3,0,12"/>
       <Border Background="#151429" CornerRadius="10" Padding="12,6">
        <DockPanel>
         <TextBlock VerticalAlignment="Center" Text="本次投屏码" Foreground="#C9C4E8"/>
@@ -183,10 +160,10 @@
     <TextBlock Text="拖动框选文字  ·  Esc 取消" FontSize="12"/>
    </Border>
   </Canvas>
-  <Border x:Name="Options" Panel.ZIndex="8" Grid.Row="1" Grid.RowSpan="2" Background="#12121F" Visibility="Collapsed" Padding="16,10,16,16">
+  <Border x:Name="Options" Panel.ZIndex="8" Grid.Row="1" Grid.RowSpan="2" Background="#12121F" Visibility="Collapsed" Padding="12,10,0,10">
    <ScrollViewer x:Name="OptionsScroll" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-    <StackPanel MaxWidth="440">
-     <TextBlock Text="连接与控制" FontSize="20" FontWeight="SemiBold" Margin="2,4,0,12"/>
+    <StackPanel MaxWidth="440" Margin="0,0,4,0">
+     <TextBlock Text="连接与控制" FontSize="18" FontWeight="SemiBold" Margin="2,4,0,12"/>
      <Border Style="{StaticResource Tile}" Margin="0,0,0,12">
       <StackPanel>
        <DockPanel>
@@ -207,13 +184,43 @@
        <TextBlock x:Name="NoticeState" Style="{StaticResource Hint}" Margin="0,6,0,0" Text="仅限本次连接，只显示通知类别和数量。需要手机允许共享通知。"/>
        <CheckBox x:Name="UseKeys" Content="蓝牙键盘输入" Margin="0,12,0,0"/>
        <TextBlock Style="{StaticResource Hint}" Margin="0,6,0,0" Text="更改后请重新连接蓝牙，必要时重新配对。手机上添加简体拼音，按 Ctrl + 空格切换。Ctrl + 1 / 2 / 3 对应主屏幕、切换应用和搜索。"/>
-       <DockPanel Margin="0,12,0,0">
-        <ComboBox x:Name="Hotkey" Width="65" DockPanel.Dock="Right" SelectedIndex="2">
-         <ComboBoxItem>F6</ComboBoxItem><ComboBoxItem>F7</ComboBoxItem><ComboBoxItem>F8</ComboBoxItem>
-         <ComboBoxItem>F9</ComboBoxItem><ComboBoxItem>F10</ComboBoxItem>
-        </ComboBox>
-        <TextBlock Text="切换控制" VerticalAlignment="Center"/>
-       </DockPanel>
+       <TextBlock Text="切换控制快捷键" Margin="0,14,0,8"/>
+       <ListBox x:Name="Hotkey" SelectedIndex="2" AutomationProperties.Name="切换控制快捷键"
+                Background="#151425" Foreground="#E9E7FF" FontSize="12" BorderThickness="0"
+                SelectionChanged="RequireShortcut" KeyboardNavigation.TabNavigation="Once">
+        <ListBox.Template>
+         <ControlTemplate TargetType="ListBox">
+          <Border Background="{TemplateBinding Background}" CornerRadius="9" Padding="2"><ItemsPresenter/></Border>
+         </ControlTemplate>
+        </ListBox.Template>
+        <ListBox.ItemsPanel>
+         <ItemsPanelTemplate><UniformGrid Rows="1"/></ItemsPanelTemplate>
+        </ListBox.ItemsPanel>
+        <ListBox.ItemContainerStyle>
+         <Style TargetType="ListBoxItem">
+          <Setter Property="Cursor" Value="Hand"/>
+          <Setter Property="Template">
+           <Setter.Value>
+            <ControlTemplate TargetType="ListBoxItem">
+             <Border x:Name="KeyFace" Height="28" CornerRadius="7" Background="Transparent">
+              <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
+             </Border>
+             <ControlTemplate.Triggers>
+              <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="KeyFace" Property="Background" Value="#383550"/></Trigger>
+              <Trigger Property="IsSelected" Value="True"><Setter TargetName="KeyFace" Property="Background" Value="#6145D7"/></Trigger>
+              <Trigger Property="IsKeyboardFocused" Value="True">
+               <Setter TargetName="KeyFace" Property="BorderBrush" Value="#CFC2FF"/>
+               <Setter TargetName="KeyFace" Property="BorderThickness" Value="1"/>
+              </Trigger>
+             </ControlTemplate.Triggers>
+            </ControlTemplate>
+           </Setter.Value>
+          </Setter>
+         </Style>
+        </ListBox.ItemContainerStyle>
+        <ListBoxItem>F6</ListBoxItem><ListBoxItem>F7</ListBoxItem><ListBoxItem>F8</ListBoxItem>
+        <ListBoxItem>F9</ListBoxItem><ListBoxItem>F10</ListBoxItem>
+       </ListBox>
       </StackPanel>
      </Border>
      <Border Style="{StaticResource Tile}">
@@ -222,7 +229,7 @@
         <TextBlock Text="指针速度" FontWeight="SemiBold"/>
         <TextBlock x:Name="SpeedLabel" Foreground="{StaticResource Accent}" FontWeight="SemiBold" HorizontalAlignment="Right"/>
        </DockPanel>
-       <Slider x:Name="Speed" Minimum="40" Maximum="180" TickFrequency="10" IsSnapToTickEnabled="True" Margin="0,16,0,10"
+       <Slider x:Name="Speed" Minimum="40" Maximum="180" TickFrequency="10" IsSnapToTickEnabled="True" Margin="0,8,0,2"
         AutomationProperties.Name="指针速度" ValueChanged="SpeedChanged"/>
        <DockPanel>
         <TextBlock Text="慢" Style="{StaticResource Hint}"/>
@@ -233,8 +240,9 @@
        <CheckBox x:Name="Accel" Content="指针加速" Margin="0,0,0,10"/>
        <CheckBox x:Name="Smooth" Content="平滑滚动" Margin="0,0,0,10"/>
        <CheckBox x:Name="Reverse" Content="反向滚动" Margin="0,0,0,10"/>
-       <TextBlock Style="{StaticResource Hint}" Text="横向与纵向灵敏度校准"/>
+       <TextBlock Style="{StaticResource Hint}" Text="横向灵敏度"/>
        <Slider x:Name="ScaleX" Minimum="50" Maximum="150" Value="100" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="横向灵敏度"/>
+       <TextBlock Style="{StaticResource Hint}" Text="纵向灵敏度" Margin="0,6,0,0"/>
        <Slider x:Name="ScaleY" Minimum="50" Maximum="150" Value="100" TickFrequency="5" IsSnapToTickEnabled="True" AutomationProperties.Name="纵向灵敏度"/>
        <Button Content="重置校准" Click="CenterScale" Margin="0,6,0,14" FontSize="12" Padding="5"/>
        <CheckBox x:Name="AutoMouse"><TextBlock Text="投屏后自动准备蓝牙鼠标" TextWrapping="Wrap"/></CheckBox>

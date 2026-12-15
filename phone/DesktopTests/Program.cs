@@ -2,6 +2,7 @@ using System.IO;
 using System.Reflection;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using YoriPhone;
@@ -81,6 +82,23 @@ static class Program
             Check(Get<TextBlock>("Status").Text=="仅观看" && Get<TextBlock>("Status").ActualWidth >= 36,"compact status fits");
             Click("OptionsButton");
             Snapshot(window,"05-mini-settings");
+            var settings = Get<ScrollViewer>("OptionsScroll");
+            var bar = (ScrollBar)settings.Template.FindName("PART_VerticalScrollBar",settings);
+            Check(bar.IsVisible && bar.ActualWidth == 12 && bar.Template.FindName("PART_Track",bar) is Track,
+                "compact vertical track keeps the thumb and page commands");
+            var keys = Get<ListBox>("Hotkey");
+            keys.SelectedIndex = 4;
+            keys.UnselectAll();
+            Check(keys.SelectedIndex == 4,"shortcut always has a selection");
+            keys.SelectedIndex = 2;
+            keys.BringIntoView();
+            window.UpdateLayout();
+            Check(keys.ActualWidth >= 140 && keys.SelectedIndex == 2,"five visible shortcut choices");
+            Snapshot(window,"05-mini-shortcut");
+            settings.ScrollToBottom();
+            window.UpdateLayout();
+            Check(settings.VerticalOffset > 0 && bar.Value > 0,"settings scroll to final controls");
+            Snapshot(window,"05-mini-pointer");
             Click("OptionsButton");
             Click("ToolsButton");
             Snapshot(window,"06-mini-tools");
@@ -130,6 +148,13 @@ static class Program
             Check(((Image)dialog.FindName("Code")).Source==null &&
                 ((TextBox)dialog.FindName("Editor")).Text=="你好 YoriDesk","QR returns to original text");
             Snapshot(dialog,"11-editor");
+            var editor = (TextBox)dialog.FindName("Editor");
+            editor.Text = string.Join("\n",Enumerable.Repeat("一行文字",30));
+            editor.ScrollToEnd();
+            dialog.UpdateLayout();
+            Check(editor.LineCount >= 30 && editor.ExtentHeight > editor.ViewportHeight,
+                "multiline text can scroll in the editor");
+            Snapshot(dialog,"12-editor-scroll");
             dialog.Close();
         }
         finally

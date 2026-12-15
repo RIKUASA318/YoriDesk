@@ -67,6 +67,13 @@ public partial class PhoneWindow
         };
     }
 
+    // Ctrl+click on a selected ListBox item can otherwise clear the shortcut.
+    void RequireShortcut(object sender, SelectionChangedEventArgs e)
+    {
+        if (sender is ListBox { SelectedIndex: -1 } keys && e.RemovedItems.Count > 0)
+            keys.SelectedItem = e.RemovedItems[0];
+    }
+
     void SavePrefs()
     {
         if (second) return;

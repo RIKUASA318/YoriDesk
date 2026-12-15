@@ -5,42 +5,44 @@
  Width="380" Height="480" MinWidth="300" MinHeight="320" Background="#19192A" Foreground="#F6F6FF"
  FontFamily="Segoe UI, Microsoft YaHei UI" FontSize="14">
  <Window.Resources>
-  <Style TargetType="Button">
-   <Setter Property="Foreground" Value="#19192A"/>
-   <Setter Property="Background" Value="#DDD8FF"/>
-   <Setter Property="Cursor" Value="Hand"/>
-   <Setter Property="Template">
-    <Setter.Value>
-     <ControlTemplate TargetType="Button">
-      <Border x:Name="Face" CornerRadius="9" Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
-       <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center"/>
-      </Border>
-      <ControlTemplate.Triggers>
-       <Trigger Property="IsMouseOver" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.86"/></Trigger>
-       <Trigger Property="IsPressed" Value="True"><Setter TargetName="Face" Property="Opacity" Value="0.66"/></Trigger>
-       <Trigger Property="IsEnabled" Value="False"><Setter TargetName="Face" Property="Opacity" Value="0.5"/></Trigger>
-      </ControlTemplate.Triggers>
-     </ControlTemplate>
-    </Setter.Value>
-   </Setter>
-   <Setter Property="Padding" Value="6,10"/>
-   <Setter Property="Margin" Value="2"/>
-  </Style>
+  <ResourceDictionary>
+   <ResourceDictionary.MergedDictionaries>
+    <ResourceDictionary Source="PhoneControls.xaml"/>
+   </ResourceDictionary.MergedDictionaries>
+   <Style TargetType="Button" BasedOn="{StaticResource PhoneButton}">
+    <Setter Property="Padding" Value="4,10"/>
+    <Setter Property="Margin" Value="3"/>
+    <Setter Property="FontSize" Value="13"/>
+    <Setter Property="Background" Value="#35334F"/>
+   </Style>
+  </ResourceDictionary>
  </Window.Resources>
- <Border Padding="16"><DockPanel>
+ <Border Padding="15" Background="#19192A" UseLayoutRounding="True"><DockPanel>
   <TextBlock x:Name="Description" DockPanel.Dock="Top" TextWrapping="Wrap" LineHeight="22" Margin="0,0,0,10"/>
-  <Button Content="关闭" DockPanel.Dock="Bottom" IsCancel="True" Background="#404056" Foreground="White"/>
+  <Button Content="关闭" DockPanel.Dock="Bottom" IsCancel="True" Background="#28273D"/>
   <UniformGrid DockPanel.Dock="Bottom" Columns="3">
-   <Button Content="复制" Click="CopyText"/>
+   <Button Content="复制" Background="#6145D7" Foreground="White" Click="CopyText"/>
    <Button x:Name="QrButton" Content="二维码" Click="MakeCode"/>
    <Button x:Name="TypeButton" Content="键盘输入" Click="TypeText"/>
   </UniformGrid>
   <TextBlock x:Name="Note" DockPanel.Dock="Bottom" TextWrapping="Wrap" FontSize="13"
-      Foreground="#D3C9FF" Margin="2,10" LineHeight="20"/>
-  <Grid>
+      Foreground="#D3C9FF" Margin="3,10" LineHeight="20"/>
+  <Grid Margin="3,0">
    <TextBox x:Name="Editor" Padding="12" AcceptsReturn="True" TextWrapping="Wrap"
        VerticalScrollBarVisibility="Auto" Foreground="White" CaretBrush="White"
-       Background="#292940" BorderBrush="#565571"/>
+       Background="#26253C" BorderBrush="#504E6D" SelectionBrush="#947DFF">
+    <TextBox.Template>
+     <ControlTemplate TargetType="TextBox">
+      <Border x:Name="Field" CornerRadius="10" BorderBrush="{TemplateBinding BorderBrush}"
+              Background="{TemplateBinding Background}" BorderThickness="1">
+       <ScrollViewer x:Name="PART_ContentHost" Focusable="False"/>
+      </Border>
+      <ControlTemplate.Triggers>
+       <Trigger Property="IsKeyboardFocused" Value="True"><Setter TargetName="Field" Property="BorderBrush" Value="{StaticResource Accent}"/></Trigger>
+      </ControlTemplate.Triggers>
+     </ControlTemplate>
+    </TextBox.Template>
+   </TextBox>
    <Image x:Name="Code" Visibility="Collapsed" Stretch="Uniform" RenderOptions.BitmapScalingMode="NearestNeighbor" Cursor="Hand" MouseLeftButtonUp="GoBack"/>
   </Grid>
  </DockPanel></Border>
