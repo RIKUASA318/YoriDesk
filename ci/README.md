@@ -14,7 +14,7 @@
 每个桌面正式版同时更新 Windows 和 Mac，共用 `VERSION` 中的版本号和一条名为 `YoriDesk X.Y.Z` 的 GitHub Release。两个平台分别构建、测试，全部就绪后再将这一条发布设为正式版和 Latest。
 
 1. 核对 Windows 的 `yori-version.txt`、[Mac 构建](../macos/README.md)的应用版本和 `VERSION` 一致。保留 Windows 更新程序使用的 `preview-构建号` 标签、EXE、更新清单、签名、版本信息、许可证及校验文件。
-2. 校验 Mac 构建产物，使用正式文件名 `YoriDesk-X.Y.Z-macos-arm64.dmg`，按该文件名生成对应的 `.dmg.sha256` 文件。核对改名前后的 DMG 哈希一致，将两份文件附加到同一条预发布记录。
+2. 校验 Mac 构建产物，使用正式文件名 `YoriDesk-X.Y.Z-macos-arm64.dmg`，按该文件名生成对应的 `.dmg.sha256` 文件。两端使用同一提交构建时，在 main 上手动运行「Build YoriDesk for Mac」，填写 Windows 预发布标签和 Mac 构建的运行 ID。工作流会比对源码提交、版本和校验值，仅向该预发布记录添加 DMG 及校验文件。两个参数都留空时执行常规 Mac 构建。
 3. 在[官网开源说明](../docs/source.html)的源码表格首行添加本次版本，行 ID 使用 `vX.Y.Z`。Windows 和 Mac 分别链接到构建使用的完整提交 SHA。核对两端源码和上游版本，保留历史记录。确认页面上线后再发布。
 4. 使用[统一发布模板](release.md.tmpl)填写版本号 `version`、发布标签 `tag` 和两端的说明 `windows_notes`、`mac_notes`。核实系统要求、签名、公证状态和已知限制。下载表仅展示平台、系统与架构、下载。「开源说明」直接定位到当前版本，校验文件保留在 Assets。
 5. 更新日志只保留 Windows 和 Mac 两个折叠栏。官网按平台分别展示，同一版本只计一次。用 `python3 -B -m unittest discover -s docs/scripts` 检查同步逻辑。

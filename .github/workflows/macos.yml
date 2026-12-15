@@ -3,6 +3,15 @@ on:
   push:
     branches: [beta/macos-arm64]
   workflow_dispatch:
+    inputs:
+      windows_tag:
+        description: Attach a completed Mac build to this verified Windows prerelease (preview-N). Leave both fields empty to build.
+        type: string
+        default: ''
+      mac_run:
+        description: Successful Mac workflow run ID for the same commit
+        type: string
+        default: ''
 permissions:
   contents: read
 env:
@@ -13,7 +22,27 @@ env:
   MAC_RUST_VERSION: '1.81'
   HOMEBREW_NO_AUTO_UPDATE: '1'
 jobs:
+  stage:
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/main' && (inputs.windows_tag != '' || inputs.mac_run != '')
+    permissions:
+      actions: read
+      contents: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@34e114876b0b11c390a56381ad16ebd13914f8d5
+        with:
+          persist-credentials: false
+          sparse-checkout: ci
+      - name: Check both builds and attach the Mac image without promoting the release
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ inputs.windows_tag }}
+          MAC_RUN: ${{ inputs.mac_run }}
+        run: bash ci/stage-mac.sh
   bridge:
+    if: github.event_name != 'workflow_dispatch' || (inputs.windows_tag == '' && inputs.mac_run == '')
     runs-on: ubuntu-22.04
     timeout-minutes: 30
     steps:
