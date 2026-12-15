@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Run in the prepared upstream checkout on macOS. This produces an ad-hoc signed beta.
+# Run in the prepared upstream checkout on macOS. This produces an ad-hoc signed Apple Silicon disk image.
 set -euo pipefail
 source_dir="$(cd "$(dirname "$0")/.." && pwd)"
 version="$(cat "$source_dir/VERSION")"
@@ -8,7 +8,7 @@ out="$PWD/dist"
 stage="$(mktemp -d)"
 trap 'rm -rf "$stage"' EXIT
 app="$stage/YoriDesk.app"
-image="$out/YoriDesk-$version-beta.$build-macos-arm64.dmg"
+image="$out/YoriDesk-$version-macos-arm64.dmg"
 
 # Keep the Flutter runner's original Rust FFI library names.
 cp target/release/liblibrustdesk.dylib target/release/librustdesk.dylib
@@ -47,6 +47,6 @@ PY
 xcrun swift "$source_dir/macos/smoke.swift" "$app/Contents/MacOS/YoriDesk"
 ln -s /Applications "$stage/Applications"
 mkdir -p "$out"
-hdiutil create -quiet -volname 'YoriDesk Beta' -srcfolder "$stage" -format UDZO -fs HFS+ "$image"
+hdiutil create -quiet -volname "YoriDesk $version" -srcfolder "$stage" -format UDZO -fs HFS+ "$image"
 hdiutil verify "$image"
 (cd "$out" && shasum -a 256 "$(basename "$image")" > "$(basename "$image").sha256")

@@ -187,7 +187,7 @@ jobs:
           python -u yori/ci/desktop/mac_feedback.py "$RUNNER_TEMP/YoriDesk.app/Contents/MacOS/YoriDesk"
       - uses: actions/upload-artifact@043fb46d1a93c77aae656e7c1c64a875d1fc6a0a
         with:
-          name: YoriDesk-Mac-Apple-Silicon-Beta
+          name: YoriDesk-Mac-Apple-Silicon
           if-no-files-found: error
           path: |
             dist/*.dmg

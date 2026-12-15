@@ -11,7 +11,7 @@
     <RootNamespace>YoriPhone</RootNamespace>
     <Product>YoriDesk</Product>
     <Title>YoriDesk · iPhone</Title>
-    <Version>0.2.0-preview.1</Version>
+    <Version Condition="'$(Version)' == ''">$([System.IO.File]::ReadAllText('$(MSBuildThisFileDirectory)../../VERSION').Trim())</Version>
     <Nullable>enable</Nullable>
     <ImplicitUsings>enable</ImplicitUsings>
     <AllowUnsafeBlocks>false</AllowUnsafeBlocks>
