@@ -1,68 +1,39 @@
-"""Bundle the optional Windows companion and its source for the public site."""
+"""Verify the in-process Windows module and retain the runtime notices."""
 
-import hashlib
 import json
 from pathlib import Path
-import struct
+import shutil
 import sys
-from zipfile import ZipFile, ZipInfo, ZIP_DEFLATED
 
 ROOT = Path(__file__).resolve().parent
-FILENAME = "YoriDesk-iPhone-Windows-x64-v0.2-preview.zip"
 
 
-def write_package(package):
-    exe = (ROOT / "out/YoriPhone.exe").read_bytes()
-    offset = struct.unpack_from("<I", exe, 0x3C)[0]
-    if exe[:2] != b"MZ" or exe[offset:offset+6] != b"PE\0\0\x64\x86":
-        raise ValueError("Expected an x64 Windows executable")
+def check(directory):
+    for name in ("hostfxr.dll", "coreclr.dll", "hostpolicy.dll", "YoriDesk.Phone.dll",
+                 "YoriDesk.Phone.runtimeconfig.json", "YoriDesk.Phone.deps.json",
+                 "PresentationFramework.dll", "Microsoft.Windows.SDK.NET.dll", "WinRT.Runtime.dll"):
+        if not (directory / name).is_file():
+            raise FileNotFoundError(name)
+    if list(directory.glob("Yori*.exe")):
+        raise ValueError("The desktop feature must not ship a second application")
 
-    # Use the runtime packs actually selected by the SDK, including on shared runners.
-    assets = json.loads((ROOT / "Windows/obj/project.assets.json").read_text())
-    packs = assets["project"]["frameworks"]
-    versions = {p["name"].lower(): p["version"].strip("[]").split(",")[0]
-                for framework in packs.values() for p in framework["downloadDependencies"]}
-
-    with ZipFile(package, "w") as bundle:
-        def add(name, data):
-            # Keep timestamps independent of the Pages checkout.
-            bundle.writestr(ZipInfo(name), data, compress_type=ZIP_DEFLATED, compresslevel=3)
-
-        add("YoriPhone.exe", exe)
-        add("SHA256SUMS.txt", hashlib.sha256(exe).hexdigest() + "  YoriPhone.exe\r\n")
-        add("使用说明.txt", (ROOT / "README.md").read_text(encoding="utf-8")
-            .replace("\n", "\r\n").encode("utf-8-sig"))
-        for path in ["LICENCE", "branding/ReachLink.ico"]:
-            add("source/" + path, (ROOT.parent / path).read_bytes())
-        for folder in (ROOT, ROOT / "Tests", ROOT / "Windows"):
-            for path in sorted(folder.iterdir()):
-                if path.suffix in {".cs", ".xaml", ".csproj"} or path.name in {"README.md", "global.json", "package.py"}:
-                    add("source/phone/" + path.relative_to(ROOT).as_posix(), path.read_bytes())
-        for name, files in [
-            ("microsoft.netcore.app.runtime.win-x64", ["LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"]),
-            ("microsoft.windowsdesktop.app.runtime.win-x64", ["LICENSE"]),
-        ]:
-            for file in files:
-                path = next(Path(base) / name / versions[name] / file for base in assets["packageFolders"]
-                            if (Path(base) / name / versions[name] / file).is_file())
-                add(f"licenses/{name}/{file}", path.read_bytes())
-    with ZipFile(package) as bundle:
-        if bundle.testzip() or bundle.read("YoriPhone.exe") != exe:
-            raise ValueError("Package integrity check failed")
-
-
-def publish(site):
-    page = site / "iphone.html"
-    html = page.read_text(encoding="utf-8")
-    if html.count("@PHONE_SHA256@") != 1 or html.count("@PHONE_DOWNLOAD@") != 1:
-        raise ValueError("Missing download or checksum placeholder in iphone.html")
-    package = site / FILENAME
-    write_package(package)
-    digest = hashlib.sha256(package.read_bytes()).hexdigest()
-    html = html.replace("@PHONE_DOWNLOAD@", FILENAME + "?v=" + digest[:16])
-    page.write_text(html.replace("@PHONE_SHA256@", digest), encoding="utf-8")
-    print(digest, FILENAME)
+    assets = json.loads((ROOT / "Windows/obj/project.assets.json").read_text(encoding="utf-8-sig"))
+    config = json.loads((directory / "YoriDesk.Phone.runtimeconfig.json").read_text(encoding="utf-8-sig"))
+    frameworks = config["runtimeOptions"]["includedFrameworks"]
+    for framework in frameworks:
+        name = framework["name"].lower() + ".runtime.win-x64"
+        version = framework["version"]
+        source = next(Path(base) / name / version for base in assets["packageFolders"]
+                      if (Path(base) / name / version).is_dir())
+        target = directory / "licenses" / name
+        target.mkdir(parents=True, exist_ok=True)
+        notices = [p for p in source.iterdir()
+                   if p.name.upper() in {"LICENSE", "LICENSE.TXT", "THIRD-PARTY-NOTICES.TXT"}]
+        if not any(p.stem.upper() == "LICENSE" for p in notices):
+            raise FileNotFoundError(f"Missing license for {name}")
+        for path in notices:
+            shutil.copyfile(path, target / path.name)
 
 
 if __name__ == "__main__":
-    publish(Path(sys.argv[1]))
+    check(Path(sys.argv[1]))

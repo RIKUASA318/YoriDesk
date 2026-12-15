@@ -1,12 +1,14 @@
 <Project Sdk="Microsoft.NET.Sdk">
   <PropertyGroup>
-    <OutputType>WinExe</OutputType>
+    <OutputType>Library</OutputType>
+    <GenerateRuntimeConfigurationFiles>true</GenerateRuntimeConfigurationFiles>
+    <UseAppHost>false</UseAppHost>
     <TargetFramework>net8.0-windows10.0.19041.0</TargetFramework>
     <UseWPF>true</UseWPF>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
     <RuntimeIdentifier>win-x64</RuntimeIdentifier>
-    <AssemblyName>YoriPhone</AssemblyName>
-    <ApplicationIcon>../../branding/ReachLink.ico</ApplicationIcon>
+    <AssemblyName>YoriDesk.Phone</AssemblyName>
+    <RootNamespace>YoriPhone</RootNamespace>
     <Product>YoriDesk</Product>
     <Title>YoriDesk · iPhone</Title>
     <Version>0.2.0-preview.1</Version>

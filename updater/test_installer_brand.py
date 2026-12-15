@@ -38,6 +38,24 @@ with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\Curr
     assert winreg.QueryValueEx(entry, "DisplayName")[0] == "YoriDesk"
     command = winreg.QueryValueEx(entry, "UninstallString")[0]
 
+# Exercise the installed Flutter entry and native window without connecting to a phone.
+phone_dir = Path(os.environ["ProgramFiles"]) / "YoriDesk" / "phone"
+module = phone_dir / "YoriDesk.Phone.dll"
+if lang == "zh-cn" and module.exists():
+    from test_settings_ui import activate, find_label
+    client = phone_dir.parent / "YoriDesk.exe"
+    subprocess.Popen([str(client)])
+    home = find_label("iPhone", embedded=True).top_level_parent()
+    activate("iPhone")
+    phone = Desktop(backend="win32").window(title_re=r"^YoriDesk\s*·\s*iPhone 反控$", process=home.process_id())
+    phone.wait("visible", timeout=40)
+    assert phone.wrapper_object().process_id() == home.process_id()
+    phone.wrapper_object().capture_as_image().save("reach-uninstall-before-iphone.png")
+    phone.wrapper_object().close()
+    phone.wait_not("exists", timeout=15)
+    # Leave the loaded DLL in the running client for the uninstall check.
+    assert find_label("iPhone", embedded=True).top_level_parent().process_id() == home.process_id()
+
 question, repair = {
     "en": ("Uninstall YoriDesk from this computer?", "Repair"),
     "zh-cn": ("要从这台电脑卸载 YoriDesk 吗？", "修复"),
@@ -91,6 +109,7 @@ win.wait_not("exists", timeout=25)
 
 assert not (desktop / (shortcut + ".lnk")).exists()
 assert not start_link.exists()
+assert not module.exists(), "iPhone module survived uninstall"
 try:
     with winreg.OpenKey(winreg.HKEY_LOCAL_MACHINE, r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall\YoriDesk"):
         raise AssertionError("Uninstall registry entry still exists after uninstall")

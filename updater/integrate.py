@@ -108,6 +108,7 @@ MODULE_COPIES = (
     ("session/reach_session_test.dart", "flutter/test/reach_session_test.dart"),
     ("devices/reach_device_ownership.dart", "flutter/lib/models/reach_device_ownership.dart"),
     ("devices/reach_device_directory.dart", "flutter/lib/models/reach_device_directory.dart"),
+    ("phone/phone_host.dart", "flutter/lib/desktop/widgets/phone_host.dart"),
     ("devices/home_controls.dart", "flutter/lib/desktop/widgets/home_controls.dart"),
     ("devices/reach_device_toolbar.dart", "flutter/lib/desktop/widgets/reach_device_toolbar.dart"),
     ("devices/reach_device_ownership_test.dart", "flutter/test/reach_device_ownership_test.dart"),

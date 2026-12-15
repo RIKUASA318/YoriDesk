@@ -1,7 +1,9 @@
-import 'dart:io' show File, Platform, Process, ProcessStartMode;
+import 'dart:io' show Platform;
 
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+
+import 'phone_host.dart';
 
 /// Keep the device number, code and primary action on one center line, even
 /// when a translated heading wraps or the code has a refresh explanation.
@@ -129,24 +131,20 @@ class YoriFileTransferButton extends StatelessWidget {
   }
 }
 
-/// Show the optional companion only when it is installed next to YoriDesk.
-/// Never resolve a program from a peer, the working directory or PATH.
-class YoriPhoneButton extends StatelessWidget {
+class YoriPhoneButton extends StatefulWidget {
   const YoriPhoneButton({super.key});
 
-  static final File? _companion = _findCompanion();
+  @override
+  State<YoriPhoneButton> createState() => _YoriPhoneButtonState();
+}
 
-  static File? _findCompanion() {
-    if (kIsWeb || !Platform.isWindows) return null;
-    final root = File(Platform.resolvedExecutable).parent.uri;
-    final file = File.fromUri(root.resolve('phone/YoriPhone.exe'));
-    return file.existsSync() ? file : null;
-  }
+class _YoriPhoneButtonState extends State<YoriPhoneButton> {
+  static final _host = PhoneHost.installed();
+  bool opening = false;
 
   @override
   Widget build(BuildContext context) {
-    final file = _companion;
-    if (file == null) return const SizedBox.shrink();
+    if (kIsWeb || !Platform.isWindows) return const SizedBox.shrink();
     final lang = Localizations.localeOf(context).languageCode;
     final label = lang == 'zh'
         ? 'iPhone 反控'
@@ -154,25 +152,30 @@ class YoriPhoneButton extends StatelessWidget {
             ? 'iPhone 操作'
             : 'Control iPhone';
     return TextButton.icon(
-      icon: const Icon(Icons.phone_iphone_rounded, size: 17),
+      icon: opening
+          ? const SizedBox.square(
+              dimension: 17, child: CircularProgressIndicator(strokeWidth: 2))
+          : const Icon(Icons.phone_iphone_rounded, size: 17),
       label: Text(label),
-      onPressed: () async {
-        try {
-          await Process.start(file.path, const [],
-              workingDirectory: file.parent.path,
-              mode: ProcessStartMode.detached,
-              runInShell: false);
-        } on Exception {
-          if (!context.mounted) return;
-          final message = lang == 'zh'
-              ? '无法启动 iPhone 反控，请检查组件是否完整。'
-              : lang == 'ja'
-                  ? 'iPhone 操作を起動できません。'
-                  : 'Could not start iPhone control.';
-          ScaffoldMessenger.maybeOf(context)
-              ?.showSnackBar(SnackBar(content: Text(message)));
-        }
-      },
+      onPressed: opening
+          ? null
+          : () async {
+              setState(() => opening = true);
+              try {
+                await _host.open();
+              } catch (_) {
+                if (!mounted) return;
+                final message = lang == 'zh'
+                    ? '无法打开 iPhone 反控，请使用最新版 YoriDesk 安装包修复客户端。'
+                    : lang == 'ja'
+                        ? 'iPhone 操作を開けません。最新版のインストーラーで修復してください。'
+                        : 'Cannot open iPhone control. Repair YoriDesk with the latest installer.';
+                ScaffoldMessenger.maybeOf(context)
+                    ?.showSnackBar(SnackBar(content: Text(message)));
+              } finally {
+                if (mounted) setState(() => opening = false);
+              }
+            },
     );
   }
 }

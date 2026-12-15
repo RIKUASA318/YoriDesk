@@ -100,6 +100,10 @@ jobs:
           }
           $folder = if ($env:CHOSEN_PATH) { $env:CHOSEN_PATH } else { "$env:ProgramFiles\YoriDesk" }
           $app = Get-Item (Join-Path $folder 'YoriDesk.exe')
+          foreach ($file in 'YoriDesk.Phone.dll','YoriDesk.Phone.runtimeconfig.json','coreclr.dll','hostfxr.dll') {
+            if (!(Test-Path (Join-Path $folder "phone/$file") -PathType Leaf)) { throw "Missing phone/$file" }
+          }
+          if (Test-Path (Join-Path $folder 'phone/YoriPhone.exe')) { throw 'Standalone iPhone app found' }
           if (Test-Path "$env:ProgramFiles\ReachRemote\ReachRemote.exe") { throw 'Legacy ReachRemote directory was not cleaned up' }
           if (Get-CimInstance Win32_Service -Filter "Name='ReachRemote'") { throw 'Legacy ReachRemote service still exists' }
           if ($env:CHOSEN_PATH) {
@@ -182,7 +186,7 @@ jobs:
         with:
           path: source
           persist-credentials: false
-      - run: python -m pip install pywinauto==0.6.9 Pillow
+      - run: python -m pip install pywinauto==0.6.9 Pillow psutil
       - run: python source/updater/test_installer_brand.py "${{ matrix.language }}"
       - name: Save uninstaller UI screenshots
         if: success() || failure()

@@ -65,7 +65,7 @@ internal sealed class Runtime : IDisposable
                 {
                     if (download) throw new InvalidDataException("下载文件不完整，请重试。");
                     if (path == local) throw new InvalidDataException(
-                        $"程序旁的 {Archive} 校验失败。请移走这个 ZIP 后重试。");
+                        $"客户端组件目录中的 {Archive} 校验失败。请移走这个 ZIP 后重试。");
                     zip.Dispose();
                     File.Delete(cache);
                     throw new InvalidDataException("本机的组件缓存已损坏，已清除。请重新下载。");

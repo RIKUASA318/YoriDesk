@@ -137,7 +137,7 @@ public partial class PhoneWindow : Window
         catch (InvalidDataException ex) { reason = ex.Message; }
         catch (Exception ex) when (component == null && ex is HttpRequestException or OperationCanceledException)
         {
-            reason = "下载未完成。请重试，或按使用说明将原始组件 ZIP 放在程序旁边。";
+            reason = "下载未完成。请重试，或查看官网的反控指南。";
         }
         catch (Exception) when (component == null)
         {

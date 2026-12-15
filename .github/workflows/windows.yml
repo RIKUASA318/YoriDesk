@@ -371,6 +371,22 @@ jobs:
         } catch {
             Write-Host "Ingore the printer driver error."
         }
+    - uses: actions/setup-dotnet@67a3573c9a986a3f9c594539f4ab511d57bb3ce9 # v4
+      if: ${{ !inputs.check_mode }}
+      with:
+        global-json-file: reach-source/phone/global.json
+    - name: Embed iPhone control and verify its window in the client process
+      if: ${{ !inputs.check_mode }}
+      working-directory: reach-source/phone
+      run: |
+        dotnet run --project Tests -c Release
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        dotnet publish Windows -c Release -r win-x64 --self-contained true -p:DebugType=None -p:DebugSymbols=false -o ../../rustdesk/phone
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        python package.py ../../rustdesk/phone
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
+        & "$env:FLUTTER_ROOT/bin/cache/dart-sdk/bin/dart.exe" --packages=../../flutter/.dart_tool/package_config.json Tests/window.dart ../../rustdesk/phone
+        if ($LASTEXITCODE) { exit $LASTEXITCODE }
     - name: Scan application resources before packaging
       if: ${{ !inputs.check_mode }}
       run: python reach-source/security/scan.py files rustdesk
