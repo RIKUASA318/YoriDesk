@@ -328,6 +328,10 @@ html.app-ready {
     box-shadow: 0 8px 26px #17143314, 0 2px 6px #17143308, inset 0 1px 0 #ffffff29;
   }
   .app-nav button { min-height: 50px; }
+  @media (orientation: portrait) {
+    /* Center the visible artwork 1.5px lower in both the tab and its glass lens. */
+    .app-nav button, .app-nav .lens-tab { padding-top: 3px; }
+  }
   .app-nav [aria-current] { font-weight: 500; }
   .app-nav [data-tab=home], .app-lens { grid-area: 1 / 1; }
   .app-nav:has([data-tab=devices][aria-current]) { --selected: 1; }
