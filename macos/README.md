@@ -1,10 +1,10 @@
 # YoriDesk for Mac
 
-适用于 Apple Silicon（M 系列）Mac，构建目标为 macOS 12.3 及以上。[1.9.0 正式版](https://rikuasa318.github.io/YoriDesk/mac.html)仅做本机签名，未使用 Apple Developer ID 签名，也未经 Apple 公证。macOS 可能会阻止打开此应用。请保持系统安全设置开启。只需控制其他电脑时，可直接使用[网页控制](https://rikuasa318.github.io/YoriDesk/web-demo/)。
+适用于 Apple Silicon（M 系列）Mac，构建目标为 macOS 12.3 及以上。[1.9.1 正式版](https://rikuasa318.github.io/YoriDesk/mac.html)仅做本机签名，未使用 Apple Developer ID 签名，也未经 Apple 公证。macOS 可能会阻止打开此应用。请保持系统安全设置开启。只需控制其他电脑时，可直接使用[网页控制](https://rikuasa318.github.io/YoriDesk/web-demo/)。
 
 ## 安装与使用
 
-1. 从 [GitHub Releases](https://github.com/RIKUASA318/YoriDesk/releases/tag/preview-114) 下载 DMG 和对应的 .sha256 文件，在下载目录执行 `shasum -a 256 -c YoriDesk-1.9.0-macos-arm64.dmg.sha256` 核对完整性。校验失败请勿安装。
+1. 从 [GitHub Releases](https://github.com/RIKUASA318/YoriDesk/releases/tag/preview-120) 下载 DMG 和对应的 .sha256 文件，在下载目录执行 `shasum -a 256 -c YoriDesk-1.9.1-macos-arm64.dmg.sha256` 核对完整性。校验失败请勿安装。
 2. 打开 DMG，将 YoriDesk 拖到「应用程序」，从该目录启动。首次使用时检查版本、服务器线路和本机设备码。
 3. **控制其他设备时**，在右上角登录公共线路，或配置双方使用的自建服务器。输入对方设备码，选择验证码或请求对方确认。仅发起连接时，无需授予本机屏幕录制和辅助功能权限。
 4. **允许他人控制此 Mac 时**，在「设置 → 常规」按需开启屏幕录制和辅助功能。输入监控用于传递本机快捷键，可选。系统提示重启时先结束会话，再重新打开应用。临时验证码默认在远控结束后刷新。
@@ -16,7 +16,7 @@
 
 源码基于锁定的 RustDesk 提交和仓库中的公共补丁。`prepare.py` 在干净的上游目录执行一次，随后应用 Mac 差异和 Flutter 3.44 对应的锁文件。依赖缓存按平台与工具链隔离。原生库、服务程序和应用包每次重新构建。
 
-[1.9.0 构建 7](https://github.com/RIKUASA318/YoriDesk/actions/runs/49460620113)包含 Flutter 界面、授权逻辑、窗口启动和安装包视频反馈测试。客户端在渲染组件可用时默认使用纹理渲染。出现画面异常时，可以在「设置 → 画面」切换渲染选项并重新连接。
+[1.9.1 构建 13](https://github.com/RIKUASA318/YoriDesk/actions/runs/49491773117)包含 Flutter 界面、授权逻辑、窗口启动和安装包视频反馈测试。客户端在渲染组件可用时默认使用纹理渲染。出现画面异常时，可以在「设置 → 画面」切换渲染选项并重新连接。
 
 ### Windows 和 Mac 合并发布
 
